@@ -138,16 +138,30 @@ class BoardTexture {
     if (highRank <= 9) dynamism += 0.22; // overcards still to come
     if (highRank == 14) dynamism -= 0.18; // the top card is already out
     if (isPaired) dynamism += 0.08; // boats and trips can arrive
+    // Two or more broadway cards (e.g. K-Q-4) were only scored via `wetness`
+    // (draws available *now*), which missed the real reason a board like
+    // that keeps changing hands: either broadway card pairing turns a
+    // one-pair hand into trips, and a run of connector cards (JT, T9, any J
+    // or T at all) plays right through the K-Q gap. That is exactly the
+    // "later streets can flip who's ahead" question `dynamism` is supposed
+    // to answer — a low `connectedness` reading (no *three* board cards
+    // bunched together) let it slip through and score as static.
+    if (broadway >= 2) dynamism += 0.18;
     if (board.length >= 5) dynamism = 0; // river: nothing left to change
     dynamism = dynamism.clamp(0.0, 1.0);
 
+    // wet/dry and static/dynamic are each a single cutoff, not two thresholds
+    // with a gap between them — a gap meant some boards (a K-Q-T rainbow, for
+    // instance) landed in neither bucket on *both* axes at once, leaving
+    // `kinds` empty and the description falling back to "middling" for a
+    // board that is anything but: three broadway cards, real straight
+    // equity, clearly on the wetter/more dynamic side. Every board must read
+    // as one or the other.
     final kinds = <BoardTextureKind>{
       if (isPaired) BoardTextureKind.paired,
       if (suitedness == Suitedness.monotone) BoardTextureKind.monochrome,
-      if (wetness >= 0.45) BoardTextureKind.wet,
-      if (wetness < 0.25) BoardTextureKind.dry,
-      if (dynamism >= 0.45) BoardTextureKind.dynamicBoard,
-      if (dynamism < 0.25) BoardTextureKind.staticBoard,
+      wetness >= 0.35 ? BoardTextureKind.wet : BoardTextureKind.dry,
+      dynamism >= 0.35 ? BoardTextureKind.dynamicBoard : BoardTextureKind.staticBoard,
     };
 
     return BoardTexture(
@@ -294,6 +308,23 @@ class BoardTexture {
     if (connectedness == Connectedness.connected &&
         previous.connectedness != Connectedness.connected) {
       return 'the board connects and straights come into play';
+    }
+    // The board was already tight (e.g. J-9-7), and this card lands inside
+    // that existing spread rather than off to the side — a card that keeps
+    // `connectedness` reading the same "connected" it already was still
+    // matters a great deal: it completes real straights and often full
+    // two pair. Falling through to the "brick" default here was the bug —
+    // a card can be plenty dangerous without ever flipping the coarse
+    // static/dynamic or connectedness category.
+    if (previous.connectedness == Connectedness.connected) {
+      final prevRanks = previous.cards.map((c) => c.rank.value).toList()
+        ..sort();
+      if (prevRanks.isNotEmpty &&
+          newCard.rank.value > prevRanks.first &&
+          newCard.rank.value < prevRanks.last) {
+        return 'a card that lands right inside an already-live board — '
+            'straights and two pair just got a lot more real';
+      }
     }
     if (newCard.rank.value >= 12 && newCard.rank.value > previous.highRank) {
       return 'an overcard peels off — a genuine scare card for one-pair hands';

@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import 'package:monte/core/theme/app_theme.dart';
+import 'package:monte/features/table/presentation/widgets/playing_card_widget.dart';
 
 /// A full-screen scrim shown once at the start of a fresh tournament, over
 /// an already-dealt-and-waiting first hand, until the player taps through.
-/// The banner zooms in with an elastic overshoot, reveals letter by letter,
-/// and cycles color continuously while it's on screen.
+/// The banner zooms in with an elastic overshoot and reveals letter by
+/// letter, with a shuffling deck of cards animating above it.
 class ShuffleUpBanner extends StatefulWidget {
   const ShuffleUpBanner({super.key, required this.onOk});
   final VoidCallback onOk;
@@ -22,12 +27,6 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
     vsync: this,
   )..forward();
 
-  // Repeats for as long as the banner is on screen: continuous color cycling.
-  late final AnimationController _colorCycle = AnimationController(
-    duration: const Duration(seconds: 3),
-    vsync: this,
-  )..repeat();
-
   late final Animation<double> _zoom = CurvedAnimation(
     parent: _entrance,
     curve: const Interval(0.0, 0.55, curve: Curves.elasticOut),
@@ -36,7 +35,6 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
   @override
   void dispose() {
     _entrance.dispose();
-    _colorCycle.dispose();
     super.dispose();
   }
 
@@ -51,8 +49,10 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const _ShufflingDeck(),
+            const SizedBox(height: 24),
             AnimatedBuilder(
-              animation: Listenable.merge([_entrance, _colorCycle]),
+              animation: _entrance,
               builder: (context, _) => Wrap(
                 alignment: WrapAlignment.center,
                 children: [for (var i = 0; i < _text.length; i++) _letter(i)],
@@ -73,9 +73,7 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
   );
 
   /// One character of the banner: revealed (fade + slight rise) on its own
-  /// slice of [_entrance]'s timeline, staggered across all the letters, and
-  /// colored from a continuously-rotating hue (offset per letter so the
-  /// cycling reads as a wave across the text, not one flat flashing color).
+  /// slice of [_entrance]'s timeline, staggered across all the letters.
   Widget _letter(int i) {
     final n = _text.length;
     final start = 0.15 + 0.75 * (i / n);
@@ -85,8 +83,6 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
       end,
       curve: Curves.easeOut,
     ).transform(_entrance.value);
-    final hue = (_colorCycle.value * 360 + i * 14) % 360;
-    final color = HSVColor.fromAHSV(1.0, hue, 0.55, 1.0).toColor();
     final ch = _text[i];
     return Opacity(
       opacity: reveal,
@@ -94,12 +90,76 @@ class _ShuffleUpBannerState extends State<ShuffleUpBanner>
         offset: Offset(0, (1 - reveal) * 10),
         child: Text(
           ch == ' ' ? ' ' : ch,
-          style: TextStyle(
-            color: color,
+          style: const TextStyle(
+            color: AppTheme.gold,
             fontSize: 28,
             fontWeight: FontWeight.w800,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A small deck of face-down cards riffling back and forth, in place of the
+/// text's old continuous color-cycling — a shuffle reads as a shuffle
+/// whether or not the player is looking right at it, which a flashing hue
+/// on the words themselves never quite did.
+class _ShufflingDeck extends StatefulWidget {
+  const _ShufflingDeck();
+
+  @override
+  State<_ShufflingDeck> createState() => _ShufflingDeckState();
+}
+
+class _ShufflingDeckState extends State<_ShufflingDeck>
+    with SingleTickerProviderStateMixin {
+  static const _cardWidth = 44.0;
+  static const _count = 7;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _cardWidth * 2.6,
+      height: _cardWidth * 1.4 * 1.3,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => Stack(
+          alignment: Alignment.center,
+          children: [
+            for (var i = 0; i < _count; i++) _card(i, _controller.value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Two interleaved packets riffling into each other: even-indexed cards
+  /// arc out from the left, odd-indexed from the right, each looping on its
+  /// own phase offset so the deck never looks like it has fully settled.
+  Widget _card(int i, double t) {
+    final fromLeft = i.isEven;
+    final phase = (t + i * 0.09) % 1.0;
+    final arc = math.sin(phase * math.pi * 2);
+    final dx = (fromLeft ? -1 : 1) * (16 + 12 * arc);
+    final dy = -8 * arc.abs();
+    final angle = (fromLeft ? -1 : 1) * 0.12 * arc;
+    return Transform.translate(
+      offset: Offset(dx, dy),
+      child: Transform.rotate(
+        angle: angle,
+        child: const PlayingCardWidget(faceDown: true, width: _cardWidth),
       ),
     );
   }

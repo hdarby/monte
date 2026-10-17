@@ -78,6 +78,7 @@ class FieldDialog extends StatelessWidget {
     body: DetailRows([
       ('Players left', '${tour.playersLeft} of ${tour.entrants}'),
       ('Busted', '${tour.entrants - tour.playersLeft}'),
+      ('Re-entries', '${tour.totalEntries - tour.entrants}'),
       ('Tables', '${tour.tableCount}'),
       ('Places paid', '${tour.paidPlaces}'),
       (
@@ -171,7 +172,7 @@ class PayoutsDialog extends StatelessWidget {
         children: [
           DetailRows([
             ('Prize pool', '\$${tour.prizePool}'),
-            ('Buy-in', '\$${tour.buyIn} x ${tour.entrants}'),
+            ('Buy-in', '\$${tour.buyIn} x ${tour.totalEntries}'),
             ('Places paid', '${tour.paidPlaces}'),
           ]),
           const Divider(),

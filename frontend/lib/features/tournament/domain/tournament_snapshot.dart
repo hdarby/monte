@@ -120,6 +120,7 @@ class TournamentSnapshot {
     required this.schedule,
     required this.playersLeft,
     required this.entrants,
+    int? totalEntries,
     required this.tableCount,
     required this.averageStack,
     required this.totalChips,
@@ -134,6 +135,7 @@ class TournamentSnapshot {
     required this.yourChips,
     required this.yourPlace,
     required this.youBusted,
+    this.canReenter = false,
     required this.smallestChip,
     this.colorUp,
     this.tableBreak,
@@ -143,7 +145,7 @@ class TournamentSnapshot {
     this.resolvingRestOfField = false,
     this.topChipLeaders = const [],
     this.atFeatureTable = false,
-  });
+  }) : totalEntries = totalEntries ?? entrants;
 
   final TournamentStatus status;
   final int level;
@@ -171,6 +173,11 @@ class TournamentSnapshot {
 
   final int playersLeft;
   final int entrants;
+
+  /// Unique entrants plus every re-entry bought so far — the actual number
+  /// of buy-ins that built [prizePool], which [entrants] alone understates
+  /// once anyone has rebought. Equals [entrants] in a freezeout.
+  final int totalEntries;
   final int tableCount;
   final int averageStack;
   final int totalChips;
@@ -200,6 +207,12 @@ class TournamentSnapshot {
   final int yourChips;
   final int yourPlace;
   final bool youBusted;
+
+  /// Whether the human is out but still eligible to buy back in — the
+  /// structure allows re-entry, the level cutoff hasn't passed, and the
+  /// human hasn't used up its allotted re-entries. False whenever
+  /// [youBusted] is false, so a caller can gate the prompt on this alone.
+  final bool canReenter;
 
   /// The smallest chip denomination currently in play (bet granularity).
   final int smallestChip;
@@ -363,6 +376,8 @@ class TournamentSnapshot {
       schedule: state.structure.levels,
       playersLeft: state.playersRemaining,
       entrants: state.entrants,
+      totalEntries: state.entrants +
+          state.players.values.fold<int>(0, (s, p) => s + p.rebuysUsed),
       tableCount: state.tables.where((t) => t.size > 0).length,
       averageStack: state.averageStack,
       totalChips: state.totalChips,
@@ -377,6 +392,11 @@ class TournamentSnapshot {
       yourChips: you?.chips ?? 0,
       yourPlace: yourPlace,
       youBusted: you != null && !you.isActive,
+      canReenter: you != null &&
+          !you.isActive &&
+          state.structure.allowsRebuys &&
+          you.rebuysUsed < state.structure.maxRebuys &&
+          state.currentLevel.level <= state.structure.reentryLevelCutoff,
       smallestChip: smallestChip,
       colorUp: colorUpDisplay,
       tableBreak: tableBreak,

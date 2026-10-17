@@ -13,6 +13,7 @@ class TournamentContext {
     required this.paidPlaces,
     required this.inMoney,
     this.ladderPressure = 0,
+    this.reentryAvailable = false,
   });
 
   /// The acting player's stack in big blinds (drives short-stack push/fold).
@@ -31,6 +32,14 @@ class TournamentContext {
   /// short/medium stacks (big stacks, which accumulate rather than ladder, feel
   /// little). Drives extra fold discipline on marginal stack-offs.
   final double ladderPressure;
+
+  /// Whether the acting player could still buy back in if they busted this
+  /// exact hand (structure allows it, the level cutoff hasn't passed, and
+  /// they haven't used up their re-entries). A skilled player who knows this
+  /// can afford to play looser — busting isn't the permanent, tournament-
+  /// ending event the survival-instinct pressure in `IcmAdjustedDecider`
+  /// otherwise assumes it is (see `_survivalPressure`'s doc).
+  final bool reentryAvailable;
 
   /// Not yet in the money and within ~2× the paid places — the pressure zone.
   bool get nearBubble => !inMoney && playersLeft <= paidPlaces * 2;

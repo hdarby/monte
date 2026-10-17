@@ -246,6 +246,8 @@ class TournamentStructure {
         levels: _ramp(minutes: 12, hands: 12),
         clockMode: clockMode,
         startingStack: startingStack,
+        maxRebuys: 2,
+        reentryLevelCutoff: 5,
       );
 
   /// Deep-stack structure: long levels, lots of play.
@@ -258,6 +260,8 @@ class TournamentStructure {
         levels: _ramp(minutes: 20, hands: 20),
         clockMode: clockMode,
         startingStack: startingStack,
+        maxRebuys: 2,
+        reentryLevelCutoff: 5,
       );
 
   /// The real WSOP Main Event structure: a 60k starting stack and a long, slow
@@ -310,7 +314,7 @@ class TournamentStructure {
     LevelClockMode clockMode = LevelClockMode.hands,
   }) {
     const rungs = <List<int>>[
-      [100, 200, 0], [200, 300, 0], [200, 400, 400],
+      [100, 100, 0], [100, 200, 0], [200, 300, 0], [200, 400, 400],
       [300, 500, 500], [300, 600, 600], [400, 800, 800], [500, 1000, 1000],
       [600, 1200, 1200], [800, 1600, 1600], [1000, 2000, 2000],
       [1500, 3000, 3000], [2000, 4000, 4000], [3000, 5000, 5000],
@@ -334,6 +338,8 @@ class TournamentStructure {
       ],
       clockMode: clockMode,
       startingStack: 25000,
+      maxRebuys: 2,
+      reentryLevelCutoff: 5,
     );
   }
 

@@ -104,7 +104,11 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
 
   @override
   TournamentUiState build() {
+    final isFresh = createController == null;
     _controller = createController?.call() ?? _defaultController();
+    // A restored tournament never shows the shuffle-up-and-deal banner, so
+    // only a fresh one holds the shot clock until [confirmReady] releases it.
+    if (isFresh) _controller.holdTurnClock();
 
     _subs.addAll([
       _controller.tableStream.listen((s) => state = state.copyWith(table: s)),
@@ -166,6 +170,44 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
   /// Submits the human's action for the hand in progress.
   Future<void> submitLiveAction(GameAction action) =>
       _controller.submitLiveAction(action);
+
+  /// The player dismissed the shuffle-up-and-deal banner — releases the shot
+  /// clock hold (see `TournamentViewModel.build`/`holdTurnClock`) so it can
+  /// start timing the already-dealt first hand now that it's actually on
+  /// screen.
+  void confirmReady() => _controller.releaseTurnClock();
+
+  // ---- Pause reasons ------------------------------------------------------
+  //
+  // `state.simPaused` is normally kept current by the `tournamentStream`
+  // listener above, but that stream only emits when something happens in the
+  // tournament — and pausing is exactly the thing that stops those events.
+  // Calling `_controller.pauseForRecap()` (etc.) directly left `simPaused`
+  // showing stale "still running" state for as long as the pausing dialog
+  // was on screen, since nothing was left to publish a fresh snapshot that
+  // would have picked up the new value. These wrappers update `state`
+  // synchronously in the same call, instead of waiting on a snapshot that
+  // pausing itself prevents from ever arriving.
+
+  void pauseForRecap() {
+    _controller.pauseForRecap();
+    state = state.copyWith(simPaused: _controller.isPaused);
+  }
+
+  void resumeAfterRecap() {
+    _controller.resumeAfterRecap();
+    state = state.copyWith(simPaused: _controller.isPaused);
+  }
+
+  void pauseForDialog() {
+    _controller.pauseForDialog();
+    state = state.copyWith(simPaused: _controller.isPaused);
+  }
+
+  void resumeAfterDialog() {
+    _controller.resumeAfterDialog();
+    state = state.copyWith(simPaused: _controller.isPaused);
+  }
 
   /// Toggle pause/resume on background table simulation.
   void toggleSimulationPause() {

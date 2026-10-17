@@ -77,6 +77,7 @@ class TournamentFinish {
     this.isHuman = false,
     this.facedHuman = false,
     this.generated = false,
+    this.rebuysUsed = 0,
   });
 
   /// The personality's stable id, so results accumulate across events even
@@ -98,6 +99,13 @@ class TournamentFinish {
   /// so they have no meaningful individual career, only inflated numbers.
   final bool generated;
 
+  /// Re-entries this entrant bought during the event (see
+  /// `TournamentPlayer.rebuysUsed`) — their true cost was `(1 + rebuysUsed)`
+  /// buy-ins, not the flat one `TournamentResult.buyIn` a freezeout assumes.
+  /// Zero for every event recorded before re-entry existed, which is exactly
+  /// the freezeout cost those events actually had.
+  final int rebuysUsed;
+
   factory TournamentFinish.fromJson(Map<String, dynamic> j) => TournamentFinish(
         profileId: j['profileId'] as String? ?? '',
         name: j['name'] as String? ?? '',
@@ -106,6 +114,7 @@ class TournamentFinish {
         isHuman: j['isHuman'] as bool? ?? false,
         facedHuman: j['facedHuman'] as bool? ?? false,
         generated: j['generated'] as bool? ?? false,
+        rebuysUsed: j['rebuysUsed'] as int? ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -116,6 +125,7 @@ class TournamentFinish {
         if (isHuman) 'isHuman': true,
         if (facedHuman) 'facedHuman': true,
         if (generated) 'generated': true,
+        if (rebuysUsed > 0) 'rebuysUsed': rebuysUsed,
       };
 }
 
@@ -168,7 +178,9 @@ class CareerRow {
         a[0] = f.name;
         a[1] = (a[1] as int) + 1;
         if (f.prize > 0) a[2] = (a[2] as int) + 1;
-        a[3] = (a[3] as int) + r.buyIn;
+        // Every re-entry is another buy-in actually paid, not just the one
+        // freezeout entry `r.buyIn` alone would credit.
+        a[3] = (a[3] as int) + r.buyIn * (1 + f.rebuysUsed);
         a[4] = (a[4] as int) + f.prize;
         if (f.place < (a[5] as int)) a[5] = f.place;
         if (f.facedHuman) a[6] = (a[6] as int) + 1;

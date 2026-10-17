@@ -224,10 +224,27 @@ class _StreetBlock extends StatelessWidget {
     ActionType.fold => '${a.name} folds',
     ActionType.check => '${a.name} checks',
     ActionType.call => '${a.name} calls',
-    ActionType.bet => '${a.name} bets ${_bb(a.amount, bigBlind)}',
-    ActionType.raise => '${a.name} raises to ${_bb(a.amount, bigBlind)}',
-    ActionType.allIn => '${a.name} is all in for ${_bb(a.amount, bigBlind)}',
+    ActionType.bet => '${a.name} bets ${_chipsAndPot(a)}',
+    ActionType.raise => '${a.name} raises to ${_chipsAndPot(a)}',
+    ActionType.allIn => '${a.name} is all in for ${_chipsAndPot(a)}',
   };
+
+  /// Actual chips wagered, with the pot-relative size in parentheses — a raw
+  /// bb count reads fine on the flop, where the pot is still close to the
+  /// blinds, but by the turn or river the pot has grown well past what a bb
+  /// count alone conveys, so what a size *meant* (half pot, pot-sized, an
+  /// overbet) has to be stated rather than left for the reader to compute.
+  static String _chipsAndPot(ReplayAction a) =>
+      '${formatChips(a.amount)} (${_potSizeWord(a.potFraction)})';
+
+  static String _potSizeWord(double potFraction) {
+    if (potFraction <= 0) return 'a token amount';
+    if (potFraction < 0.34) return 'about a third pot';
+    if (potFraction < 0.55) return 'about half pot';
+    if (potFraction < 0.8) return 'about two-thirds pot';
+    if (potFraction <= 1.1) return 'pot-sized';
+    return 'an overbet';
+  }
 
   static String _bb(int chips, int bigBlind) {
     if (bigBlind <= 0) return formatChips(chips);

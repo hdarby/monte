@@ -121,6 +121,7 @@ class FieldBuilder {
     required Set<String> selectedIds,
     required int entrants,
     int buyIn = 0,
+    bool allowsRebuys = false,
   }) {
     // Both halves of the buy-in effect: a tougher *mix* (fewer recreationals as
     // the price climbs), and every player sharpening up (`atStakes`).
@@ -158,10 +159,16 @@ class FieldBuilder {
       final beyondMain = buyIn > 10000
           ? (log(buyIn / 10000) / log(10)).clamp(0.0, 1.0)
           : 0.0;
-      final proShare = (0.25 + 0.23 * pressure + 0.40 * beyondMain).clamp(
-        0.20,
-        0.85,
-      );
+      // A re-entry structure skews the field further toward recreationals,
+      // not just pros: the whole point of the format is a cheap second (or
+      // third) shot after a bad beat, which is exactly the kind of appeal
+      // that draws the casual/annual-trip crowd rather than the grinders —
+      // pros take the extra bullets available to them (see
+      // `TournamentContext.reentryAvailable`), they don't show up in greater
+      // numbers because of them.
+      final proShare =
+          (0.25 + 0.23 * pressure + 0.40 * beyondMain - (allowsRebuys ? 0.08 : 0.0))
+              .clamp(0.20, 0.85);
       final preferred = ((i * proShare) % 1.0) >= proShare
           ? recreational
           : pros;

@@ -24,7 +24,12 @@ class TournamentPlayer {
   });
 
   final String id;
-  final String name;
+
+  /// Mutable so a generated field-filler who busts and is replaced by a
+  /// fresh anonymous entrant (see `TournamentController`'s re-entry
+  /// handling) reads as a different person, without disturbing seat [id]s —
+  /// the same reasoning as `Player.name` in the engine layer.
+  String name;
   final bool isHuman;
   int chips;
   int tableId;
@@ -73,7 +78,16 @@ class TournamentState {
         _activeCount = players.values.where((p) => p.isActive).length;
 
   final TournamentStructure structure;
-  final PayoutStructure payouts;
+
+  /// Mutable so a re-entry can recompute it — see [rebuy]. `PayoutStructure`
+  /// is built from a fixed field size, and every fraction in it (including
+  /// the min-cash floor) is derived so that its *dollar* value stays a fixed
+  /// multiple of [buyIn] as long as the field size it was built from matches
+  /// the actual total money in. Leaving it pinned to the original entrant
+  /// count while the pool grows from re-entries would let the real floor
+  /// drift **up** past its advertised multiple with every buy-back, since
+  /// the same fraction would be taken of an ever-larger pool.
+  PayoutStructure payouts;
   final int buyIn;
 
   final Map<String, TournamentPlayer> players;
@@ -175,6 +189,17 @@ class TournamentState {
     p.prizeWon = 0;
     finishOrder.remove(id);
     prizePool += buyIn;
+    // Recompute the payout table against the *actual* total entries so far
+    // (unique entrants + every rebuy used) rather than leaving it pinned to
+    // the field size at the opening seat draw — otherwise the min-cash
+    // floor (and every other tier) would keep taking the same fraction of a
+    // pool that's grown past what that fraction was calibrated for, and the
+    // advertised "1.5 buy-ins" floor would silently climb every time
+    // somebody bought back in. Already-recorded finishes/prizes are
+    // untouched: only payouts for places not yet reached move.
+    final totalEntries =
+        players.length + players.values.fold<int>(0, (s, p) => s + p.rebuysUsed);
+    payouts = PayoutStructure.forFieldSize(totalEntries);
     return true;
   }
 

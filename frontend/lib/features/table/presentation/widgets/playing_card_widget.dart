@@ -86,6 +86,14 @@ class PlayingCardWidget extends StatelessWidget {
     );
   }
 
+  /// Display label for the rank corner — spells out "10" rather than the
+  /// engine's single-character 'T' (used elsewhere for card codes like 'Th',
+  /// which must stay one character). The corner `Column` is self-sized and
+  /// horizontally centered, so the extra character just widens the index and
+  /// the suit glyph stays centered under it.
+  String _rankLabel(poker.Card c) =>
+      c.rank.label == 'T' ? '10' : c.rank.label;
+
   /// A stacked rank-over-suit corner index.
   Widget _index(poker.Card c) {
     return Column(
@@ -93,7 +101,7 @@ class PlayingCardWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          c.rank.label,
+          _rankLabel(c),
           style: TextStyle(
             color: c.suit.color,
             fontSize: width * 0.28,

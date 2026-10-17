@@ -31,8 +31,9 @@ class LobbyScreen extends ConsumerStatefulWidget {
 }
 
 class _LobbyScreenState extends ConsumerState<LobbyScreen> {
-  static const _fieldSizes = [6, 9, 18, 27, 64, 100, 150, 180, 1000, 8000];
-  static const _buyIns = [11, 55, 100, 500, 1000, 10000];
+  static const _fieldSizes = [6, 9, 18, 27, 64, 100, 150, 180, 500, 1000, 8000];
+  // 1,700 is the current WSOP Circuit Main Event buy-in.
+  static const _buyIns = [11, 55, 100, 500, 1000, 1700, 10000];
 
   /// Seats per table. 0 means "let the field decide" — the previous behaviour,
   /// and still the right default for a large event. The rest are the formats
@@ -246,6 +247,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             // The buy-in shapes the field: a $10k Main draws a tougher mix,
             // and everyone in it plays tighter and harder than for $100.
             buyIn: _buyIn,
+            allowsRebuys: _preset.structure.allowsRebuys,
           ),
           structure: _preset.structure.withLevelMinutes(_levelMinutes),
           buyIn: _buyIn,

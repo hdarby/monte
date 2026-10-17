@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:monte/core/presentation/widgets/adaptive_player_name.dart';
+import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 
@@ -20,44 +21,100 @@ class StandingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A beveled border and a solid nameplate band, not a gradient "picture
+    // frame" — a thick beveled *gradient fill* reads correctly on the rail
+    // (one continuous curved surface, no corners to miter) but on a
+    // sharp-cornered rectangle the same fill paints the left/right edges
+    // with the exact ramp a mitered frame's top/bottom would have, never
+    // what its *sides* would show — that mismatch is what read as a cheap,
+    // stretched-looking frame. A *thin stroked outline* doesn't have that
+    // problem (it traces the shape rather than filling a band across it),
+    // so it's painted directly rather than via `BoxDecoration.border` —
+    // which, with a rounded corner, only supports a single uniform colour;
+    // a different colour per side there throws at paint time.
     return Container(
       width: width,
       margin: const EdgeInsets.only(right: 16, top: 16, bottom: 16),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF0a0a0a),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white10, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.5),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.6),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'STANDINGS · $total',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 11,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.w700,
+      child: CustomPaint(
+        foregroundPainter: _BeveledBorderPainter(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // The nameplate: a solid band, not a hairline-divided label —
+            // the one piece of color-blocking that actually makes the panel
+            // stand out rather than trying (and failing) to look carved.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: const BoxDecoration(
+                color: AppTheme.gold,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
+              ),
+              child: Text(
+                'STANDINGS · $total',
+                style: const TextStyle(
+                  color: Colors.black,
+                  fontSize: 11,
+                  letterSpacing: 1.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Container(height: 1, color: Colors.white10),
-          const SizedBox(height: 12),
-          // Only the main tournament-page panel gets the flip-clock cascade —
-          // see StandingsList's `animated` doc.
-          Expanded(child: StandingsList(rows: rows, animated: true)),
-        ],
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                // Only the main tournament-page panel gets the flip-clock
+                // cascade — see StandingsList's `animated` doc.
+                child: StandingsList(rows: rows, animated: true),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// A thin beveled outline traced around the panel: lighter on the top/left
+/// edges (facing the same near-overhead, slight-angle-from-north light as
+/// the rail — see `AppTheme.railBevelBegin`), darker on the bottom/right —
+/// the classic flat "inset/outset" bevel, drawn as a diagonal-gradient
+/// stroke so it reads as two tones meeting at a corner rather than either
+/// edge showing the other's ramp.
+class _BeveledBorderPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(
+      rrect.deflate(1),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..shader = LinearGradient(
+          begin: AppTheme.railBevelBegin,
+          end: AppTheme.railBevelEnd,
+          colors: AppTheme.railBevel(AppTheme.gold),
+          stops: AppTheme.railBevelStops,
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BeveledBorderPainter oldDelegate) => false;
 }
 
 /// A lazy, scrollable standings list (handles thousands of entries) that opens

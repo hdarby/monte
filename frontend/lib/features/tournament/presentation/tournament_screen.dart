@@ -22,6 +22,8 @@ import 'package:monte/features/tournament/data/tournament_controller.dart';
 import 'package:monte/features/tournament/domain/tournament_save.dart';
 import 'package:monte/features/tournament/presentation/widgets/saved_tournaments_dialog.dart';
 import 'package:monte/features/tournament/presentation/widgets/previous_hand_dialog.dart';
+import 'package:monte/features/tournament/presentation/widgets/reentry_dialog.dart';
+import 'package:monte/features/tournament/presentation/widgets/stack_history_dialog.dart';
 import 'package:monte/features/tournament/presentation/widgets/standings_panel.dart';
 import 'package:monte/features/tournament/presentation/widgets/tournament_hud.dart';
 import 'package:monte/features/eval_history/domain/eval_hand.dart';
@@ -107,11 +109,21 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
     );
     if (name == null || name.isEmpty || !mounted) return;
     final save = controller.saveAs(name);
-    await ref.read(tournamentSaveStoreProvider).save(save);
+    final store = ref.read(tournamentSaveStoreProvider);
+    // Every manual save of the same sitting shares `tournamentId` but gets
+    // its own save `id` (it's a fresh point-in-time snapshot each time), so
+    // saving repeatedly through one tournament left every earlier save of
+    // it sitting around as dead weight — only the most recent one is ever
+    // useful to reload. Clear those before writing the new one.
+    final existing = await store.list();
+    for (final s in existing) {
+      if (s.tournamentId == save.tournamentId) await store.delete(s.id);
+    }
+    await store.save(save);
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('Saved "\${save.name}"')));
+    ).showSnackBar(SnackBar(content: Text('Saved "${save.name}"')));
   }
 
   /// Asks whether to save the in-progress tournament, abandon it, or stay —
@@ -168,6 +180,12 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
   Object? _lastColorUp;
   Object? _lastRecap;
   Object? _lastTableBreak;
+
+  /// Whether the reentry dialog has already been shown for the human's
+  /// current bust — cleared once they're active again (whether by
+  /// reentering or starting a fresh tournament), so a later bust in the
+  /// same session prompts again.
+  bool _reentryPromptShown = false;
 
   /// Shows the session review, then returns to the lobby.
   ///
@@ -249,10 +267,12 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
     final colorUp = state.tour?.colorUp;
     if (colorUp != null && !identical(colorUp, _lastColorUp)) {
       _lastColorUp = colorUp;
+      final vm = ref.read(_vm.notifier);
+      vm.pauseForDialog();
       showDialog<void>(
         context: context,
         builder: (_) => ColorUpDialog(colorUp: colorUp),
-      );
+      ).then((_) => vm.resumeAfterDialog());
     }
     // A break is a banner rather than a dialog: it is orienting information, not
     // something to stop the game and read. A dialog every time the field
@@ -305,12 +325,35 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
     final recap = state.tour?.recap;
     if (recap != null && !identical(recap, _lastRecap)) {
       _lastRecap = recap;
-      final controller = ref.read(_vm.notifier).controller;
-      controller.pauseForRecap();
+      final vm = ref.read(_vm.notifier);
+      vm.pauseForRecap();
       showDialog<void>(
         context: context,
         builder: (_) => RecapDialog(recap: recap),
-      ).then((_) => controller.resumeAfterRecap());
+      ).then((_) => vm.resumeAfterRecap());
+    }
+
+    final tour = state.tour;
+    if (tour != null && !tour.youBusted) {
+      _reentryPromptShown = false;
+    } else if (tour != null && tour.canReenter && !_reentryPromptShown) {
+      _reentryPromptShown = true;
+      final controller = ref.read(_vm.notifier).controller;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ReentryDialog(
+          buyIn: tour.buyIn,
+          onReenter: () {
+            Navigator.of(context).pop();
+            controller.attemptHumanReentry();
+          },
+          onDecline: () {
+            Navigator.of(context).pop();
+            controller.declineHumanReentry();
+          },
+        ),
+      );
     }
   }
 
@@ -355,10 +398,15 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
     TournamentViewModel controller,
     TournamentUiState state,
   ) {
-    // Tournament stacks are chips; the seat's BB readout needs the *current
-    // level's* big blind, not the cash-settings default.
+    // Tournament stacks are chips, not real money — no "$" — and the seat's
+    // BB readout needs the *current level's* big blind, not the
+    // cash-settings default.
     return MoneyScope(
-      format: MoneyFormat(showBigBlinds: false, bigBlind: tour.bigBlind),
+      format: MoneyFormat(
+        showBigBlinds: false,
+        bigBlind: tour.bigBlind,
+        currencySymbol: '',
+      ),
       // A real Column, not an overlay: the top bar's height is whatever it
       // actually renders at, and the felt below gets the rest via Expanded.
       // The previous version anchored the top bar and the felt to the same
@@ -429,7 +477,11 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                   readForSeat: controller.readForSeat,
                   onAction: controller.submitLiveAction,
                   onShowPreviousHand: () =>
-                      _showPreviousHand(context, controller.controller),
+                      _showPreviousHand(context, controller),
+                  onDialogOpen: controller.pauseForDialog,
+                  onDialogClose: controller.resumeAfterDialog,
+                  onShowStackHistory: (seatId) =>
+                      _showStackHistory(context, controller, table, seatId),
                   // Hands auto-advance in a tournament, and the table's own
                   // chrome is replaced by the tournament HUD above.
                   onNewGame: _noop,
@@ -523,7 +575,10 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                 if (widget.restore == null && !_started)
                   Positioned.fill(
                     child: ShuffleUpBanner(
-                      onOk: () => setState(() => _started = true),
+                      onOk: () {
+                        setState(() => _started = true);
+                        ref.read(_vm.notifier).confirmReady();
+                      },
                     ),
                   ),
               ],
@@ -536,7 +591,9 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
 
   static void _noop() {}
 
-  void _showPreviousHand(BuildContext context, TournamentController controller) {
+  void _showPreviousHand(BuildContext context, TournamentViewModel vm) {
+    vm.pauseForDialog();
+    final controller = vm.controller;
     showDialog<void>(
       context: context,
       builder: (_) => PreviousHandDialog(
@@ -544,7 +601,31 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
         bigBlind: controller.lastHandBigBlind,
         fallbackSummary: controller.lastHandFallbackSummary,
       ),
-    );
+    ).then((_) => vm.resumeAfterDialog());
   }
 
+  void _showStackHistory(
+    BuildContext context,
+    TournamentViewModel vm,
+    TableSnapshot table,
+    String seatId,
+  ) {
+    final controller = vm.controller;
+    final seatName =
+        table.seats
+            .where((s) => s.id == seatId)
+            .map((s) => s.name)
+            .firstOrNull ??
+        seatId;
+    vm.pauseForDialog();
+    showDialog<void>(
+      context: context,
+      builder: (_) => StackHistoryDialog(
+        seatName: seatName,
+        levels: controller.stackHistoryLevels,
+        seatStacks: controller.stackHistoryFor(seatId),
+        averageStacks: controller.averageStackHistory,
+      ),
+    ).then((_) => vm.resumeAfterDialog());
+  }
 }

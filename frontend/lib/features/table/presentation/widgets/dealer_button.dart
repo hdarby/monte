@@ -19,9 +19,11 @@ class DealerButton extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        // Off-centre highlight gives the disc a subtle domed, 3D feel.
+        // Off-centre highlight gives the disc a subtle domed, 3D feel — the
+        // same near-overhead, slight-angle-from-north light as the rest of
+        // the table (see `AppTheme.railBevelBegin`).
         gradient: const RadialGradient(
-          center: Alignment(-0.35, -0.4),
+          center: Alignment(0.0, -0.6),
           radius: 0.95,
           colors: [Colors.white, ivory, ivoryShade],
           stops: [0.0, 0.55, 1.0],
