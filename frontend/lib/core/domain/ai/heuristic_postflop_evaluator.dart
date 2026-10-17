@@ -119,7 +119,7 @@ class HeuristicPostflopEvaluator {
           _random.nextDouble() < 0.65 * float) {
         final b = betBy((0.55 * sizeScale).clamp(0.33, 0.75));
         final risked = b.amount - p.currentBet;
-        if (commitOk(p, risked, eq, deepFactor, aggressive: true)) {
+        if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true)) {
           return (
             chosen: ActionCandidate(b, label: 'floatTakeAway'),
             runnerUp: null,
@@ -170,7 +170,7 @@ class HeuristicPostflopEvaluator {
           ),
         );
         final risked = b.amount - p.currentBet;
-        if (commitOk(p, risked, eq, deepFactor, aggressive: true) &&
+        if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true) &&
             flushCommitOk(game, p, risked, eq)) {
           return (
             chosen: ActionCandidate(
@@ -238,7 +238,7 @@ class HeuristicPostflopEvaluator {
         ),
       );
       final risked = r.amount - p.currentBet;
-      if (commitOk(p, risked, eq, deepFactor, aggressive: true) &&
+      if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true) &&
           flushCommitOk(game, p, risked, eq)) {
         return only(ActionCandidate(
           r,
@@ -279,7 +279,7 @@ class HeuristicPostflopEvaluator {
     };
 
     if (eq >= callBar &&
-        commitOk(p, toCall, eq, deepFactor) &&
+        commitOk(p, toCall, eq, deepFactor, pot: game.pot) &&
         flushCommitOk(game, p, toCall, eq)) {
       return (
         chosen: ActionCandidate(
@@ -308,7 +308,7 @@ class HeuristicPostflopEvaluator {
         betFraction <= 0.75 &&
         canRaise &&
         _random.nextDouble() < 0.5 * floatProf &&
-        commitOk(p, toCall, eq, deepFactor)) {
+        commitOk(p, toCall, eq, deepFactor, pot: game.pot)) {
       return only(ActionCandidate(
         const GameAction.call(),
         label: 'floatCall',
@@ -319,7 +319,7 @@ class HeuristicPostflopEvaluator {
     final heroCallChance = (0.01 + rSuspect).clamp(0.0, 0.30);
     if (eq >= callBar - 0.05 &&
         _random.nextDouble() < heroCallChance &&
-        commitOk(p, toCall, eq, deepFactor) &&
+        commitOk(p, toCall, eq, deepFactor, pot: game.pot) &&
         flushCommitOk(game, p, toCall, eq)) {
       return only(ActionCandidate(
         const GameAction.call(),
@@ -437,11 +437,33 @@ class HeuristicPostflopEvaluator {
     int risked,
     double equity,
     double deepFactor, {
+    required int pot,
     bool aggressive = false,
   }) {
     if (risked <= 0) return true;
     final effTotal = p.totalContributed + p.stack;
     if (effTotal <= 0) return true;
+    // A call that's trivially small *relative to the pot* doesn't need this
+    // gate's protection, no matter how committed the hand got on earlier
+    // streets — what's already in the pot is sunk either way (folding
+    // doesn't return it), so a near-free continuation is governed by plain
+    // pot odds (`callBar`), not stack-commitment caution. Without this, a
+    // hero who got pot-committed on an earlier big call inherits an
+    // ever-rising equity bar for a *tiny* follow-up bet — e.g. folding a big
+    // turn call to a short stack's token river shove into a huge pot,
+    // because `commitFrac` below is dominated by history, not by what this
+    // decision risks.
+    //
+    // Deliberately pot-relative, not stack-relative: a stack-relative
+    // exemption (risked / effTotal) also waves through every *routine*
+    // continuation bet in a deep-stacked hand, since a normal half-pot bet
+    // is a small fraction of a 300 BB stack even early in a hand — exactly
+    // the "a pot built over three streets, each call under the threshold"
+    // spew this gate exists to catch (see the class doc). A bet's size
+    // relative to the *pot* is what tells a token shove apart from an
+    // ordinary bet; its size relative to the stack doesn't.
+    final potOddsFrac = pot + risked > 0 ? risked / (pot + risked) : 0.0;
+    if (potOddsFrac < 0.05) return true;
     final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(0.0, 1.0);
     if (commitFrac < 0.30) return true;
     final shallow = aggressive ? 0.0 : 0.30 + 0.30 * commitFrac;

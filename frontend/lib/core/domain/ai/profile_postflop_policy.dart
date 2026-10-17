@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:monte/core/domain/ai/background_quality.dart';
+import 'package:monte/core/domain/ai/barrel_read.dart' as barrel;
 import 'package:monte/core/domain/ai/hand_range.dart';
 import 'package:monte/core/domain/ai/heuristic_postflop_evaluator.dart';
 import 'package:monte/core/domain/ai/mental_state.dart';
@@ -195,7 +196,23 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     // here, in the read, and applying it in both places double-counted it).
     final mdf = betFraction / (1 + 2 * betFraction);
     final bigBetDamp = 1 - 0.5 * ((betFraction - 1.0) / 2.0).clamp(0.0, 1.0);
-    final assumedBluffs = (mdf * bigBetDamp - rRespect).clamp(0.02, 0.45);
+    // A lone bet and the third bet of a triple barrel are not the same
+    // animal even at identical sizing: a villain still firing on the river
+    // after also betting flop and turn has shed the medium hands that bet
+    // once or twice for thin value/protection and then give up — what is
+    // left is disproportionately the genuine nuts or a bluff committed to
+    // seeing it through. Real ranges get *more* polarised with each
+    // consecutive barrel, so the assumed bluff share should rise with the
+    // streak, not stay pinned to the single-street MDF number for whatever
+    // size this particular bet happens to be. `barrelBonus` is a plain
+    // additive step per extra consecutive street (capped at two extra
+    // streets — flop+turn+river is as long as a barrel gets), not a tuned
+    // "make the bot call more" dial.
+    final bettor = toCall > 0 ? barrel.currentBettor(game, p, toCall) : null;
+    final barrelBonus =
+        0.05 * (barrel.barrelStreets(game, bettor) - 1).clamp(0, 2);
+    final assumedBluffs =
+        (mdf * bigBetDamp - rRespect + barrelBonus).clamp(0.02, 0.45);
     // No `betFraction` on narrowedBy any more: size is expressed through
     // `assumedBluffs` below, and narrowing on it as well counted it twice.
     var range = HandRange.top(perceivedTop, dead: dead).narrowedBy(
@@ -324,13 +341,9 @@ class ProfilePostflopPolicy implements DecisionPolicy {
   /// action. Returns their accumulated stats, or null with no read.
   PlayerStats? _representativeOpponent(PokerGame game, Player p, int toCall) {
     if (_reads == null) return null;
-    final opps =
-        game.players.where((x) => x.inHand && !identical(x, p)).toList();
-    if (opps.isEmpty) return null;
-    if (toCall > 0) {
-      opps.sort((a, b) => b.currentBet.compareTo(a.currentBet));
-    }
-    return _reads.forSeat(opps.first.id);
+    final bettor = barrel.currentBettor(game, p, toCall);
+    if (bettor == null) return null;
+    return _reads.forSeat(bettor.id);
   }
 
 

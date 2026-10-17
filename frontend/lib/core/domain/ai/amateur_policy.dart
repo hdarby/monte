@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:monte/core/domain/ai/background_quality.dart';
+import 'package:monte/core/domain/ai/barrel_read.dart' as barrel;
 import 'package:monte/core/domain/ai/hand_range.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/ai/mental_state.dart';
@@ -391,6 +392,21 @@ class AmateurPolicy implements DecisionPolicy {
     final potOdds = toCall / (game.pot + toCall);
     final commit = toCall / (p.stack + toCall); // share of remaining stack risked
 
+    // A rec isn't blind to a villain who just won't stop firing — "that guy
+    // bets every street no matter what" is table talk even casual players
+    // say out loud — but they're not running `ProfilePostflopPolicy`'s actual
+    // range math to act on it (see `barrel_read.dart` for the real-poker
+    // rationale shared with the pro brain). A plain, skill-scaled nudge to
+    // the call bar is the honest amateur version: noticeably less (lower
+    // per-street coefficient than the pro's 0.05) and scaled to ~0 for a true
+    // novice (`_k` near 1), not the full reasoned range adjustment.
+    final barrelBonus = toCall > 0
+        ? (1 - _k) *
+            0.035 *
+            (barrel.barrelStreets(game, barrel.currentBettor(game, p, toCall)) - 1)
+                .clamp(0, 2)
+        : 0.0;
+
     // River discipline floor: never call a real bet with a hand that can't beat
     // a pair. Amateurs pay off with weak *made* hands (stations call with a
     // pair), but not with literal air — no calling off with king-high on the
@@ -406,7 +422,7 @@ class AmateurPolicy implements DecisionPolicy {
     // so a noisy read can't ship air), and prefer shoving for the fold equity.
     if (commit > 0.4) {
       final strongEnough = noisy >= 0.45 && eq >= 0.42;
-      if (!strongEnough || !_deepCommitOk(p, toCall, eq, deepFactor)) {
+      if (!strongEnough || !_deepCommitOk(game, p, toCall, eq, deepFactor)) {
         return const GameAction.fold();
       }
       return canRaise
@@ -428,13 +444,16 @@ class AmateurPolicy implements DecisionPolicy {
     final mayRaise = canRaise && (raises == 0 || eq > 0.80);
     if (mayRaise && (wantsValueRaise || wantsBluffRaise)) {
       final r = raiseBy((0.5 * sizeScale).clamp(0.33, 0.9));
-      if (_deepCommitOk(p, r.amount - p.currentBet, eq, deepFactor)) return r;
+      if (_deepCommitOk(game, p, r.amount - p.currentBet, eq, deepFactor)) {
+        return r;
+      }
     }
 
     // Discipline leak: stations call a bit below pot odds, nits overfold above —
     // bounded so it stays a believable leak, not a spew.
     var callThreshold =
-        (potOdds + 0.10 * _k * _tight - 0.10 * _k * _loose).clamp(0.0, 1.0);
+        (potOdds + 0.10 * _k * _tight - 0.10 * _k * _loose - barrelBonus)
+            .clamp(0.0, 1.0);
     final mood = mental?.stateFor(p.id);
     if (mood != null && mood.isTilted) {
       final t = mood.tiltPressure;
@@ -450,17 +469,35 @@ class AmateurPolicy implements DecisionPolicy {
     // the threshold — walked past the check entirely and ended in a 300 BB
     // stack-off with trips-and-a-bad-kicker. `_deepCommitOk` measures the
     // *cumulative* commitment, which is the number that actually matters.
-    if (!_deepCommitOk(p, toCall, eq, deepFactor)) return const GameAction.fold();
+    if (!_deepCommitOk(game, p, toCall, eq, deepFactor)) {
+      return const GameAction.fold();
+    }
     return const GameAction.call();
   }
 
   /// Deep-stack commitment gate: the larger the fraction of a deep stack an
   /// action commits, the stronger the hand must be. Lighter than the pro gate
   /// (recs stack off a bit looser, staying net losers), dormant at ≤100 BB.
-  bool _deepCommitOk(Player p, int risked, double equity, double deepFactor) {
+  bool _deepCommitOk(
+      PokerGame game, Player p, int risked, double equity, double deepFactor) {
     if (deepFactor <= 0 || risked <= 0) return true;
     final effTotal = p.totalContributed + p.stack;
     if (effTotal <= 0) return true;
+    // Same fix as the pro gate (`HeuristicPostflopEvaluator.commitOk`), and
+    // for the same reason it has to be pot-relative rather than
+    // stack-relative: a hero already pot-committed from a big turn call,
+    // facing a short stack's token river shove, was inheriting an equity bar
+    // meant for genuinely large bets, because `commitFrac` below is
+    // dominated by history, not by what this decision actually risks. Even a
+    // rec doesn't need a made hand to call off pennies. A *stack*-relative
+    // exemption would also wave through every routine continuation bet deep
+    // in a hand (a normal bet is a small fraction of a 300 BB stack even
+    // early on) — exactly the "pot built up over three streets, each call
+    // under the threshold" spew this gate exists to catch (see the call
+    // site's doc). Pot-relative tells a token shove apart from an ordinary
+    // bet; stack-relative doesn't.
+    final potOddsFrac = game.pot + risked > 0 ? risked / (game.pot + risked) : 0.0;
+    if (potOddsFrac < 0.05) return true;
     final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(0.0, 1.0);
     if (commitFrac < 0.32) return true;
     final bar = (0.49 + 0.44 * commitFrac * deepFactor).clamp(0.0, 0.92);

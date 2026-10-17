@@ -134,6 +134,7 @@ class PostflopSearchEvaluator {
           risked,
           eq,
           deepFactor,
+          pot: game.pot,
           aggressive: aggressive,
         ) &&
         HeuristicPostflopEvaluator.flushCommitOk(game, p, risked, eq);

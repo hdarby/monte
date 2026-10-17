@@ -47,6 +47,13 @@ class HandValue implements Comparable<HandValue> {
   bool operator <(HandValue other) => compareTo(other) < 0;
 
   @override
+  bool operator ==(Object other) =>
+      other is HandValue && compareTo(other) == 0;
+
+  @override
+  int get hashCode => Object.hash(rank, Object.hashAll(tiebreakers));
+
+  @override
   String toString() => '${rank.label} $tiebreakers';
 }
 
