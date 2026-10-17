@@ -51,15 +51,23 @@ class TournamentChronicle {
   /// Marks the start of a level: snapshots every active player's chips (to
   /// measure the level's gains/losses and detect who busts), records which are
   /// real personalities, and clears the per-level tallies.
-  void beginLevel(Map<String, int> activeChips, Map<String, String> names,
-      Map<String, StandingKind> kinds, Set<String> personalities) {
+  void beginLevel(
+    Map<String, int> activeChips,
+    Map<String, String> names,
+    Map<String, StandingKind> kinds,
+    Set<String> personalities,
+  ) {
     _potsThisLevel.clear();
     _biggestReplay = null;
     _biggestDigest = null;
     _bestFeatureScore = 0;
     _levelStartIds = activeChips.keys.toSet();
     for (final e in activeChips.entries) {
-      final m = _of(e.key, names[e.key] ?? e.key, kinds[e.key] ?? StandingKind.pro);
+      final m = _of(
+        e.key,
+        names[e.key] ?? e.key,
+        kinds[e.key] ?? StandingKind.pro,
+      );
       // The human is always a character in their own tournament.
       m.isPersonality = personalities.contains(e.key) || m.isHuman;
       m.levelStartChips = e.value;
@@ -159,7 +167,8 @@ class TournamentChronicle {
     // a float that works takes the pot down uncontested, and requiring a
     // showdown filtered every one of them out. Measured over a level, moves
     // fired eight times and not one hand was even eligible.
-    final hasMove = d.replay?.streets.any((s) => s.triggers.isNotEmpty) ?? false;
+    final hasMove =
+        d.replay?.streets.any((s) => s.triggers.isNotEmpty) ?? false;
     if (d.replay != null && (d.showdown.length >= 2 || hasMove)) {
       final score = _featureScore(d, _humanIdOrNull());
       if (_biggestReplay == null || score > _bestFeatureScore) {
@@ -208,8 +217,9 @@ class TournamentChronicle {
     // wired and templated. 0.6 is still capped (at 2 moves) and pot is still
     // the multiplicative base, so a trivial pot cannot win on flags alone —
     // but a real move now meaningfully competes rather than barely registering.
-    final moves =
-        r.streets.fold<int>(0, (a, s) => a + s.triggers.length).clamp(0, 2);
+    final moves = r.streets
+        .fold<int>(0, (a, s) => a + s.triggers.length)
+        .clamp(0, 2);
     interest += 0.6 * moves;
 
     // The hand everyone in the room talks about afterwards.
@@ -265,13 +275,18 @@ class TournamentChronicle {
     required Map<String, int> currentChips,
     required Map<String, int> finishPlaces,
     required Map<String, int> prizes,
+    int reentriesThisLevel = 0,
+    double debugAvgHandsPerTable = 0,
+    int debugHumanHands = 0,
   }) {
-    final salt = levelJustFinished; // deterministic per-level template rotation.
+    final salt =
+        levelJustFinished; // deterministic per-level template rotation.
     _bb = bigBlind;
 
     // Who fell this level: level-start ids no longer active.
-    final eliminated =
-        _levelStartIds.where((id) => !currentChips.containsKey(id)).toList();
+    final eliminated = _levelStartIds
+        .where((id) => !currentChips.containsKey(id))
+        .toList();
     final eliminatedCount = eliminated.length;
 
     // Ranking (for chip leaders + "top 100" personality watch).
@@ -293,7 +308,13 @@ class TournamentChronicle {
     );
 
     // 1) Intro: field size + this level's carnage.
-    final intro = _intro(salt, levelJustFinished, playersLeft, eliminatedCount);
+    final intro = _intro(
+      salt,
+      levelJustFinished,
+      playersLeft,
+      eliminatedCount,
+      reentriesThisLevel,
+    );
 
     // 2) Bubble tension.
     final bubbleLine = _bubbleLine(salt, playersLeft, paidPlaces, inMoney);
@@ -304,7 +325,9 @@ class TournamentChronicle {
         ChipLeaderLine(
           name: _meta[id]?.name ?? id,
           chips: currentChips[id]!,
-          delta: currentChips[id]! - (_meta[id]?.levelStartChips ?? currentChips[id]!),
+          delta:
+              currentChips[id]! -
+              (_meta[id]?.levelStartChips ?? currentChips[id]!),
           isHuman: id == humanId,
         ),
     ];
@@ -312,7 +335,11 @@ class TournamentChronicle {
     // 4) Personality eliminations — every named player who busted this level,
     //    with a payout note for those who reached the money.
     final eliminations = _eliminationLines(
-        salt, eliminated, finishPlaces, prizes);
+      salt,
+      eliminated,
+      finishPlaces,
+      prizes,
+    );
 
     // 5) Personalities running deep (top 100) — hyped.
     final risers = _riserLines(salt, ranked, rankOf);
@@ -322,7 +349,11 @@ class TournamentChronicle {
 
     // 7) Follow-up on the previous level's chip leader.
     final leaderFollowUp = _leaderFollowUp(
-        levelJustFinished, currentChips, finishPlaces, prizes);
+      levelJustFinished,
+      currentChips,
+      finishPlaces,
+      prizes,
+    );
     // Record this level's leader for next time.
     if (ranked.isNotEmpty) {
       _prevLeaderId = ranked.first;
@@ -340,24 +371,30 @@ class TournamentChronicle {
     final bully = _bullyLine(ranked, currentChips, averageStack);
     if (bully != null) notables.add(bully);
     notables.addAll(_comebackLines(currentChips, averageStack));
-    notables.addAll(LeaderboardStorylines.fallenStar(
-      meta: _meta,
-      eliminated: eliminated,
-      finishPlaces: finishPlaces,
-      prizes: prizes,
-    ));
-    notables.addAll(LeaderboardStorylines.fadedLeader(
-      meta: _meta,
-      currentChips: currentChips,
-      crumbs: crumbs,
-      bigBlind: bigBlind,
-    ));
-    notables.addAll(LeaderboardStorylines.backFromDead(
-      meta: _meta,
-      levelJustFinished: levelJustFinished,
-      currentChips: currentChips,
-      avgStack: averageStack,
-    ));
+    notables.addAll(
+      LeaderboardStorylines.fallenStar(
+        meta: _meta,
+        eliminated: eliminated,
+        finishPlaces: finishPlaces,
+        prizes: prizes,
+      ),
+    );
+    notables.addAll(
+      LeaderboardStorylines.fadedLeader(
+        meta: _meta,
+        currentChips: currentChips,
+        crumbs: crumbs,
+        bigBlind: bigBlind,
+      ),
+    );
+    notables.addAll(
+      LeaderboardStorylines.backFromDead(
+        meta: _meta,
+        levelJustFinished: levelJustFinished,
+        currentChips: currentChips,
+        avgStack: averageStack,
+      ),
+    );
     notables.addAll(_storylines(currentChips));
 
     // 10) A full replay of the level's most interesting hand (see
@@ -386,6 +423,9 @@ class TournamentChronicle {
       levelJustFinished: levelJustFinished,
       playersLeft: playersLeft,
       eliminatedThisLevel: eliminatedCount,
+      reentriesThisLevel: reentriesThisLevel,
+      debugAvgHandsPerTable: debugAvgHandsPerTable,
+      debugHumanHands: debugHumanHands,
       averageStack: averageStack,
       bigBlind: bigBlind,
       intro: intro,
@@ -408,7 +448,10 @@ class TournamentChronicle {
   /// A big-stack "bully": the chip leader who's well above average and racking
   /// up knockouts — the table can't win a pot off them.
   String? _bullyLine(
-      List<String> ranked, Map<String, int> currentChips, int avgStack) {
+    List<String> ranked,
+    Map<String, int> currentChips,
+    int avgStack,
+  ) {
     if (ranked.isEmpty || avgStack <= 0) return null;
     final id = ranked.first;
     final chips = currentChips[id] ?? 0;
@@ -437,9 +480,11 @@ class TournamentChronicle {
       final chips = currentChips[id];
       if (chips == null) return;
       if (m.levelStartChips <= crumbs && chips >= avgStack) {
-        out.add('${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.was(m)} left for dead at '
-            '${ChronicleGrammar.amt(m.levelStartChips, _bb)} and ${ChronicleGrammar.has(m)} clawed all the way back '
-            'to ${ChronicleGrammar.amt(chips, _bb)}.');
+        out.add(
+          '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.was(m)} left for dead at '
+          '${ChronicleGrammar.amt(m.levelStartChips, _bb)} and ${ChronicleGrammar.has(m)} clawed all the way back '
+          'to ${ChronicleGrammar.amt(chips, _bb)}.',
+        );
       }
     });
     return out.take(2).toList();
@@ -464,11 +509,10 @@ class TournamentChronicle {
         'players to the rail.';
   }
 
-
   // ---- section generators --------------------------------------------------
   // Second-person grammar ("you are" vs. "Alex is") lives in ChronicleGrammar.
 
-  String _intro(int salt, int level, int left, int out) {
+  String _intro(int salt, int level, int left, int out, int reentries) {
     final tail = out == 0
         ? 'nobody hit the rail that level'
         : '$out ${out == 1 ? 'player' : 'players'} hit the rail';
@@ -478,7 +522,11 @@ class TournamentChronicle {
       '${formatChips(left)} players left after level $level ($tail).',
       'Level $level down. Survivors: ${formatChips(left)}. This level, $tail.',
     ];
-    return pool[salt % pool.length];
+    final reentryClause = reentries == 0
+        ? ''
+        : ' $reentries ${reentries == 1 ? 'player' : 'players'} bought back '
+              'in this level.';
+    return '${pool[salt % pool.length]}$reentryClause';
   }
 
   String? _bubbleLine(int salt, int left, int paid, bool inMoney) {
@@ -504,8 +552,12 @@ class TournamentChronicle {
     return pool[salt % pool.length];
   }
 
-  List<String> _eliminationLines(int salt, List<String> eliminated,
-      Map<String, int> finishPlaces, Map<String, int> prizes) {
+  List<String> _eliminationLines(
+    int salt,
+    List<String> eliminated,
+    Map<String, int> finishPlaces,
+    Map<String, int> prizes,
+  ) {
     final names = <String>[];
     final cashes = <String>[];
     for (final id in eliminated) {
@@ -516,7 +568,8 @@ class TournamentChronicle {
       if (prize > 0) {
         final placeStr = place != null ? ' in ${ordinal(place)}' : '';
         cashes.add(
-            '${ChronicleGrammar.who(m, capital: true)} banked \$${formatChips(prize)}$placeStr.');
+          '${ChronicleGrammar.who(m, capital: true)} banked \$${formatChips(prize)}$placeStr.',
+        );
       } else {
         names.add(ChronicleGrammar.who(m));
       }
@@ -529,7 +582,9 @@ class TournamentChronicle {
         'The field claimed a few big names — out this level: ',
         'Rail news: no more bullets for ',
       ];
-      out.add('${intros[salt % intros.length]}${ChronicleGrammar.nameList(names)}.');
+      out.add(
+        '${intros[salt % intros.length]}${ChronicleGrammar.nameList(names)}.',
+      );
     }
     for (final c in cashes) {
       out.add(c);
@@ -538,7 +593,10 @@ class TournamentChronicle {
   }
 
   List<String> _riserLines(
-      int salt, List<String> ranked, Map<String, int> rankOf) {
+    int salt,
+    List<String> ranked,
+    Map<String, int> rankOf,
+  ) {
     final deep = [
       for (final id in ranked)
         if ((_meta[id]?.isPersonality ?? false) &&
@@ -564,21 +622,35 @@ class TournamentChronicle {
       'You have a mountain of chips and a target on your back at every table.',
       'You are the one they are all going to have to go through.',
     ];
-    out.add(lead.isHuman
-        ? secondPerson[salt % secondPerson.length]
-        : thirdPerson[salt % thirdPerson.length].replaceAll(_ph, lead.name));
+    out.add(
+      lead.isHuman
+          ? secondPerson[salt % secondPerson.length]
+          : thirdPerson[salt % thirdPerson.length].replaceAll(_ph, lead.name),
+    );
 
     // Everyone else still in the top 100 — the human included, as "you".
-    final others = deep.skip(1).map((id) => ChronicleGrammar.who(_meta[id]!)).toList();
+    final others = deep
+        .skip(1)
+        .map((id) => ChronicleGrammar.who(_meta[id]!))
+        .toList();
     if (others.isNotEmpty) {
-      const lead = ['Also cruising: ', 'Also deep in it: ', 'Still dangerous: '];
-      out.add('${lead[salt % lead.length]}${ChronicleGrammar.nameList(others)}.');
+      const lead = [
+        'Also cruising: ',
+        'Also deep in it: ',
+        'Still dangerous: ',
+      ];
+      out.add(
+        '${lead[salt % lead.length]}${ChronicleGrammar.nameList(others)}.',
+      );
     }
     return out;
   }
 
   List<String> _fallerLines(
-      int salt, Map<String, int> currentChips, int avgStack) {
+    int salt,
+    Map<String, int> currentChips,
+    int avgStack,
+  ) {
     if (avgStack <= 0) return const [];
     final short = <String>[];
     _meta.forEach((id, m) {
@@ -586,7 +658,9 @@ class TournamentChronicle {
       final chips = currentChips[id];
       if (chips == null) return; // busted — handled by eliminations
       final delta = chips - m.levelStartChips;
-      if (chips <= avgStack ~/ 3 && delta < 0) short.add(ChronicleGrammar.who(m));
+      if (chips <= avgStack ~/ 3 && delta < 0) {
+        short.add(ChronicleGrammar.who(m));
+      }
     });
     if (short.isEmpty) return const [];
     final names = short.take(4).toList();
@@ -598,8 +672,12 @@ class TournamentChronicle {
     return ['${pool[salt % pool.length]}${ChronicleGrammar.nameList(names)}.'];
   }
 
-  String? _leaderFollowUp(int level, Map<String, int> currentChips,
-      Map<String, int> finishPlaces, Map<String, int> prizes) {
+  String? _leaderFollowUp(
+    int level,
+    Map<String, int> currentChips,
+    Map<String, int> finishPlaces,
+    Map<String, int> prizes,
+  ) {
     final id = _prevLeaderId;
     if (id == null || _prevLeaderLevel != level - 1) return null;
     final m = _meta[id];
@@ -608,9 +686,9 @@ class TournamentChronicle {
     if (chips != null) {
       return m != null && m.isHuman
           ? 'You were last level\'s chip leader and ${ChronicleGrammar.areStill(m)} in the mix '
-              'with ${ChronicleGrammar.amt(chips, _bb)}.'
+                'with ${ChronicleGrammar.amt(chips, _bb)}.'
           : 'Last level\'s chip leader $name is still in the mix with '
-              '${ChronicleGrammar.amt(chips, _bb)}.';
+                '${ChronicleGrammar.amt(chips, _bb)}.';
     }
     // The former leader busted since.
     final place = finishPlaces[id];
@@ -631,27 +709,31 @@ class TournamentChronicle {
       if (m.knockoutsL >= 3) {
         scored.add((
           score: bump + 100 + m.knockoutsL,
-          line: '$who ${ChronicleGrammar.isVerb(m)} a wrecking ball — ${m.knockoutsL} knockouts '
-              'this level.'
+          line:
+              '$who ${ChronicleGrammar.isVerb(m)} a wrecking ball — ${m.knockoutsL} knockouts '
+              'this level.',
         ));
       }
       if (m.luckyWinsL >= 2) {
         scored.add((
           score: bump + 90 + m.luckyWinsL,
-          line: '$who ${ChronicleGrammar.isVerb(m)} running hot — won ${m.luckyWinsL} all-ins from '
-              'behind this level.'
+          line:
+              '$who ${ChronicleGrammar.isVerb(m)} running hot — won ${m.luckyWinsL} all-ins from '
+              'behind this level.',
         ));
       }
       if (m.badBeatsL >= 2) {
         scored.add((
           score: bump + 80 + m.badBeatsL,
-          line: '$who can\'t catch a break — ${m.badBeatsL} bad beats this level.'
+          line:
+              '$who can\'t catch a break — ${m.badBeatsL} bad beats this level.',
         ));
       } else if (m.bigLossesL >= 2) {
         scored.add((
           score: bump + 70 + m.bigLossesL,
-          line: '$who ${ChronicleGrammar.keeps(m)} getting coolered — lost ${m.bigLossesL} big '
-              'pots with a real hand.'
+          line:
+              '$who ${ChronicleGrammar.keeps(m)} getting coolered — lost ${m.bigLossesL} big '
+              'pots with a real hand.',
         ));
       }
       final chips = currentChips[id];
@@ -660,8 +742,9 @@ class TournamentChronicle {
         if (delta <= -(m.levelStartChips ~/ 3)) {
           scored.add((
             score: bump + 40,
-            line: '$who ${ChronicleGrammar.isVerb(m)} card dead — blinded off ${formatChips(-delta)} '
-                'without a showdown.'
+            line:
+                '$who ${ChronicleGrammar.isVerb(m)} card dead — blinded off ${formatChips(-delta)} '
+                'without a showdown.',
           ));
         }
       }
@@ -674,14 +757,21 @@ class TournamentChronicle {
     final you = _meta[humanId];
     if (you == null || !currentChips.containsKey(humanId)) return null;
     final delta = currentChips[humanId]! - you.levelStartChips;
-    final swing = delta >= 0 ? 'up ${formatChips(delta)}' : 'down ${formatChips(-delta)}';
-    final buf = StringBuffer('You sit ${ChronicleGrammar.amt(currentChips[humanId]!, _bb)} ($swing).');
+    final swing = delta >= 0
+        ? 'up ${formatChips(delta)}'
+        : 'down ${formatChips(-delta)}';
+    final buf = StringBuffer(
+      'You sit ${ChronicleGrammar.amt(currentChips[humanId]!, _bb)} ($swing).',
+    );
     if (you.biggestPotHandL != null && you.biggestPotL > 0) {
       buf.write(
-          ' Your best pot: ${formatChips(you.biggestPotL)} with ${ChronicleGrammar.phrase(you.biggestPotHandL!)}.');
+        ' Your best pot: ${formatChips(you.biggestPotL)} with ${ChronicleGrammar.phrase(you.biggestPotHandL!)}.',
+      );
     } else if (you.knockoutsL > 0) {
-      buf.write(' You scored ${you.knockoutsL} knockout'
-          '${you.knockoutsL == 1 ? '' : 's'}.');
+      buf.write(
+        ' You scored ${you.knockoutsL} knockout'
+        '${you.knockoutsL == 1 ? '' : 's'}.',
+      );
     }
     return buf.toString();
   }
@@ -705,23 +795,31 @@ class TournamentChronicle {
     final style = vpipPct <= 15
         ? 'playing tight'
         : vpipPct >= 40
-            ? 'getting involved a lot'
-            : 'playing a balanced range';
-    out.add('You\'ve played ${you.vpipL} of ${you.handsDealtL} hands this '
-        'level ($vpipPct%) — $style.');
+        ? 'getting involved a lot'
+        : 'playing a balanced range';
+    out.add(
+      'You\'ve played ${you.vpipL} of ${you.handsDealtL} hands this '
+      'level ($vpipPct%) — $style.',
+    );
 
     if (you.stealChancesL >= 3) {
-      out.add('You\'ve taken ${you.stealAttemptsL} of ${you.stealChancesL} '
-          'late-position steal chances this level.');
+      out.add(
+        'You\'ve taken ${you.stealAttemptsL} of ${you.stealChancesL} '
+        'late-position steal chances this level.',
+      );
     }
 
     if (you.luckyWinsL > 0) {
-      out.add('Cards have been kind: ${you.luckyWinsL} all-in'
-          '${you.luckyWinsL == 1 ? '' : 's'} won from behind.');
+      out.add(
+        'Cards have been kind: ${you.luckyWinsL} all-in'
+        '${you.luckyWinsL == 1 ? '' : 's'} won from behind.',
+      );
     }
     if (you.badBeatsL > 0) {
-      out.add('Cards have been cruel: ${you.badBeatsL} bad beat'
-          '${you.badBeatsL == 1 ? '' : 's'} this level.');
+      out.add(
+        'Cards have been cruel: ${you.badBeatsL} bad beat'
+        '${you.badBeatsL == 1 ? '' : 's'} this level.',
+      );
     }
 
     return out;
@@ -742,14 +840,21 @@ class TournamentChronicle {
     final winner = d.showdown
         .where((s) => winners.contains(s.id))
         .fold<ShowdownEntry?>(
-            null, (best, s) => best == null || s.net > best.net ? s : best);
+          null,
+          (best, s) => best == null || s.net > best.net ? s : best,
+        );
     final loser = d.showdown
         .where((s) => !winners.contains(s.id))
         .fold<ShowdownEntry?>(
-            null, (worst, s) => worst == null || s.net < worst.net ? s : worst);
+          null,
+          (worst, s) => worst == null || s.net < worst.net ? s : worst,
+        );
     final anyAllIn = d.showdown.any((s) => s.wentAllIn);
-    final suckout = winner != null && !winner.aheadOnFlop &&
-        (loser?.aheadOnFlop ?? false) && anyAllIn;
+    final suckout =
+        winner != null &&
+        !winner.aheadOnFlop &&
+        (loser?.aheadOnFlop ?? false) &&
+        anyAllIn;
     return NotablePot(
       levelIndex: d.levelIndex,
       tableId: d.tableId,
@@ -763,5 +868,4 @@ class TournamentChronicle {
       humanTable: d.humanTable,
     );
   }
-
 }

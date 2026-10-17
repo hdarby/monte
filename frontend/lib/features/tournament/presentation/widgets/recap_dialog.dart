@@ -24,6 +24,16 @@ class RecapDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
+                'DEBUG: '
+                '${recap.debugAvgHandsPerTable.toStringAsFixed(1)} '
+                'avg bg table hands vs your ${recap.debugHumanHands}',
+                style: const TextStyle(
+                  color: Colors.orangeAccent,
+                  fontSize: 10,
+                  fontFamily: 'monospace',
+                ),
+              ),
+              Text(
                 recap.intro,
                 style: const TextStyle(fontSize: 13, height: 1.3),
               ),
@@ -100,10 +110,10 @@ class RecapDialog extends StatelessWidget {
                   recap.featureTable == null
                       ? 'HAND OF THE LEVEL'
                       : recap.featureTable!.humanSeated
-                          // Sitting at the feature table is the thing a player
-                          // tells people about afterwards. Say so.
-                          ? 'FEATURE TABLE — YOU ARE ON IT'
-                          : 'HAND OF THE LEVEL — FEATURE TABLE',
+                      // Sitting at the feature table is the thing a player
+                      // tells people about afterwards. Say so.
+                      ? 'FEATURE TABLE — YOU ARE ON IT'
+                      : 'HAND OF THE LEVEL — FEATURE TABLE',
                   color: gold,
                 ),
                 if (recap.featureTable != null)

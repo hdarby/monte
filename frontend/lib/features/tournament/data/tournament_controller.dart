@@ -9,6 +9,7 @@ import 'package:monte/core/domain/ai/player_read.dart';
 import 'package:monte/core/domain/ai/player_stats.dart';
 import 'package:monte/core/domain/ai/profile_decider.dart';
 import 'package:monte/core/domain/ai/trigger_observer.dart';
+import 'package:monte/core/domain/decision_clock.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/features/coach/domain/hand_coach.dart';
 import 'package:monte/features/eval_history/domain/eval_hand.dart';
@@ -38,6 +39,7 @@ import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/core/domain/ai/home_game_profiles.dart';
 import 'package:monte/core/domain/ai/mental_state.dart';
 import 'package:monte/core/domain/ai/player_profiles.dart';
+import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_save.dart';
 import 'package:monte/features/tournament/domain/tournament_state.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
@@ -89,15 +91,33 @@ class TournamentController {
     this._identityBySeat = const {},
     this._profileBySeat = const {},
     this._yieldToFrame,
+    this._icmAware = true,
+    FieldBuilder? fieldBuilder,
+    Set<String>? usedNames,
     TriggerLog? triggerLog,
     MentalTable? mental,
     String? tournamentId,
   }) : _deciders = Map.of(deciders),
+       _fieldBuilder = fieldBuilder ?? FieldBuilder(humanName: ''),
+       _usedNames = usedNames ?? {},
        _mental = mental ?? MentalTable(),
        _enginePlayers = Map.of(enginePlayers),
        _triggerLog = triggerLog ?? TriggerLog(),
        tournamentId = tournamentId ??
-           'E${seed}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+           'E${seed}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}' {
+    // Seed the "which table is each player already at" map from the initial
+    // seating (fresh draw or restored save) before any hand plays. Without
+    // this, `_updateNewToTableTracking`'s first call ever sees every seat as
+    // having no prior table on record, which reads identically to a genuine
+    // arrival — so the very first hand of a fresh tournament, or the first
+    // hand after restoring a save, lit up every seat as "new to the table"
+    // even though nobody actually moved.
+    for (final t in state.tables) {
+      for (final seatId in t.playerIds) {
+        _playerTableMap[seatId] = t.id;
+      }
+    }
+  }
 
   final TournamentState state;
   final SeatManager seatManager;
@@ -154,6 +174,65 @@ class TournamentController {
   /// Seat id → the personality seated there, for saving and restoring a field.
   Map<String, PlayerProfile> get profileBySeat =>
       Map.unmodifiable(_profileBySeat);
+
+  /// Whether every decider is wrapped for ICM/ladder awareness — stored so a
+  /// mid-tournament re-entry can rebuild a decider identically to how
+  /// [TournamentController.create] built it originally.
+  final bool _icmAware;
+
+  /// Draws fresh generated-filler profiles for a re-entering anonymous seat
+  /// (see `_maybeReenterBot`) — the same pools/weighting the initial field
+  /// was built from, just reused one profile at a time instead of in bulk.
+  final FieldBuilder _fieldBuilder;
+
+  /// Every name in play this tournament (initial field + every replacement
+  /// so far), so a fresh generated re-entrant never collides with a name
+  /// already seated or already retired.
+  final Set<String> _usedNames;
+
+  /// Seeded once and reused for every re-entry roll — deterministic given
+  /// [seed], same as every other per-tournament RNG here.
+  Random? _reentryRng;
+
+  /// Re-entries (bot or human) since the last level recap — drained into
+  /// the recap's intro and reset once read, the same pattern
+  /// [ChronicleRecorder.beginLevel] uses for other per-level counters.
+  int _reentriesThisLevel = 0;
+
+  /// Every seat's stack at the end of each level so far, recorded by
+  /// [_recordStackHistory] — the data behind the per-seat "stack over time"
+  /// chart. Index-aligned with [_historyLevels]/[_averageStackHistory].
+  final Map<String, List<int>> _stackHistory = {};
+
+  /// The field's average stack at the same points [_stackHistory] records.
+  final List<int> _averageStackHistory = [];
+
+  /// The level number each index of [_stackHistory]/[_averageStackHistory]
+  /// corresponds to.
+  final List<int> _historyLevels = [];
+
+  /// The human's own hand count, for the stack-history recording cadence
+  /// (every 10) — see `_endHumanHand`.
+  int _humanHandsPlayed = 0;
+
+  /// Hands played so far at each background table, keyed by table id —
+  /// compared against [_humanHandsPlayed] in `_simulateBackgroundTables` to
+  /// keep every background table within about 10% of the player's own pace,
+  /// rather than just running flat-out. The human's own table isn't in this
+  /// map; its count is [_humanHandsPlayed].
+  final Map<int, int> _bgTableHands = {};
+
+  /// [seatId]'s recorded stack at the end of every level so far, oldest
+  /// first. Empty before the first level completes.
+  List<int> stackHistoryFor(String seatId) =>
+      List.unmodifiable(_stackHistory[seatId] ?? const []);
+
+  /// The field's average stack at the same points [stackHistoryFor] records.
+  List<int> get averageStackHistory => List.unmodifiable(_averageStackHistory);
+
+  /// The level number behind each point in [stackHistoryFor]/
+  /// [averageStackHistory].
+  List<int> get stackHistoryLevels => List.unmodifiable(_historyLevels);
 
   /// Captures the tournament so it can be resumed later.
   ///
@@ -241,6 +320,30 @@ class TournamentController {
   final _simCtrl = StreamController<SimProgress>.broadcast();
   PokerGame? _liveGame;
   bool _awaitingHuman = false;
+
+  /// The shot clock for this sitting — a distinct, per-decision mechanism
+  /// from [_awayTimeout]/[_checkAwayPause] below, which is a whole-field-
+  /// pausing, per-*hand*-scoped concern keyed off [_humanHandStartedAt]. This
+  /// one times a single decision and auto-acts on it; it never pauses the
+  /// background field.
+  final DecisionClock _clock = DecisionClock();
+  DateTime? _turnDeadline;
+  Timer? _turnTimer;
+
+  /// Whether the time-bank refill for reaching the money/final table has
+  /// already fired — each is a one-time reset on the transition, not
+  /// something that re-fires on every subsequent bust. Seeded from the
+  /// current state rather than `false` so a restored save that's already
+  /// past either milestone doesn't hand out a free refill it already had.
+  late bool _reachedMoney = state.inMoney;
+  late bool _reachedFinalTable =
+      state.tables.length <= 1 && state.playersRemaining > 1;
+
+  /// True while the shuffle-up-and-deal banner is still on screen for a
+  /// fresh tournament's first hand — the shot clock must not be running
+  /// (or timing out) underneath a screen the player hasn't dismissed yet.
+  /// Never set for a restored tournament, which never shows that banner.
+  bool _turnClockHeld = false;
 
   /// True while [_finishHeadless] is grinding out the rest of the field after
   /// the human busted — surfaced on [TournamentSnapshot.resolvingRestOfField]
@@ -340,6 +443,15 @@ class TournamentController {
   /// Guards against two overlapping background-simulation rounds mutating
   /// `state.tables`/`state.players` concurrently — see `_endHumanHand`.
   bool _bgSimRunning = false;
+
+  /// Rolling average wall-clock time the human's own hands take, in
+  /// milliseconds — an exponential moving average so one unusually long or
+  /// short hand doesn't swing it. Used to pace background hands (see
+  /// `_simulateBackgroundTables`) so a table nobody is watching doesn't just
+  /// run at CPU speed while the player is still thinking about theirs.
+  /// Seeded at a plausible default rather than 0 so the very first background
+  /// round (before any human hand has finished) still gets *some* pacing.
+  double _avgHumanHandMs = 6000;
 
   /// A background round finished with busts to rebalance while the human was
   /// already mid-hand again — deferred to the start of the *next* hand rather
@@ -747,6 +859,15 @@ class TournamentController {
       identityBySeat: identityBySeat,
       profileBySeat: profileBySeat,
       yieldToFrame: yieldToFrame,
+      icmAware: icmAware,
+      fieldBuilder: FieldBuilder(
+        humanName: humanSeat && names != null && names.isNotEmpty
+            ? names[0]
+            : '',
+      ),
+      usedNames: {
+        for (final p in players.values) p.name,
+      },
       tournamentId: restoreFrom == null || restoreFrom.tournamentId.isEmpty
           ? null
           : restoreFrom.tournamentId,
@@ -778,6 +899,7 @@ class TournamentController {
       }
     }
     final stackInBb = bb > 0 ? stack / bb : 100.0;
+    final player = state.players[playerId];
     return TournamentContext(
       stackInBb: stackInBb,
       bubbleFactor: bubbleFactor,
@@ -785,6 +907,10 @@ class TournamentController {
       paidPlaces: state.paidPlaces,
       inMoney: state.inMoney,
       ladderPressure: _ladderPressure(state, stackInBb),
+      reentryAvailable: player != null &&
+          state.structure.allowsRebuys &&
+          player.rebuysUsed < state.structure.maxRebuys &&
+          state.currentLevel.level <= state.structure.reentryLevelCutoff,
     );
   }
 
@@ -815,6 +941,7 @@ class TournamentController {
 
   void dispose() {
     _realtimeTicker?.cancel();
+    _turnTimer?.cancel();
     _bgSimulator.dispose();
     _tableCtrl.close();
     _tourCtrl.close();

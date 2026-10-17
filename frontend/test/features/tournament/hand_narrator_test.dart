@@ -91,335 +91,6 @@ String _allText(HandReplay r) => [
 ].join('\n');
 
 void main() {
-  group('preflop', () {
-    test('calls out a hand that is too loose for the seat', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            // 72o under the gun is indefensible.
-            _seat('a', 'Loose Larry', ['7d', '2s'], TablePosition.underTheGun),
-            _seat('b', 'Solid Sam', ['Ah', 'Kh'], TablePosition.button,
-                won: true),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: [
-                _act('a', 'Loose Larry', TablePosition.underTheGun,
-                    ActionType.raise, BettingRound.preflop,
-                    amount: 250),
-              ],
-              potAfter: 600,
-            ),
-          ],
-        ),
-      );
-      final text = _allText(r);
-      expect(text, contains('Loose Larry'));
-      expect(text.toLowerCase(), contains('no business'));
-    });
-
-    test('approves a legitimate opening hand', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('b', 'Solid Sam', ['Ah', 'Kh'], TablePosition.underTheGun,
-                won: true),
-            _seat('c', 'Bob', ['Qd', 'Qs'], TablePosition.button),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: [
-                _act('b', 'Solid Sam', TablePosition.underTheGun,
-                    ActionType.raise, BettingRound.preflop,
-                    amount: 250),
-              ],
-              potAfter: 600,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r).toLowerCase(), contains('no complaints'));
-    });
-
-    test('the big blind is never criticised for defending', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Blind Bob', ['7d', '2s'], TablePosition.bigBlind),
-            _seat('b', 'Sam', ['Ah', 'Kh'], TablePosition.button, won: true),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: const [],
-              potAfter: 600,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r), contains('defends the big blind'));
-    });
-
-    test('reports the stack-to-pot ratio going to the flop', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: const [],
-              potAfter: 600,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r), contains('SPR'));
-    });
-  });
-
-  group('flop', () {
-    ReplayStreet flopStreet(List<ReplayAction> actions) => ReplayStreet(
-      name: 'Flop',
-      round: BettingRound.flop,
-      boardAfter: const ['Kd', '7s', '2c'],
-      actions: actions,
-      potAfter: 1200,
-    );
-
-    test('describes the texture in the six-texture vocabulary', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind),
-          ],
-          streets: [flopStreet(const [])],
-        ),
-      );
-      final text = _allText(r).toLowerCase();
-      // Kd 7s 2c is dry and static.
-      expect(text, contains('dry'));
-      expect(text, contains('static'));
-    });
-
-    test('says who the board favours', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind),
-          ],
-          streets: [flopStreet(const [])],
-        ),
-      );
-      expect(_allText(r).toLowerCase(), contains('range'));
-    });
-
-    test('reads out what every live player is holding', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind),
-          ],
-          streets: [flopStreet(const [])],
-        ),
-      );
-      final text = _allText(r);
-      expect(text, contains('Ann has'));
-      expect(text, contains('Bob has'));
-    });
-
-    test('recognises a semi-bluff as the right kind of bluff', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          // Jh Th on a two-tone connected board is a real draw.
-          board: const ['Qh', '9h', '3s', '2c', '4d'],
-          seats: [
-            _seat('a', 'Drawer', ['Jh', 'Th'], TablePosition.button),
-            _seat('b', 'Bob', ['Ad', 'As'], TablePosition.bigBlind, won: true),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Qh', '9h', '3s'],
-              actions: [
-                _act('a', 'Drawer', TablePosition.button, ActionType.bet,
-                    BettingRound.flop,
-                    amount: 600, potBefore: 600),
-              ],
-              potAfter: 1800,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r).toLowerCase(), contains('semi-bluff'));
-    });
-  });
-
-  group('call price reads', () {
-    // Ann leads the flop with a pair of kings, Bob trails with a worse
-    // pair of sevens. The turn pairs Bob's seven again for trip sevens — a
-    // genuine category jump (pair -> three of a kind) that passes Ann even
-    // though her own hand (still just a pair of kings) never got worse.
-    // She calls anyway: that is the "lost the lead and got bet into" spot.
-    test('flags a caller who was overtaken by a whole hand-rank category', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          reachedRiver: false,
-          seats: [
-            _seat('a', 'Ann', ['Kh', 'Qd'], TablePosition.button),
-            _seat('b', 'Bob', ['7h', '8d'], TablePosition.bigBlind,
-                won: true),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Kc', '7s', '2c'],
-              actions: const [],
-              potAfter: 600,
-            ),
-            ReplayStreet(
-              name: 'Turn',
-              round: BettingRound.turn,
-              boardAfter: const ['Kc', '7s', '2c', '7c'],
-              actions: [
-                _act('b', 'Bob', TablePosition.bigBlind, ActionType.bet,
-                    BettingRound.turn,
-                    amount: 400, potBefore: 600),
-                _act('a', 'Ann', TablePosition.button, ActionType.call,
-                    BettingRound.turn,
-                    amount: 400, potBefore: 1000, toCall: 400),
-              ],
-              potAfter: 1400,
-            ),
-          ],
-        ),
-      );
-      final text = _allText(r);
-      expect(text, contains('had the best hand a street ago'));
-      expect(text, contains('the lead did'));
-    });
-
-    // Ann leads the flop with trip queens; Bob's pocket nines pair the
-    // board on the turn for trip nines of his own. Both are three of a
-    // kind (same category — Ann's still wins on rank), so the lead never
-    // actually changes hands. Not the "obvious" overtaken case, so no read
-    // should fire.
-    test('stays quiet when the leader never actually changes', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          reachedRiver: false,
-          seats: [
-            _seat('a', 'Ann', ['Qh', 'Qd'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['9h', '9d'], TablePosition.bigBlind),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Qc', '4s', '2c'],
-              actions: const [],
-              potAfter: 600,
-            ),
-            ReplayStreet(
-              name: 'Turn',
-              round: BettingRound.turn,
-              boardAfter: const ['Qc', '4s', '2c', '9s'],
-              actions: [
-                _act('b', 'Bob', TablePosition.bigBlind, ActionType.bet,
-                    BettingRound.turn,
-                    amount: 400, potBefore: 600),
-                _act('a', 'Ann', TablePosition.button, ActionType.call,
-                    BettingRound.turn,
-                    amount: 400, potBefore: 1000, toCall: 400),
-              ],
-              potAfter: 1400,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r), isNot(contains('had the best hand a street ago')));
-    });
-  });
-
-  group('bluff evaluation', () {
-    test('endorses a well-chosen heads-up bluff in position', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          board: const ['Ad', 'Kc', '4s', '9h', '2d'],
-          seats: [
-            // Air, but heads-up, in position, on an ace-high board.
-            _seat('a', 'Bluffer', ['7c', '5d'], TablePosition.button,
-                won: true),
-            _seat('b', 'Folder', ['Th', 'Ts'], TablePosition.bigBlind,
-                foldedOn: BettingRound.turn),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Turn',
-              round: BettingRound.turn,
-              boardAfter: const ['Ad', 'Kc', '4s', '9h'],
-              actions: [
-                _act('a', 'Bluffer', TablePosition.button, ActionType.bet,
-                    BettingRound.turn,
-                    amount: 1600, potBefore: 2000),
-              ],
-              potAfter: 3600,
-            ),
-          ],
-        ),
-      );
-      expect(_allText(r), contains('time and the place'));
-    });
-
-    test('criticises a small multiway bluff out of position', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          board: const ['Ad', 'Kc', '4s', '9h', '3d'],
-          seats: [
-            // Seven-high with no outs against two overpairs: pure air.
-            _seat('a', 'Bluffer', ['7c', '5d'], TablePosition.smallBlind),
-            _seat('b', 'Caller', ['Th', 'Ts'], TablePosition.button,
-                won: true),
-            _seat('c', 'Third', ['Jd', 'Jc'], TablePosition.cutoff),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Turn',
-              round: BettingRound.turn,
-              boardAfter: const ['Ad', 'Kc', '4s', '9h'],
-              actions: [
-                _act('a', 'Bluffer', TablePosition.smallBlind, ActionType.bet,
-                    BettingRound.turn,
-                    amount: 300, potBefore: 2000),
-              ],
-              potAfter: 2300,
-            ),
-          ],
-        ),
-      );
-      final text = _allText(r);
-      expect(text, contains('do not love it'));
-      expect(text, contains('players to get through'));
-    });
-  });
-
   group('verdicts', () {
     test('gives every player who saw the flop a verdict', () {
       final r = HandNarrator.narrate(
@@ -653,51 +324,6 @@ void main() {
         _allText(HandNarrator.narrate(build())),
       );
     });
-
-    test('never leaves a street without a read', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button, won: true),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: const [],
-              potAfter: 600,
-            ),
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Kd', '7s', '2c'],
-              actions: const [],
-              potAfter: 600,
-            ),
-            ReplayStreet(
-              name: 'Turn',
-              round: BettingRound.turn,
-              boardAfter: const ['Kd', '7s', '2c', '9h'],
-              actions: const [],
-              potAfter: 600,
-            ),
-            ReplayStreet(
-              name: 'River',
-              round: BettingRound.river,
-              boardAfter: const ['Kd', '7s', '2c', '9h', '3d'],
-              actions: const [],
-              potAfter: 600,
-            ),
-          ],
-        ),
-      );
-      for (final s in r.streets) {
-        expect(s.commentary, isNotEmpty, reason: '${s.name} had no commentary');
-      }
-      expect(r.commentary, isNotEmpty);
-    });
   });
 
   group('regressions', () {
@@ -764,174 +390,15 @@ void main() {
       expect(summary, isNot(contains('Full marks')));
       expect(summary, contains('let the opponent do all the betting'));
     });
-
-    test('nothing is "drawing dead" on the river — there is no draw left', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          board: const ['Qh', '7h', '2d', '4h', '8s'],
-          seats: [
-            _seat('c', 'Chen', ['Jh', 'Th'], TablePosition.cutoff,
-                won: true, finalRank: HandRank.flush),
-            _seat('a', 'Ann', ['Ah', 'Kd'], TablePosition.button,
-                finalRank: HandRank.pair),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'River',
-              round: BettingRound.river,
-              boardAfter: const ['Qh', '7h', '2d', '4h', '8s'],
-              actions: const [],
-              potAfter: 10800,
-            ),
-          ],
-        ),
-      );
-      final river = r.streets.firstWhere((s) => s.name == 'River');
-      final text = river.commentary.join(' ');
-      expect(text, isNot(contains('drawing dead')));
-      expect(text, contains('beaten by Chen'));
-    });
-
-    test('two overcards count as live, not as a hand drawing thin', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          board: const ['Qh', '7s', '2d', '4c', '8s'],
-          seats: [
-            _seat('b', 'Bo', ['9s', '9c'], TablePosition.bigBlind,
-                won: true, finalRank: HandRank.pair),
-            _seat('a', 'Ann', ['Ah', 'Kd'], TablePosition.button,
-                finalRank: HandRank.highCard),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Qh', '7s', '2d'],
-              actions: const [],
-              potAfter: 2250,
-            ),
-          ],
-        ),
-      );
-      final flop = r.streets.firstWhere((s) => s.name == 'Flop');
-      final annLine =
-          flop.commentary.firstWhere((l) => l.startsWith('Ann has'));
-      // AK has six outs to beat 99 — that is live, not thin.
-      expect(annLine, contains('live with 6 outs'));
-    });
-
-    test('the rule of 4 is corrected for large out counts', () {
-      final r = HandNarrator.narrate(
-        _replay(
-          board: const ['Qh', '7h', '2d', '4h', '8s'],
-          seats: [
-            _seat('c', 'Chen', ['Jh', 'Th'], TablePosition.cutoff,
-                won: true, finalRank: HandRank.flush),
-            _seat('b', 'Bo', ['9s', '9c'], TablePosition.bigBlind,
-                finalRank: HandRank.pair),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Qh', '7h', '2d'],
-              actions: const [],
-              potAfter: 2250,
-            ),
-          ],
-        ),
-      );
-      final flop = r.streets.firstWhere((s) => s.name == 'Flop');
-      final line = flop.commentary.firstWhere((l) => l.startsWith('Chen has'));
-      // 15 outs: naive rule-of-4 says 60%, the corrected figure is 53%.
-      expect(line, contains('15 outs'));
-      expect(line, contains('53%'));
-      expect(line, isNot(contains('60%')));
-    });
-  });
-
-/// A preflop all-in leaves the flop, turn and river with no betting on them.
-/// Those streets were being dropped from the replay entirely, so the analysis
-/// showed preflop and stopped — the runout that actually decided the hand was
-/// invisible. They are now kept, and narrated as a runout rather than run
-/// through the normal decision commentary, which would have described an
-/// all-in board as "checked through".
-  group('all-in runout', () {
-    ReplayStreet street(
-      String name,
-      BettingRound round,
-      List<String> board, {
-      List<ReplayAction> actions = const [],
-    }) =>
-        ReplayStreet(
-          name: name,
-          round: round,
-          boardAfter: board,
-          actions: actions,
-          potAfter: 4000,
-        );
-
-    HandReplay shove() => _replay(
-          allIn: true,
-          board: const ['Kd', '7s', '2c', '9h', '3d'],
-          seats: [
-            _seat('a', 'Ana', ['Ac', 'Ad'], TablePosition.button,
-                won: true, net: 2000, finalRank: HandRank.pair),
-            _seat('b', 'Ben', ['Kh', 'Qs'], TablePosition.bigBlind,
-                net: -2000, finalRank: HandRank.pair),
-          ],
-          streets: [
-            street('Preflop', BettingRound.preflop, const [], actions: [
-              _act('a', 'Ana', TablePosition.button, ActionType.raise,
-                  BettingRound.preflop, amount: 2000),
-              _act('b', 'Ben', TablePosition.bigBlind, ActionType.call,
-                  BettingRound.preflop, amount: 2000),
-            ]),
-            street('Flop', BettingRound.flop, const ['Kd', '7s', '2c']),
-            street('Turn', BettingRound.turn, const ['Kd', '7s', '2c', '9h']),
-            street('River', BettingRound.river,
-                const ['Kd', '7s', '2c', '9h', '3d']),
-          ],
-        );
-
-    test('every dealt street still gets commentary', () {
-      final narrated = HandNarrator.narrate(shove());
-      for (final s in narrated.streets) {
-        expect(s.commentary, isNotEmpty,
-            reason: '${s.name} was dealt but says nothing');
-      }
-    });
-
-    test('the runout cards are named, so they can at least be seen', () {
-      final narrated = HandNarrator.narrate(shove());
-      final turn = narrated.streets
-          .firstWhere((s) => s.round == BettingRound.turn)
-          .commentary
-          .join(' ');
-      expect(turn, contains('9'), reason: 'the turn card must be stated');
-    });
-
-    test('an all-in board is never described as checked', () {
-      final text = _allText(HandNarrator.narrate(shove()));
-      expect(text.toLowerCase(), isNot(contains('checked through')));
-      expect(text.toLowerCase(), isNot(contains('checked to showdown')));
-    });
-
-    test('it reports who is ahead as the board runs out', () {
-      final narrated = HandNarrator.narrate(shove());
-      final river = narrated.streets
-          .firstWhere((s) => s.round == BettingRound.river)
-          .commentary
-          .join(' ');
-      // Ana's aces hold against Ben's king.
-      expect(river, contains('Ana'));
-    });
   });
 
   group('phrasing variety', () {
-    /// Bart should not narrate every hand with the same sentence, but the
-    /// commentary must also be reproducible — so the variation is keyed off a
-    /// hash of the hand rather than a random number generator.
+    /// The per-street analytical prose (texture, outs, bluff reads) that used
+    /// to carry this variety is gone; the only remaining per-street prose is
+    /// signature-move commentary, which is still picked via `ctx.voice.pick`
+    /// keyed off the hand's characters (see hand_narrator_signature_moves.dart).
+    /// These tests now exercise that same seeding through a fired trigger
+    /// instead of through deleted texture/outs text.
     HandReplay shoveWith(List<String> board, String aCards, String bCards) =>
         _replay(
           allIn: true,
@@ -963,6 +430,7 @@ void main() {
               boardAfter: board.take(3).toList(),
               actions: const [],
               potAfter: 4000,
+              triggers: [FiredTrigger('Slow_Play_Trap', 'a', BettingRound.flop)],
             ),
           ],
         );
@@ -978,11 +446,9 @@ void main() {
       // between runs, so seeding the voice from it produced a hand that read
       // one way today and another way tomorrow -- which an in-process
       // determinism check cannot detect. The seed is now derived from the
-      // hand's characters, so this literal is reproducible on any run. If this
-      // fails after a *deliberate* wording change, update the expectation; if it
-      // fails without one, the seed has stopped being stable.
+      // hand's characters, so the phrasing choice is reproducible on any run.
       final r = shoveWith(const ['Kd', '7s', '2c', '9h', '3d'], 'AcAd', 'KhQs');
-      expect(flopLine(r), startsWith('K♦ 7♠ 2♣'));
+      expect(flopLine(r), contains('Ana'));
       expect(
         flopLine(shoveWith(const ['Qh', '8d', '4s', 'Jc', '5h'], 'AcAd', 'KhQs')),
         isNot(flopLine(r)),
@@ -1182,10 +648,14 @@ void main() {
           ),
         ],
       );
+      // No per-street analytical prose exists anymore and no signature move
+      // fired, so the flop street should produce no commentary at all. The
+      // narration should still complete without error, with the headline and
+      // verdicts intact.
       final narrated = HandNarrator.narrate(plain);
-      final flop = narrated.streets.first.commentary.join(' ');
-      expect(flop.toLowerCase(), isNot(contains('trap')));
-      expect(flop, isNotEmpty);
+      expect(narrated.streets.first.commentary, isEmpty);
+      expect(narrated.commentary, isNotEmpty);
+      expect(narrated.verdicts, isNotEmpty);
     });
   });
 }

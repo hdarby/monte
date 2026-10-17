@@ -8,9 +8,17 @@ part of 'hand_narrator.dart';
 /// profile is invisible to the person watching.
 List<String> _signatureMoves(_HandContext ctx, ReplayStreet street) {
   final out = <String>[];
+  // A player can genuinely re-trigger the same move more than once on one
+  // street (e.g. bet, get raised, and re-raise back into the same overbet
+  // characteristic) — but the canned line is picked deterministically by
+  // (hand, trigger, salt) alone, so a second real firing reads the identical
+  // sentence a second time. One mention per (trigger, player) per street is
+  // the useful amount of commentary; a repeat is noise, not new information.
+  final announced = <String>{};
   for (final t in street.triggers) {
     final who = ctx.nameOf(t.playerId);
     if (who == null) continue;
+    if (!announced.add('${t.triggerId}@${t.playerId}')) continue;
     final line = switch (t.triggerId) {
       'Slow_Play_Trap' => ctx.voice.pick([
           'And that is the trap — $who has a monster and just checked it. '

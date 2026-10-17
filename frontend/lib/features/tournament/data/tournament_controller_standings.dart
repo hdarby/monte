@@ -110,6 +110,10 @@ extension TournamentControllerStandings on TournamentController {
         chipUnit: _displayChipUnit,
         // Highlight players new to this table for their first hand.
         newToTablePlayers: _newToTablePlayers,
+        turnDeadline: _turnDeadline,
+        timeBankRemaining: _clock.bankRemaining,
+        turnDuration: _clock.baseDuration,
+        turnClockPaused: _bgSimulator.isPaused,
       ),
     );
   }
@@ -207,7 +211,12 @@ extension TournamentControllerStandings on TournamentController {
     // Were *we* moved? Then our table broke (or we were balanced away).
     final mine = moves.where((m) => m.playerId == me).firstOrNull;
     if (mine != null) {
-      final together = moves.where((m) => m.fromTable == mine.fromTable);
+      // Only the people who landed at the *same new table* as the human are
+      // worth naming — a former tablemate scattered somewhere else is just
+      // as much a stranger to the player's new table as anyone else.
+      final together = moves.where(
+        (m) => m.fromTable == mine.fromTable && m.toTable == mine.toTable,
+      );
       _lastTableBreak = TableBreakDisplay(
         tableNumber: mine.fromTable + 1,
         broke: true,

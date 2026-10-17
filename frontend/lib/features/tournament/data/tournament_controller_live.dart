@@ -18,6 +18,9 @@ extension TournamentControllerLive on TournamentController {
     _recorder.beginLevel(
       state.activePlayers,
     ); // snapshot level 1's starting stacks
+    // A starting point for the stack-history chart too, so it reads from
+    // the actual starting stack rather than jumping in once level 1 ends.
+    _recordStackHistory(state.currentLevel.level);
     _publishTournament();
     _startRealtimeTicker();
     return _beginHumanHand();
@@ -32,6 +35,9 @@ extension TournamentControllerLive on TournamentController {
   /// Applies the human's chosen action and continues the hand.
   Future<void> submitLiveAction(GameAction action) async {
     if (!_awaitingHuman || _liveGame == null) return;
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _turnDeadline = null;
     // Acting is an unambiguous "I'm back" signal — resume the user's own
     // manual pause rather than leave every other table frozen behind them
     // until they separately remember to hit the pause button again. Only
@@ -71,9 +77,21 @@ extension TournamentControllerLive on TournamentController {
   Future<void> _beginHumanHand() async {
     final id = humanId;
     if (id == null) return;
-    // Human out or tournament decided → finish it off headless and publish.
-    if (state.status == TournamentStatus.finished ||
-        !(state.players[id]?.isActive ?? false)) {
+    if (state.status == TournamentStatus.finished) {
+      await _finishHeadless();
+      _publishTournament();
+      return;
+    }
+    if (!(state.players[id]?.isActive ?? false)) {
+      // Out, but still eligible to buy back in — park here and publish so
+      // the UI can offer the choice, rather than resolving the rest of the
+      // field headless out from under a reentry that hasn't been decided
+      // yet. `attemptHumanReentry`/`declineHumanReentry` are what moves this
+      // forward from here.
+      if (canHumanReenter) {
+        _publishTournament();
+        return;
+      }
       await _finishHeadless();
       _publishTournament();
       return;
@@ -141,6 +159,45 @@ extension TournamentControllerLive on TournamentController {
     }
     _publishTable();
     await _runLiveBots();
+  }
+
+  /// Whether the human is out but still eligible to buy back in — the
+  /// structure allows re-entry, the level cutoff hasn't passed, and they
+  /// haven't used up their allotted re-entries. Mirrors
+  /// `TournamentSnapshot.canReenter`'s check on the same fields.
+  bool get canHumanReenter {
+    final id = humanId;
+    if (id == null) return false;
+    final p = state.players[id];
+    if (p == null || p.isActive) return false;
+    return state.structure.allowsRebuys &&
+        p.rebuysUsed < state.structure.maxRebuys &&
+        state.currentLevel.level <= state.structure.reentryLevelCutoff;
+  }
+
+  /// The player chooses to buy back in after busting — reactivates them
+  /// (topping the prize pool by the buy-in, same as any other rebuy),
+  /// reseats them at a table, and deals them straight into their next hand.
+  /// Returns false (a no-op) if they're no longer eligible — decided
+  /// underneath them by the level clock advancing while the choice sat on
+  /// screen, say — in which case the caller should just leave the "out"
+  /// state showing rather than pretend it worked.
+  Future<bool> attemptHumanReentry() async {
+    final id = humanId;
+    if (id == null || !canHumanReenter) return false;
+    if (!state.rebuy(id, chips: state.structure.startingStack)) return false;
+    _reseatReentrant(id);
+    _reentriesThisLevel++;
+    await _beginHumanHand();
+    return true;
+  }
+
+  /// The player declines to buy back in (or the choice timed out) — resolves
+  /// the rest of the field headless, same as busting with no re-entry left
+  /// at all.
+  Future<void> declineHumanReentry() async {
+    await _finishHeadless();
+    _publishTournament();
   }
 
   /// Folds the just-finished human-table hand into the persistent opponent-stats
@@ -353,6 +410,7 @@ extension TournamentControllerLive on TournamentController {
       if (cur == null) break;
       if (cur.id == humanId) {
         _awaitingHuman = true;
+        _armTurnTimer();
         _publishTable();
         return; // wait for submitLiveAction
       }
@@ -386,6 +444,17 @@ extension TournamentControllerLive on TournamentController {
     _button[humanTableId] = game.buttonIndex;
     // Snapshot the action list before _recordLiveHand clears it, for the replay.
     final liveActions = List<ActionRecord>.of(_liveActions);
+
+    // Recharges the time bank a little for seeing a flop.
+    if (humanId != null && game.board.length >= 3) {
+      final foldedPreflop = liveActions.any(
+        (a) =>
+            a.playerId == humanId &&
+            a.type == ActionType.fold &&
+            a.street == BettingRound.preflop,
+      );
+      if (!foldedPreflop) _clock.credit(const Duration(seconds: 3));
+    }
     _recordLiveHand(game); // fold this table's hand into the opponent reads
     // Sync chips + record this table's bustouts.
     final busts = <String, int>{};
@@ -428,11 +497,27 @@ extension TournamentControllerLive on TournamentController {
     // This hand's results are fully settled — rebalancing is safe again from
     // here until the next _beginHumanHand deals a new one.
     _humanHandActive = false;
+    // Feed the human's actual pace into the background-pacing average (see
+    // `_avgHumanHandMs`) so background tables slow down to match a player who
+    // is taking their time, and speed back up for one who is playing fast.
+    final startedAt = _humanHandStartedAt;
+    if (startedAt != null) {
+      final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
+      _avgHumanHandMs = _avgHumanHandMs * 0.7 + elapsedMs * 0.3;
+    }
     // Every human hand can introduce drift on its own, not only the ones that
     // also finish the tournament or trigger a rebalance — reconciling only on
     // those left a window where a poll right after this hand (before the next
     // rebalance/finish checkpoint) could still observe an off total.
     _reconcileChipDrift();
+    // Stack history updates on the human's own pace (every 10 of *their*
+    // hands), not the tournament-wide hand counter `_handCounter` — that one
+    // ticks on every background table's every hand too, which in a large
+    // field would update the chart continuously rather than at a readable
+    // cadence.
+    if (++_humanHandsPlayed % 10 == 0) {
+      _recordStackHistory(state.currentLevel.level);
+    }
     if (_maybeFinish()) {
       _publishTournament();
       _publishTable();
@@ -583,6 +668,98 @@ extension TournamentControllerLive on TournamentController {
     }
   }
 
+  // ---- Shot clock -------------------------------------------------------
+  //
+  // A distinct mechanism from the away-pause above: this times one decision
+  // and auto-acts on it; it never pauses the background field. Driven by a
+  // 1s poll rather than a single `Timer` fired exactly at the deadline, so
+  // it can check `_bgSimulator.isPaused` every tick — any pause reason
+  // (manual, recap, hand-for-hand, away) freezes it by shifting
+  // `_turnDeadline` forward in lockstep with paused wall-clock time, the
+  // same anchor-shifting trick `_startRealtimeTicker` uses for the level
+  // clock. Republishing on every freeze tick means a client computing
+  // `deadline.difference(now)` on the newly-shifted deadline sees the same
+  // remaining time it did before the pause — no separate "paused" flag
+  // needs to reach the UI at all.
+
+  /// Holds the shot clock off entirely — used while a fresh tournament's
+  /// shuffle-up-and-deal banner is still covering the (already-dealt) first
+  /// hand, so the clock can't run out under a screen the player hasn't
+  /// dismissed yet. Also pauses via the same dialog-pause flag every other
+  /// modal uses, which is what stops the *level* clock too — `startLive`
+  /// starts its real-time ticker (`_levelStartedAt`/`_startRealtimeTicker`)
+  /// unconditionally, before the banner is ever dismissed, so without this
+  /// the blind clock was silently burning real time under the banner even
+  /// though the shot clock itself was correctly held. See [releaseTurnClock].
+  void holdTurnClock() {
+    _turnClockHeld = true;
+    _bgSimulator.pauseForDialog();
+  }
+
+  /// Releases a hold from [holdTurnClock] and, if a human turn is already
+  /// waiting, starts the clock for it now.
+  void releaseTurnClock() {
+    if (!_turnClockHeld) return;
+    _turnClockHeld = false;
+    _bgSimulator.resumeAfterDialog();
+    if (_awaitingHuman && _liveGame != null) {
+      _armTurnTimer();
+      _publishTable();
+    }
+  }
+
+  /// Starts (or restarts) the shot clock for the human's current turn. A
+  /// no-op while [holdTurnClock] is in effect — [_turnDeadline] stays null,
+  /// so the countdown simply doesn't render yet.
+  void _armTurnTimer() {
+    if (_turnClockHeld) return;
+    _turnDeadline = _clock.startTurn();
+    _turnTimer?.cancel();
+    _turnTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickTurnClock());
+  }
+
+  void _tickTurnClock() {
+    if (_turnDeadline == null) {
+      _turnTimer?.cancel();
+      return;
+    }
+    if (_bgSimulator.isPaused) {
+      _turnDeadline = _turnDeadline!.add(const Duration(seconds: 1));
+      _publishTable();
+      return;
+    }
+    if (DateTime.now().isBefore(_turnDeadline!)) return;
+    _onTurnTimeout();
+  }
+
+  void _onTurnTimeout() {
+    final game = _liveGame;
+    if (game == null || !_awaitingHuman) {
+      _turnTimer?.cancel();
+      return;
+    }
+    final cur = game.currentPlayer;
+    if (cur == null || cur.id != (humanId ?? 'e0')) {
+      _turnTimer?.cancel();
+      return;
+    }
+
+    final extended = _clock.extend();
+    if (extended != null) {
+      _turnDeadline = extended;
+      _publishTable();
+      return; // the ticker keeps running and will check again next second
+    }
+
+    _turnTimer?.cancel();
+    _turnDeadline = null;
+    unawaited(
+      submitLiveAction(
+        game.canCheck(cur) ? const GameAction.check() : const GameAction.fold(),
+      ),
+    );
+  }
+
   /// Whether the level clock is currently frozen — manual pause, the recap
   /// dialog, hand-for-hand, or an away-timeout. This is the single source of
   /// truth `_startRealtimeTicker` itself checks before advancing the clock;
@@ -607,10 +784,32 @@ extension TournamentControllerLive on TournamentController {
   /// pause button) so the two don't fight over one flag.
   void pauseForRecap() {
     _bgSimulator.pauseForRecap();
+    // Nothing else is going to publish a fresh table snapshot while paused
+    // (that's the whole point of pausing) — so the shot-clock badge's
+    // `turnClockPaused` flag would otherwise sit stale at "not paused" for
+    // as long as the recap stays on screen, since `_publishTable` only
+    // normally fires reactively off further hand events.
+    _publishTable();
   }
 
   /// Resume background simulation once the recap dialog closes.
   void resumeAfterRecap() {
     _bgSimulator.resumeAfterRecap();
+    _publishTable();
+  }
+
+  /// Auto-pause while any other modal (previous-hand replay, opponent range
+  /// read, color-up) is on screen — same reasoning as [pauseForRecap], and
+  /// this is also what freezes the human's own shot clock while a popup sits
+  /// on top of it (see `_tickTurnClock`).
+  void pauseForDialog() {
+    _bgSimulator.pauseForDialog();
+    _publishTable();
+  }
+
+  /// Resume once that modal closes.
+  void resumeAfterDialog() {
+    _bgSimulator.resumeAfterDialog();
+    _publishTable();
   }
 }

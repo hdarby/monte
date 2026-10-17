@@ -98,6 +98,10 @@ class BackgroundTableSimulator {
   /// unattended in the meantime.
   bool _awayPaused = false;
 
+  /// Automatic pause while a modal (previous-hand replay, opponent range
+  /// read, color-up) is on screen.
+  bool _dialogPaused = false;
+
   /// Moving average of hand durations at the player's table (milliseconds)
   double _averageHandDurationMs = 5000.0; // Start with 5 second estimate
   static const _movingAverageFactor =
@@ -158,6 +162,19 @@ class BackgroundTableSimulator {
     _renderPaused = false;
   }
 
+  /// Automatic pause while any other modal (previous-hand replay, opponent
+  /// range read, color-up) is on screen — the human's shot clock reads this
+  /// too, so a popup no longer keeps burning turn-clock time silently behind
+  /// it.
+  void pauseForDialog() {
+    _dialogPaused = true;
+  }
+
+  /// Automatic resume once that modal closes.
+  void resumeAfterDialog() {
+    _dialogPaused = false;
+  }
+
   /// Automatic pause once the player's hand has been open too long
   void pauseForAway() {
     _awayPaused = true;
@@ -180,7 +197,8 @@ class BackgroundTableSimulator {
       _handForHandPaused ||
       _recapPaused ||
       _renderPaused ||
-      _awayPaused;
+      _awayPaused ||
+      _dialogPaused;
 
   /// Check if user explicitly paused (not hand-for-hand pause)
   bool get isUserPaused => _userPaused;

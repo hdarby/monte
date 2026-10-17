@@ -195,6 +195,137 @@ extension TournamentControllerBackground on TournamentController {
         (a, b) => busts[a]!.compareTo(busts[b]!),
       ); // fewest chips = worst place
     state.recordBustouts(ordered, removeFromTables: removeFromTables);
+
+    // One-time time-bank refills on reaching the money / the final table —
+    // busting is the only thing that can move `playersRemaining` across
+    // either threshold, so this is the one place both transitions can ever
+    // happen, whether the bust came from the human's own table or a
+    // background one.
+    if (!_reachedMoney && state.inMoney) {
+      _reachedMoney = true;
+      _clock.refill();
+    }
+    if (!_reachedFinalTable &&
+        state.tables.length <= 1 &&
+        state.playersRemaining > 1) {
+      _reachedFinalTable = true;
+      _clock.refill();
+    }
+
+    // Bot re-entry: the human gets an explicit choice (see
+    // `TournamentController.attemptHumanReentry`), not an automatic roll.
+    for (final id in ordered) {
+      if (id != humanId) _maybeReenterBot(id);
+    }
+  }
+
+  /// Rolls whether a busted bot seat re-enters, if the structure and level
+  /// still allow it at all.
+  ///
+  /// A named personality (pro or amateur) reenters as *itself* — same
+  /// profile, same decider, just a fresh stack — reactivated in place via
+  /// [TournamentState.rebuy]. An anonymous generated filler reentering as
+  /// itself would not read as anything (nobody remembers a random name), so
+  /// instead the seat is handed to a freshly-drawn generated profile: same
+  /// mechanism, a different persona shows up in the vacated chair.
+  void _maybeReenterBot(String id) {
+    if (!state.structure.allowsRebuys) return;
+    final p = state.players[id];
+    if (p == null || p.isActive) return;
+    if (p.rebuysUsed >= state.structure.maxRebuys) return;
+    if (state.currentLevel.level > state.structure.reentryLevelCutoff) return;
+    final profile = _profileBySeat[id];
+    if (profile == null) return;
+
+    final rng = _reentryRng ??= Random(seed ^ 0x2545F4914F6CDD1D);
+    if (profile.generated) {
+      if (rng.nextDouble() >= 0.5) return;
+      final pool = isAmateurProfile(profile)
+          ? _fieldBuilder.recreational
+          : _fieldBuilder.pros;
+      if (pool.isEmpty) return;
+      final fresh = pool[rng.nextInt(pool.length)]
+          .atStakes(FieldBuilder.stakesPressure(buyIn))
+          .renamed(_fieldBuilder.uniqueName(_usedNames), generated: true);
+      _profileBySeat[id] = fresh;
+      _enginePlayers[id]!.name = fresh.name;
+      _deciders[id] = _buildDeciderFor(id, int.parse(id.substring(1)), fresh);
+      if (!state.rebuy(id, chips: state.structure.startingStack)) return;
+      state.players[id]!.name = fresh.name;
+    } else {
+      final reentersAtAll = isAmateurProfile(profile) ? 0.33 : 0.50;
+      if (rng.nextDouble() >= reentersAtAll) return;
+      if (!state.rebuy(id, chips: state.structure.startingStack)) return;
+    }
+    _reseatReentrant(id);
+    _reentriesThisLevel++;
+  }
+
+  /// Rebuilds a decider identically to how [TournamentController.create]
+  /// built the original one for this seat — needed when a generated seat's
+  /// profile changes mid-tournament (see [_maybeReenterBot]), since the
+  /// decider closes over the specific [profile] it plays.
+  DecisionPolicy _buildDeciderFor(
+    String id,
+    int seatIndex,
+    PlayerProfile profile,
+  ) {
+    final reads = statsService?.readsFor(
+      (seat) => _identityBySeat[seat],
+      observerId: _identityBySeat[id],
+    );
+    final atHumanTable =
+        humanId != null &&
+        _humanTableId != null &&
+        state.tables
+            .firstWhere(
+              (t) => t.id == _humanTableId,
+              orElse: () => state.tables.first,
+            )
+            .playerIds
+            .contains(id);
+    final base = deciderForProfile(
+      profile,
+      random: Random(seed * 1000 + seatIndex),
+      reads: reads,
+      triggers: _triggerLog,
+      mental: _mental,
+      tableCountProvider: () => state.tables.length,
+      equityTableCountProvider: () => atHumanTable ? 1 : state.tables.length,
+    );
+    final disciplined = !isAmateurProfile(profile);
+    return _icmAware
+        ? IcmAdjustedDecider(
+            base,
+            (g, p) => TournamentController.contextOf(state, p.stack, p.id),
+            profile: profile,
+            triggers: _triggerLog,
+            icmDiscipline: disciplined,
+            random: Random(seed * 977 + seatIndex),
+          )
+        : base;
+  }
+
+  /// Seats a just-reactivated player at the table with room, opening a fresh
+  /// one if every existing table is already at [tableSize] — `rebuy` only
+  /// updates the ledger (chips/status/prize), it never touches `state.tables`
+  /// (see its doc), so a reactivated player is otherwise active in the player
+  /// map but seated nowhere, and would simply never get dealt in.
+  void _reseatReentrant(String id) {
+    if (state.tables.isEmpty) {
+      state.tables.add(TournamentTable(id: 0, playerIds: [id]));
+    } else {
+      final target = state.tables.reduce((a, b) => a.size <= b.size ? a : b);
+      if (target.size < tableSize) {
+        target.playerIds.add(id);
+      } else {
+        final newId = state.tables.map((t) => t.id).reduce(max) + 1;
+        state.tables.add(TournamentTable(id: newId, playerIds: [id]));
+      }
+    }
+    _noteTableBreak(
+      seatManager.rebalance(state, tableSize, protect: _protectedTables()),
+    );
   }
 
   bool _maybeFinish() {
@@ -227,14 +358,14 @@ extension TournamentControllerBackground on TournamentController {
       finishes: [
         for (final p in state.players.values)
           TournamentFinish(
-            profileId:
-                _profileBySeat[p.id]?.id ?? (p.isHuman ? 'human' : p.id),
+            profileId: _profileBySeat[p.id]?.id ?? (p.isHuman ? 'human' : p.id),
             name: p.name,
             place: p.finishPlace ?? 0,
             prize: p.prizeWon,
             isHuman: p.isHuman,
             facedHuman: faced.contains(p.id),
             generated: _profileBySeat[p.id]?.generated ?? false,
+            rebuysUsed: p.rebuysUsed,
           ),
       ],
       tournamentId: id,
@@ -333,7 +464,31 @@ extension TournamentControllerBackground on TournamentController {
       currentChips: currentChips,
       finishPlaces: finishPlaces,
       prizes: prizes,
+      reentriesThisLevel: _reentriesThisLevel,
+      debugAvgHandsPerTable: _bgTableHands.isEmpty
+          ? 0
+          : _bgTableHands.values.reduce((a, b) => a + b) /
+              _bgTableHands.length,
+      debugHumanHands: _humanHandsPlayed,
     );
+    _reentriesThisLevel = 0;
+  }
+
+  /// Appends one point to every seat's stack-over-time series (see
+  /// `stackHistoryFor`/`averageStackHistory`) — called once at the start of
+  /// the tournament and every 10 hands after that (see `_endHumanHand`),
+  /// which is cheap even for a huge field (one int per seat per point, and
+  /// nowhere near one per hand across the whole field) and about as fine a
+  /// cadence as a chart can actually read. A busted seat's stack is simply 0
+  /// from its bust point onward, which is the factually correct value, not a
+  /// gap to fill in. [level] is just whatever level is current when this is
+  /// called — points don't line up one-to-one with levels any more.
+  void _recordStackHistory(int level) {
+    _historyLevels.add(level);
+    _averageStackHistory.add(state.averageStack);
+    for (final p in state.players.values) {
+      (_stackHistory[p.id] ??= []).add(p.chips);
+    }
   }
 
   /// If the new level retires a chip denomination, races off the field's odd
@@ -415,15 +570,12 @@ extension TournamentControllerBackground on TournamentController {
   ///   scripts) — the coarser `_simYieldEvery` cadence, since a real frame
   ///   yield isn't available to wait on anyway and yielding every table
   ///   across a large field is pure overhead nobody is watching.
-  /// Below this many remaining background tables, each background hand gets
-  /// a little extra real pacing time (see [_simulateBackgroundTables]) — the
-  /// field is getting short enough that it's worth not blazing through it.
-  static const int _pacedTableThreshold = 30;
-
-  /// The extra pacing delay at the very last background table, tapering to
-  /// zero at [_pacedTableThreshold] tables remaining. Modest on purpose —
-  /// this is a little more breathing room, not a slowdown.
-  static const int _maxExtraPaceMs = 250;
+  /// Ceiling on the per-table pacing delay in [_simulateBackgroundTables] —
+  /// a huge field splits `_avgHumanHandMs` across hundreds of tables and
+  /// would otherwise compute a near-zero delay anyway, but this keeps a
+  /// stalled or stuck `_avgHumanHandMs` (e.g. a very first, unmeasured hand)
+  /// from ever pacing a single table for an unreasonable stretch.
+  static const double _maxPaceMsPerTable = 4000;
 
   Future<bool> _simulateBackgroundTables(int humanTableId) async {
     final tables = [
@@ -452,20 +604,37 @@ extension TournamentControllerBackground on TournamentController {
       // player count and crashes.
       if (tables[i].playerIds.length < 2) continue;
 
-      // Use fast heuristics for all background tables - maximum speed
-      _recordBusts(
-        _playHand(tables[i], isBackground: true),
-        removeFromTables: false,
-      );
-      // Reconcile after every table's hand, not just at round end — a poll
-      // landing mid-round (e.g. a test reading `state` between tables) could
-      // otherwise observe a still-drifted total for the length of the round.
-      _reconcileChipDrift();
+      final tableId = tables[i].id;
+      final playedSoFar = _bgTableHands[tableId] ?? 0;
+      // Keep this table within about 10% of the human's own hand count (see
+      // `_bgTableHands`) — a table that has pulled too far ahead sits this
+      // round out rather than playing another hand. Playing more than one
+      // hand per round isn't an option (see the one-round-per-human-hand
+      // note on `_endHumanHand` — that bound is load-bearing for chip
+      // conservation), so sitting out is the only lever available to slow a
+      // table down relative to the player's own pace. Not applied before the
+      // human has played a hand to compare against.
+      final tooFarAhead =
+          _humanHandsPlayed > 0 &&
+          playedSoFar >= (_humanHandsPlayed * 1.1).ceil();
+      if (!tooFarAhead) {
+        // Use fast heuristics for all background tables - maximum speed
+        _recordBusts(
+          _playHand(tables[i], isBackground: true),
+          removeFromTables: false,
+        );
+        _bgTableHands[tableId] = playedSoFar + 1;
+        // Reconcile after every table's hand, not just at round end — a poll
+        // landing mid-round (e.g. a test reading `state` between tables)
+        // could otherwise observe a still-drifted total for the length of
+        // the round.
+        _reconcileChipDrift();
 
-      if (_maybeFinish()) {
-        _emitSim(total, total);
-        _publishTournament();
-        return true;
+        if (_maybeFinish()) {
+          _emitSim(total, total);
+          _publishTournament();
+          return true;
+        }
       }
 
       // Yield to UI periodically so app stays responsive
@@ -476,19 +645,26 @@ extension TournamentControllerBackground on TournamentController {
         await (_yieldToFrame?.call() ?? Future<void>.delayed(Duration.zero));
         if (_tableCtrl.isClosed) return true;
       }
-      // A big field's background round is many tables deep, so each hand
-      // already gets a beat of real time just from the frame yields above —
-      // but that beat shrinks along with the field, and the business end
-      // (the stretch that actually matters to watch) ends up resolving in a
-      // blink purely because there are only a few tables left to churn
-      // through. A small, live-play-only extra pace — capped low, and only
-      // once the field is genuinely getting short — gives those hands a
-      // little more room without slowing down the bulk of the tournament.
-      if (yieldEveryTable && total <= _pacedTableThreshold) {
-        final extra = _maxExtraPaceMs *
-            (1 - total / _pacedTableThreshold).clamp(0.0, 1.0);
-        await Future<void>.delayed(Duration(milliseconds: extra.round()));
-        if (_tableCtrl.isClosed) return true;
+      // Left to themselves, background tables resolve a whole hand in
+      // milliseconds — no human is thinking about their action, no
+      // DecisionClock is ticking. Pace each background hand against the
+      // player's own measured hand duration (`_avgHumanHandMs`), split
+      // evenly across this round's tables so the whole round still lands in
+      // roughly one human-hand's worth of real time — unless this table has
+      // fallen more than 10% behind the human's own pace, in which case it
+      // skips the pacing delay entirely to catch back up. Live play only;
+      // headless/batch runs (`runToCompletion`, tests) still go at full
+      // speed, since there is no real-time frame to pace against anyway.
+      if (yieldEveryTable && !tooFarAhead) {
+        final tooFarBehind =
+            _humanHandsPlayed > 0 &&
+            (_bgTableHands[tableId] ?? 0) <= (_humanHandsPlayed * 0.9).floor();
+        if (!tooFarBehind) {
+          final targetMs = _avgHumanHandMs / total;
+          final extra = targetMs.clamp(0.0, _maxPaceMsPerTable);
+          await Future<void>.delayed(Duration(milliseconds: extra.round()));
+          if (_tableCtrl.isClosed) return true;
+        }
       }
     }
     _emitSim(total, total); // done → UI hides the bar

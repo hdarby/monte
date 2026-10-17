@@ -1,5 +1,10 @@
 part of 'hand_narrator.dart';
 
+/// Effective-stack regime, judged off the hand-start stack (see
+/// `_HandContext.depthOf`) — a preflop concept that stays fixed through the
+/// hand rather than tracking whatever is left after this street's betting.
+enum _StackDepth { short, mid, deep }
+
 /// Deterministic phrase variation.
 ///
 /// Bart should not narrate every hand with the same sentence, but the
@@ -103,8 +108,6 @@ class _HandContext {
     return eq[winner.playerId];
   }
 
-  String boardOf(ReplayStreet street) => street.boardAfter.map(_pretty).join(' ');
-
   String holding(ReplaySeat seat) => seat.cards.map(_pretty).join('');
 
   List<Card> cardsOf(ReplaySeat seat) =>
@@ -112,15 +115,6 @@ class _HandContext {
 
   List<Card> boardCards(ReplayStreet street) =>
       [for (final c in street.boardAfter) Card.fromCode(c)];
-
-  BoardTexture? textureAfter(ReplayStreet street) =>
-      BoardTexture.maybeOf(boardCards(street));
-
-  BoardTexture? textureBefore(ReplayStreet street) {
-    final i = replay.streets.indexOf(street);
-    if (i <= 0) return null;
-    return BoardTexture.maybeOf(boardCards(replay.streets[i - 1]));
-  }
 
   HandRank? rankOn(ReplaySeat seat, ReplayStreet street) {
     final board = boardCards(street);
@@ -148,23 +142,6 @@ class _HandContext {
         : _phraseFor(rank, cardsOf(seat), boardCards(replay.streets.last));
   }
 
-  bool isStrong(ReplaySeat seat, ReplayStreet street) {
-    final r = rankOn(seat, street);
-    return r != null && r.index >= HandRank.twoPair.index;
-  }
-
-  /// Where this hand sits among all starting hands, as a percentile (1 = the
-  /// very best). Lets the commentary say "top 3% of hands".
-  int preflopPercentile(ReplaySeat seat) {
-    final cards = cardsOf(seat);
-    final strength = HandStrength.preflopOf(cards[0], cards[1]);
-    // Binary-search-free: sample fractions until the threshold drops below.
-    for (var pct = 1; pct <= 100; pct++) {
-      if (strength >= PreflopRanges.thresholdForFraction(pct / 100)) return pct;
-    }
-    return 100;
-  }
-
   /// The players still live on a street, in position order.
   List<ReplaySeat> liveOn(ReplayStreet street) => [
     for (final s in replay.seats)
@@ -172,44 +149,6 @@ class _HandContext {
           s.foldedOn!.index >= street.round.index)
         s,
   ];
-
-  /// One line per live player describing exactly what they are working with —
-  /// made hand, draws, and outs. This is the "TV commentary" view.
-  List<String> holdingReads(ReplayStreet street) {
-    final live = liveOn(street);
-    if (live.length < 2) return const [];
-    final leader = leaderOn(street);
-
-    return [
-      for (final s in live)
-        () {
-          final bits = <String>['${s.name} has ${holding(s)}'];
-          final rank = rankOn(s, street);
-          if (rank != null) {
-            bits.add('for ${_phraseFor(rank, cardsOf(s), boardCards(street))}');
-          }
-          if (leader != null && s.playerId == leader.playerId) {
-            bits.add('— best hand right now');
-          } else if (leader != null) {
-            // Judge "live" vs "thin" on the actual out count, never on whether
-            // the hand happens to fit the flush/straight-draw pattern — two
-            // overcards are six outs and deserve to be called live.
-            final o = outsFor(s, street);
-            bits.add(
-              o >= 6
-                  ? '— behind, but live with $o outs '
-                        '(roughly ${equityFromOuts(o, street)}% to get there)'
-                  : o > 0
-                  ? '— behind with only $o outs against ${leader.name}'
-                  : street.round == BettingRound.river
-                  ? '— beaten by ${leader.name}'
-                  : '— drawing dead against ${leader.name}',
-            );
-          }
-          return bits.join(' ');
-        }(),
-    ];
-  }
 
   /// The player with the best hand at this point in the hand.
   ReplaySeat? leaderOn(ReplayStreet street) {
@@ -238,9 +177,6 @@ class _HandContext {
     if (prev.boardAfter.length < 3) return null; // preflop: no board yet
     return leaderOn(prev);
   }
-
-  /// Whether a seat holds the effective nuts on this board.
-  bool isNuts(ReplaySeat seat, ReplayStreet street) => hasBestHand(seat, street);
 
   /// Whether this seat currently holds the best hand among the live players.
   ///
@@ -286,188 +222,26 @@ class _HandContext {
     return null;
   }
 
-  /// Exact outs: how many unseen cards give this seat the best hand on the
-  /// next street. Enumerates the remaining deck — cheap and precise, and much
-  /// better commentary than a hand-wavy "he has a draw".
-  int outsFor(ReplaySeat seat, ReplayStreet street) {
-    final board = boardCards(street);
-    if (board.length < 3 || board.length >= 5) return 0;
-
-    final live = liveOn(street).where((s) => s.playerId != seat.playerId);
-    if (live.isEmpty) return 0;
-
-    final seen = <String>{
-      for (final c in board) c.code,
-      for (final s in replay.seats)
-        for (final c in s.cards) c,
-    };
-
-    final mine = cardsOf(seat);
-    var outs = 0;
-    for (final rank in Rank.values) {
-      for (final suit in Suit.values) {
-        final card = Card(rank, suit);
-        if (seen.contains(card.code)) continue;
-        final next = [...board, card];
-        final myValue = HandEvaluator.evaluate([...mine, ...next]);
-        var best = true;
-        for (final other in live) {
-          final theirs = HandEvaluator.evaluate([...cardsOf(other), ...next]);
-          if (theirs > myValue) {
-            best = false;
-            break;
-          }
-        }
-        if (best) outs++;
-      }
-    }
-    return outs;
+  /// Effective-stack depth for [seat] at the *start* of the hand — depth is a
+  /// preflop concept and stays constant through the hand (see
+  /// `StackContext`), which is exactly why it belongs on the hand-start
+  /// stack rather than whatever is left after this street's betting.
+  _StackDepth depthOf(ReplaySeat seat) {
+    final bb = seat.stackBb(replay.bigBlind);
+    if (bb <= 25) return _StackDepth.short;
+    if (bb <= 60) return _StackDepth.mid;
+    return _StackDepth.deep;
   }
 
-  /// Converts an exact out count into a rough percentage to improve, using the
-  /// rule of 4 and 2 with the standard correction — plain `outs * 4` badly
-  /// overstates anything above eight outs.
-  int equityFromOuts(int outs, ReplayStreet street) {
-    final twoCards = street.round == BettingRound.flop;
-    if (!twoCards) return (outs * 2).clamp(0, 100);
-    final raw = outs <= 8 ? outs * 4 : outs * 4 - (outs - 8);
-    return raw.clamp(0, 100);
-  }
-
-  /// A hand with real equity behind its aggression: six outs is the classic
-  /// two-overcards threshold, which makes a bet a semi-bluff rather than air.
-  bool isSemiBluff(ReplaySeat seat, ReplayStreet street) =>
-      hasDraw(seat, street) || outsFor(seat, street) >= 6;
-
-  /// Whether a player holds a real draw — four to a flush or four to a straight.
-  bool hasDraw(ReplaySeat seat, ReplayStreet street) {
-    final board = boardCards(street);
-    if (board.length < 3 || board.length >= 5) return false;
-    final all = [...cardsOf(seat), ...board];
-
-    final bySuit = <Suit, int>{};
-    for (final c in all) {
-      bySuit[c.suit] = (bySuit[c.suit] ?? 0) + 1;
-    }
-    if (bySuit.values.any((n) => n == 4)) return true;
-
-    final vals = {for (final c in all) c.rank.value}.toList()..sort();
-    for (var i = 0; i + 3 < vals.length; i++) {
-      if (vals[i + 3] - vals[i] <= 4) return true;
-    }
-    return false;
-  }
-
-  /// The pot odds a call was getting, as a percentage of the final pot.
-  double? potOddsFor(ReplayAction call, ReplayStreet street) {
-    if (call.toCall <= 0) return null;
-    final total = call.potBefore + call.toCall;
-    if (total <= 0) return null;
-    return call.toCall / total * 100;
-  }
-
-  /// Whether each caller on a street was getting the right price, given what
-  /// they actually held.
-  List<String> callPriceReads(ReplayStreet street) {
-    final out = <String>[];
-    for (final a in street.actions.where((a) => a.type == ActionType.call)) {
-      final seat = seatFor(a.playerId);
-      final odds = potOddsFor(a, street);
-      if (seat == null || odds == null) continue;
-
-      if (hasDraw(seat, street)) {
-        final o = outsFor(seat, street);
-        final equity = equityFromOuts(o, street);
-        out.add(
-          '${a.name} calls ${bb(a.toCall)} needing ${odds.toStringAsFixed(0)}% '
-          'to break even, and with $o outs has roughly $equity% — '
-          '${equity >= odds ? 'a clear call on price alone, before you even count the times they win by betting later' : 'strictly a losing call on direct odds; it needs implied odds to rescue it'}.',
-        );
-      } else if (isStrong(seat, street)) {
-        final facingRaise = street.actions
-            .where((x) => x.isAggressive)
-            .length >=
-            2;
-        final ahead = hasBestHand(seat, street);
-        // A hand can be "strong" (two pair or better) and still no longer be
-        // the best hand — a two-pair caller can be dead to trips just as
-        // easily as a one-pair caller can. "Slowplaying is defensible" was
-        // said regardless, as long as nobody had reraised — the same blind
-        // spot as the wire-to-wire summary line: strength was checked, the
-        // actual lead was not.
-        final overtaken = !ahead &&
-            previousLeader(street)?.playerId == seat.playerId &&
-            obviouslyOvertaken(seat, street);
-        out.add(
-          facingRaise
-              ? '${a.name} calls the raise with ${made(seat, street)}'
-                    '${ahead ? ' — right call, they are still ahead and there is no need to escalate' : ', and is behind. Calling is at least cheaper than raising, but this is the spot to consider that a strong hand can still be second best'}.'
-              : overtaken
-                    ? '${a.name} just calls with ${made(seat, street)} — they had '
-                          'the best hand a street ago, and do not anymore. The '
-                          'hand did not change; the lead did, and this call has '
-                          'to know that.'
-                    : '${a.name} just calls with ${made(seat, street)}. '
-                          'Slowplaying is defensible on a static board, but it '
-                          'invites a free card on anything dynamic.',
-        );
-      } else if (previousLeader(street)?.playerId == seat.playerId &&
-          obviouslyOvertaken(seat, street)) {
-        // Neither a draw nor (still) a strong hand, but they held the lead
-        // as of the previous street and have now been passed by a whole
-        // hand-rank category (not just out-kicked) — the spot a real
-        // analyst flags: the hand did not get worse, the lead did, and a
-        // call here has to be a conscious decision to keep playing behind,
-        // not a holdover from when it was good.
-        out.add(
-          '${a.name} calls ${bb(a.toCall)} with ${made(seat, street)} — '
-          'they had the best hand a street ago, and do not anymore. The '
-          'hand did not change; the lead did, and this call has to know '
-          'that.',
-        );
-      }
-    }
-    return out;
-  }
-
-  /// Stack-to-pot ratio going to the flop, using the shortest live stack.
-  double? sprAfterPreflop() {
-    final preflop = replay.streets
-        .where((s) => s.round == BettingRound.preflop)
-        .firstOrNull;
-    if (preflop == null || preflop.potAfter <= 0) return null;
-
-    final stacks = [
-      for (final s in replay.seats) s.startingStack,
-    ]..sort();
-    if (stacks.isEmpty) return null;
-    return stacks.first / preflop.potAfter;
-  }
-
-  /// A verdict on why each player was (or wasn't) entitled to enter the pot.
-  String entryVerdict(ReplaySeat seat) {
-    final pct = preflopPercentile(seat);
-    final allowed = (seat.position.openingFrequency * 100).round();
-
-    if (seat.position == TablePosition.bigBlind) {
-      return '${seat.name} defends the big blind with ${holding(seat)} (top '
-          '$pct% of hands). Getting a price closing the action, that is a '
-          'perfectly reasonable defend — the big blind is allowed to be wide.';
-    }
-    if (wasLooseEntry(seat)) {
-      // Grounded in a move that actually fired, not a blind archetype splice
-      // — see `_moveTag`'s doc for why that used to be wrong as often as it
-      // was right.
-      final tag = _moveTag(this, seat, aggressive: true);
-      return '${seat.name} has no business playing ${holding(seat)} from '
-          '${seat.position.phrase}. That is roughly the top $pct% of hands, and '
-          'from that seat you want to be in the top $allowed% at most. Out of '
-          'position with a hand that flops marginal pairs is how you build a '
-          'pot you cannot win.$tag';
-    }
-    return '${seat.name} comes in with ${holding(seat)} from '
-        '${seat.position.phrase} — top $pct%, comfortably inside the $allowed% '
-        'you should be playing there. No complaints.';
+  /// Whether [seat]'s only preflop action(s) were calls — they flatted
+  /// rather than opened or 3-bet. A cold call is judged by a completely
+  /// different standard than a raise (see [wasLooseEntry]), so this has to
+  /// be checked before applying an opening-frequency bar to it at all.
+  bool wasColdCall(ReplaySeat seat) {
+    final acts = allActions.where(
+      (a) => a.playerId == seat.playerId && a.street == BettingRound.preflop,
+    );
+    return acts.isNotEmpty && acts.every((a) => a.type == ActionType.call);
   }
 
   /// Whether this seat's entry was looser than its position warrants.
@@ -475,7 +249,24 @@ class _HandContext {
     // The big blind gets a price to defend, so it is judged separately.
     if (seat.position == TablePosition.bigBlind) return false;
     final cards = cardsOf(seat);
-    final strength = HandStrength.preflopOf(cards[0], cards[1]);
+    // A pocket pair that only ever called preflop, with the depth behind to
+    // realise implied odds, is a set-mine — a fundamentally different
+    // decision from opening the pot first in, which is all
+    // `openingFrequency` measures. Judging a cold call by an opening bar is
+    // exactly what flagged a deep 44 cold-call behind two other callers
+    // (five saw the flop) as "no business playing": it is a standard,
+    // profitable call, not a leak, and an opening-frequency threshold was
+    // never the right bar for it to clear.
+    if (cards[0].rank == cards[1].rank &&
+        wasColdCall(seat) &&
+        depthOf(seat) != _StackDepth.short) {
+      return false;
+    }
+    // `playabilityOf`, not `preflopOf` — hand *selection* has to account for
+    // suitedness/connectedness/pair value, not just raw heads-up equity
+    // (see `HandStrength.playabilityOf`'s doc for the K4o-over-76s bug this
+    // exact mixup caused before).
+    final strength = HandStrength.playabilityOf(cards[0], cards[1]);
     return strength <
         PreflopRanges.thresholdForFraction(seat.position.openingFrequency);
   }
@@ -483,43 +274,6 @@ class _HandContext {
   List<ReplayAction> get allActions => [
     for (final s in replay.streets) ...s.actions,
   ];
-
-  List<ReplayAction> actionsOn(BettingRound round) => [
-    for (final s in replay.streets)
-      if (s.round == round) ...s.actions,
-  ];
-
-  ReplayAction? aggressorOn(BettingRound round) {
-    ReplayAction? last;
-    for (final a in actionsOn(round)) {
-      if (a.isAggressive) last = a;
-    }
-    return last;
-  }
-
-  ReplayAction? firstAggressiveOn(BettingRound round) =>
-      actionsOn(round).where((a) => a.isAggressive).firstOrNull;
-
-  /// The second aggressive action on a street — the raise or 3-bet.
-  ReplayAction? raiseOn(BettingRound round) {
-    final aggressive = actionsOn(round).where((a) => a.isAggressive).toList();
-    return aggressive.length >= 2 ? aggressive[1] : null;
-  }
-
-  List<ReplayAction> callersOn(BettingRound round) =>
-      actionsOn(round).where((a) => a.type == ActionType.call).toList();
-
-  int liveOpponentsAt(ReplayAction action) {
-    final foldedBefore = <String>{};
-    for (final a in allActions) {
-      if (identical(a, action)) break;
-      if (a.isFold) foldedBefore.add(a.playerId);
-    }
-    return replay.seats
-        .where((s) => s.playerId != action.playerId)
-        .where((s) => !foldedBefore.contains(s.playerId))
-        .length;
-  }
 
   int aggressiveStreetsFor(String playerId) => replay.streets
       .where(

@@ -72,6 +72,7 @@ class LevelRecap {
     required this.levelJustFinished,
     required this.playersLeft,
     required this.eliminatedThisLevel,
+    this.reentriesThisLevel = 0,
     required this.averageStack,
     required this.bigBlind,
     required this.intro,
@@ -88,10 +89,40 @@ class LevelRecap {
     this.featureTable,
     required this.yourStory,
     this.yourPlayStyle = const [],
+    this.debugAvgHandsPerTable = 0,
+    this.debugHumanHands = 0,
   });
   final int levelJustFinished;
   final int playersLeft;
   final int eliminatedThisLevel;
+
+  /// The average hand count *currently* sitting at each live background
+  /// table (see `TournamentController._bgTableHands`), for checking
+  /// background simulation is actually keeping pace with the player's own
+  /// table — not part of the narrated recap itself.
+  ///
+  /// Deliberately **not** "total hands dealt across the whole tournament so
+  /// far, divided by the current number of live tables" (the original
+  /// version of this figure) — that cumulative total only ever grows, and
+  /// the denominator only ever shrinks as tables consolidate, so the ratio
+  /// climbs across the whole event regardless of whether background tables
+  /// are actually pacing well *right now*. It looked like background tables
+  /// were racing ahead even once the per-round ±10% pacing band
+  /// (`_simulateBackgroundTables`) was already holding them level — the
+  /// number just wasn't measuring that. Compare against [debugHumanHands]
+  /// for the number the pacing band actually targets.
+  final double debugAvgHandsPerTable;
+
+  /// The human's own cumulative hand count, for comparison against
+  /// [debugAvgHandsPerTable] — the pacing band keeps the two within ~10% of
+  /// each other.
+  final int debugHumanHands;
+
+  /// How many bust-outs bought back in this level (see
+  /// `TournamentController.attemptHumanReentry`/`_maybeReenterBot`) — already
+  /// folded into [intro]'s prose, exposed separately too for anything that
+  /// wants the raw count.
+  final int reentriesThisLevel;
   final int averageStack;
 
   /// The big blind of the level recapped (for expressing stacks in BBs).
