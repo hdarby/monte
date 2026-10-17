@@ -79,4 +79,24 @@ abstract class GameRepository {
 
   /// Releases resources (closes the snapshot stream).
   void dispose();
+
+  /// Freezes the human's shot clock (see `DecisionClock`) while a modal
+  /// (opponent range read) sits on top of it — otherwise it keeps burning
+  /// turn-clock time silently behind the popup.
+  void pauseTurnClock();
+
+  /// Resumes the shot clock once that modal closes.
+  void resumeTurnClock();
+
+  /// Declares (or withdraws) the human's wish to straddle *next* hand — only
+  /// meaningful when the straddle variant is on and the human would actually
+  /// be in the straddle seat next hand (see
+  /// [TableSnapshot.canDeclareStraddle]). A live, per-hand table call, not a
+  /// persisted setting.
+  void declareStraddleNextHand(bool wantsStraddle);
+
+  /// Forces the *next* hand to be dealt as a bomb pot, regardless of the
+  /// configured trigger — the table's manual "Deal bomb pot" button. Only
+  /// meaningful when the bomb-pot variant is on.
+  void forceBombPotNextHand();
 }

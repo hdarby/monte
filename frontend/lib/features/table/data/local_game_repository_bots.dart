@@ -17,7 +17,10 @@ extension LocalGameRepositoryBots on LocalGameRepository {
       while (!game.isHandOver) {
         final current = game.currentPlayer;
         if (current == null) break; // showdown / run-out resolves internally
-        if (current.isHuman) break;
+        if (current.isHuman) {
+          _armTurnTimer();
+          break;
+        }
 
         final decider = _deciderFor(current);
         final sw = Stopwatch()..start();

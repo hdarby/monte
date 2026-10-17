@@ -160,6 +160,37 @@ class PokerGame {
   /// Largest total "to" amount the player can put out (their entire stack).
   int maxRaiseTo(Player p) => p.currentBet + p.stack;
 
+  /// The seat that would be the straddle seat (immediately left of the big
+  /// blind) if a hand were dealt right now, given the current button and
+  /// which seats are funded — or null with fewer than three funded seats
+  /// (no distinct UTG seat to straddle from). Read-only: doesn't deal or
+  /// mutate anything, so the table layer can decide whether a declared
+  /// straddle actually applies *before* calling [startHand].
+  String? get prospectiveStraddleSeatId {
+    final fundedCount = players.where((p) => p.stack > 0).length;
+    if (fundedCount < 3) return null;
+    // A dedicated, pre-deal occupancy walk rather than [_nextOccupied]:
+    // that helper also treats `totalContributed > 0` as occupied, which is
+    // right *mid-hand* (an all-in player has `stack == 0` but must stay in
+    // seat-order math for the hand still in progress) and wrong *between*
+    // hands, where `totalContributed` is stale from the hand that just
+    // ended — reusing it here could name a seat that busted last hand and
+    // would disagree with what `_postBlinds` computes moments later, once
+    // `resetForHand` has actually zeroed it.
+    int nextFunded(int from) {
+      var idx = from;
+      do {
+        idx = _advance(idx);
+      } while (players[idx].stack <= 0);
+      return idx;
+    }
+
+    final sbIndex = nextFunded(buttonIndex);
+    final bbIndex = nextFunded(sbIndex);
+    final straddleIndex = nextFunded(bbIndex);
+    return players[straddleIndex].id;
+  }
+
   /// Replaces the undealt cards (the future board) with [dealOrder], dealt
   /// front-to-back. Used by the search determinizer to inject a sampled future
   /// onto a cloned game.
@@ -207,7 +238,24 @@ class PokerGame {
   // ---- Hand lifecycle -------------------------------------------------------
 
   /// Deals a new hand: rotates the button, posts blinds, deals hole cards.
-  void startHand() {
+  ///
+  /// [bombPot] skips blinds and the entire preflop betting round: every
+  /// active player antes [bombPotAnte] as dead money and the hand starts
+  /// betting on the flop instead — see `_startBombPot`. [straddlePlayerId]/
+  /// [straddleAmount] are ignored when [bombPot] is true (a bomb pot has no
+  /// preflop action for a straddle to buy into).
+  ///
+  /// [straddlePlayerId], when it names the seat immediately left of the big
+  /// blind (the standard "UTG straddle" — no button/Mississippi straddle from
+  /// any other seat is modeled), posts [straddleAmount] as a forced bet that
+  /// raises the preflop bet and buys that seat last action preflop, in place
+  /// of the big blind — see `_postBlinds`.
+  void startHand({
+    bool bombPot = false,
+    int bombPotAnte = 0,
+    String? straddlePlayerId,
+    int straddleAmount = 0,
+  }) {
     for (final p in players) {
       p.resetForHand();
     }
@@ -237,7 +285,16 @@ class PokerGame {
       }
     }
 
-    _postBlinds(active);
+    if (bombPot) {
+      _startBombPot(active, bombPotAnte);
+      return;
+    }
+
+    _postBlinds(
+      active,
+      straddlePlayerId: straddlePlayerId,
+      straddleAmount: straddleAmount,
+    );
     log.add('${BettingRound.preflop.label}: blinds posted.');
 
     // A short stack's blind (and, for the big blind, its ante) can consume
@@ -270,7 +327,11 @@ class PokerGame {
     }
   }
 
-  void _postBlinds(List<Player> active) {
+  void _postBlinds(
+    List<Player> active, {
+    String? straddlePlayerId,
+    int straddleAmount = 0,
+  }) {
     // Heads-up: button posts the small blind. Otherwise SB is left of button.
     final sbOffset = active.length == 2 ? 0 : 1;
     final sbIndex = _nextOccupied(buttonIndex, sbOffset);
@@ -290,8 +351,61 @@ class PokerGame {
     players[sbIndex].hasActedThisRound = false;
     players[bbIndex].hasActedThisRound = false;
 
-    // First voluntary action is left of the big blind (heads-up: the button/SB).
-    _actorIndex = _nextActorFrom(_advance(bbIndex));
+    // The seat the action closes on — normally the big blind. A straddle
+    // moves this one more seat around the table, same mechanism: a forced
+    // bet whose poster is marked as not having acted yet, so the natural
+    // clockwise scan for who still needs to act (`_findNextActor`) revisits
+    // them last, exactly as it already does for the big blind.
+    var lastForcedIndex = bbIndex;
+    final straddleIndex = straddlePlayerId == null
+        ? -1
+        : players.indexWhere((p) => p.id == straddlePlayerId);
+    // Only the standard UTG straddle (the seat immediately left of the big
+    // blind) is modeled — see `GameVariantSettings.StraddleSettings`'s doc.
+    // Silently no-ops if the named seat isn't actually there (busted since
+    // being chosen, or heads-up where there is no distinct UTG seat).
+    if (straddleIndex >= 0 &&
+        straddleAmount > bigBlind &&
+        players[straddleIndex].stack > 0 &&
+        straddleIndex == _nextOccupied(bbIndex, 1)) {
+      final straddler = players[straddleIndex];
+      straddler.commit(straddleAmount);
+      currentBet = straddleAmount;
+      minRaise = straddleAmount;
+      straddler.hasActedThisRound = false;
+      lastForcedIndex = straddleIndex;
+      log.add('${straddler.name} straddles to $straddleAmount.');
+    }
+
+    // First voluntary action is left of whoever closes the action (heads-up:
+    // the button/SB, since there's no distinct straddle seat there).
+    _actorIndex = _nextActorFrom(_advance(lastForcedIndex));
+  }
+
+  /// Starts a bomb-pot hand: every active player antes [bombPotAnte] as dead
+  /// money (no blinds, no preflop betting at all), then the board goes
+  /// straight to a dealt flop and betting starts there — the defining shape
+  /// of a bomb pot. Reuses [_dealFlop]/[_startBettingRound] unchanged; the
+  /// only thing a bomb pot does differently is *how the pot gets seeded* and
+  /// *which street betting opens on*, not how any later street plays out.
+  void _startBombPot(List<Player> active, int bombPotAnte) {
+    if (bombPotAnte > 0) {
+      for (final p in active) {
+        _deadMoney += p.postDead(bombPotAnte);
+      }
+    }
+    log.add('Bomb pot: everyone antes $bombPotAnte.');
+    currentBet = 0;
+    minRaise = bigBlind;
+    _dealFlop();
+    round = BettingRound.flop;
+    log.add('${round.label}: ${board.map((c) => c.code).join(' ')}');
+    _startBettingRound();
+
+    final canStillAct = players.where((p) => p.canAct).length;
+    if (canStillAct < 2 || _findNextActor() == null) {
+      _advanceStreet();
+    }
   }
 
   /// Applies [action] for the [currentPlayer] and advances game state.
@@ -363,6 +477,18 @@ class PokerGame {
       p.preflopRaiseLevel = raiseCountThisRound;
     } else {
       p.raisedPostflop = true;
+      switch (round) {
+        case BettingRound.flop:
+          p.betOnFlop = true;
+        case BettingRound.turn:
+          p.betOnTurn = true;
+        case BettingRound.river:
+          p.betOnRiver = true;
+        case BettingRound.preflop:
+        case BettingRound.showdown:
+        case BettingRound.handComplete:
+          break;
+      }
     }
   }
 
@@ -537,6 +663,42 @@ class PokerGame {
             .toList()
           ..sort();
 
+    // Awards [potChunk] to the best hand(s) among [eligible] (ties chop),
+    // crediting an uncalled return when exactly one player funded the layer.
+    // Shared by every real contribution layer below *and* by the all-dead-
+    // money case (a bomb pot with no further betting has none of the former
+    // at all) — same award rule either way.
+    void award(int potChunk, List<Player> eligible, {Player? soleContributor}) {
+      if (eligible.isEmpty || potChunk <= 0) return;
+      HandValue best =
+          eligible.map((p) => values[p]!).reduce((a, b) => a > b ? a : b);
+      final winners =
+          eligible.where((p) => values[p]!.compareTo(best) == 0).toList();
+      if (winners.length > 1) chopped.addAll(winners);
+
+      // Split in whole chips of the smallest denomination in play, so no
+      // stack can ever hold a fraction of a chip (e.g. at 25/50 every award
+      // is a multiple of 25). potChunk is always a whole number of chips
+      // because every contribution — blinds, antes, snapped bets — is.
+      final unit = chipUnit <= 1 ? 1 : chipUnit;
+      final units = potChunk ~/ unit;
+      final shareUnits = units ~/ winners.length;
+      var extraUnits = units - shareUnits * winners.length;
+      final share = shareUnits * unit;
+      // Award the even share, then the odd chip(s) by seat order left of the
+      // button — the standard rule for who receives the indivisible remainder.
+      final ordered = _orderFromButton(winners);
+      for (final w in ordered) {
+        winnings[w] = winnings[w]! + share + (extraUnits-- > 0 ? unit : 0);
+      }
+
+      // A layer only one player funded is uncalled — they simply get their own
+      // over-bet back (the sole eligible winner is that contributor).
+      if (soleContributor != null) {
+        uncalled[soleContributor] = uncalled[soleContributor]! + potChunk;
+      }
+    }
+
     var previous = 0;
     var deadRemaining = _deadMoney; // dead money (antes) funds the main pot
     for (final level in levels) {
@@ -557,40 +719,25 @@ class PokerGame {
       final eligible = contenders
           .where((p) => p.totalContributed >= level)
           .toList();
-      if (eligible.isNotEmpty) {
-        HandValue best = eligible
-            .map((p) => values[p]!)
-            .reduce((a, b) => a > b ? a : b);
-        final winners = eligible
-            .where((p) => values[p]!.compareTo(best) == 0)
-            .toList();
-        if (winners.length > 1) chopped.addAll(winners);
-
-        // Split in whole chips of the smallest denomination in play, so no
-        // stack can ever hold a fraction of a chip (e.g. at 25/50 every award
-        // is a multiple of 25). potChunk is always a whole number of chips
-        // because every contribution — blinds, antes, snapped bets — is.
-        final unit = chipUnit <= 1 ? 1 : chipUnit;
-        final units = potChunk ~/ unit;
-        final shareUnits = units ~/ winners.length;
-        var extraUnits = units - shareUnits * winners.length;
-        final share = shareUnits * unit;
-        // Award the even share, then the odd chip(s) by seat order left of the
-        // button — the standard rule for who receives the indivisible remainder.
-        final ordered = _orderFromButton(winners);
-        for (final w in ordered) {
-          winnings[w] = winnings[w]! + share + (extraUnits-- > 0 ? unit : 0);
-        }
-
-        // A layer only one player funded is uncalled — they simply get their own
-        // over-bet back (the sole eligible winner is that contributor).
-        if (contributors.length == 1) {
-          final p = eligible.first;
-          uncalled[p] = uncalled[p]! + potChunk;
-        }
-      }
+      award(
+        potChunk,
+        eligible,
+        soleContributor: contributors.length == 1 ? eligible.firstOrNull : null,
+      );
       previous = level;
     }
+
+    // A hand with real betting always has at least the blinds, so `levels` is
+    // never empty in ordinary play. A bomb pot's whole pot is dead money
+    // (every player's `totalContributed` stays 0 if nobody bets further) —
+    // without this, `levels` is empty, the loop above never runs once, and
+    // the entire ante just vanishes rather than being contested by whoever's
+    // still in. Every live contender is "in" this layer; there is no
+    // per-player contribution to compare, so nobody is a sole contributor.
+    if (deadRemaining > 0) {
+      award(deadRemaining, contenders);
+    }
+
     return (winnings: winnings, uncalled: uncalled, chopped: chopped);
   }
 

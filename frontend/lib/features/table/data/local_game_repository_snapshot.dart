@@ -23,5 +23,21 @@ extension LocalGameRepositorySnapshot on LocalGameRepository {
     },
     // Flag busted seats only in human-vs-bots play (all-bots tops up).
     flagBusted: !config.allBots,
+    turnDeadline: _turnDeadline,
+    timeBankRemaining: _clock.bankRemaining,
+    turnDuration: _clock.baseDuration,
+    turnClockPaused: _turnClockPaused,
+    isBombPotHand: _isBombPotHand,
+    canDeclareStraddle: config.variants.straddle.enabled &&
+        !config.allBots &&
+        _game!.prospectiveStraddleSeatId ==
+            _game!.players.where((p) => p.isHuman).firstOrNull?.id,
+    straddleDeclaredNextHand: _humanWantsStraddleNextHand,
+    canForceBombPot: config.variants.bombPot.enabled,
+    standUpSummary: standUpSummaryText,
+    standUpSeatIds: {
+      for (final p in _game!.players)
+        if (_standUp?.alive.contains(_identityOf(p.id)) ?? false) p.id,
+    },
   );
 }

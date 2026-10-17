@@ -11,6 +11,7 @@ import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/table/presentation/widgets/opponent_range_dialog.dart';
 import 'package:monte/features/table/presentation/widgets/action_bar.dart';
 import 'package:monte/features/table/presentation/widgets/community_board.dart';
+import 'package:monte/features/table/presentation/widgets/felt_texture.dart';
 import 'package:monte/features/table/presentation/widgets/player_read_card.dart';
 import 'package:monte/features/table/presentation/widgets/player_seat.dart';
 import 'package:monte/core/presentation/widgets/table_loading_view.dart';
@@ -48,6 +49,12 @@ class TableScreen extends StatefulWidget {
     this.showHeader = true,
     this.onShowPreviousHand,
     this.showEndOfHandButtons = true,
+    this.onDialogOpen,
+    this.onDialogClose,
+    this.onShowStackHistory,
+    this.onOpenVariants,
+    this.onDeclareStraddle,
+    this.onForceBombPot,
   });
 
   final TableSnapshot snapshot;
@@ -108,12 +115,23 @@ class TableScreen extends StatefulWidget {
   /// field you chose at the lobby).
   final ValueChanged<String>? onChangePlayer;
 
+  /// Opens a seat's stack-vs-average-over-time chart (by seat id). Tournament
+  /// only — null hides the icon on every seat (a cash game has no level
+  /// progression or field average for the chart to show).
+  final ValueChanged<String>? onShowStackHistory;
+
   /// Shows a replay of the hand the player just missed — the action bar
   /// resets for the next hand quickly enough that a player who looked away
   /// or was too slow to read the result can otherwise never see what
   /// happened. Null hides the button (no such record kept, e.g. a cash game
   /// without the tournament's per-hand chronicle).
   final VoidCallback? onShowPreviousHand;
+
+  /// Freezes the human's shot clock while a modal this view opens (the
+  /// opponent-range read) is on screen; [onDialogClose] resumes it. Null if
+  /// the caller has no shot clock to freeze.
+  final VoidCallback? onDialogOpen;
+  final VoidCallback? onDialogClose;
 
   /// Whether "New Game"/"Deal Next Hand" appear once a hand ends. Off for a
   /// tournament table (see [ActionBar.showEndOfHandButtons]), which
@@ -123,6 +141,19 @@ class TableScreen extends StatefulWidget {
   /// Navigates back to the landing screen. Null hides the back arrow (e.g.
   /// inside a tournament, which has its own exit path).
   final VoidCallback? onBack;
+
+  /// Opens the game-variants editor (bomb pots, straddles, 7-2, stand-up).
+  /// Cash games only — null hides the button (tournaments don't carry cash
+  /// table house rules).
+  final VoidCallback? onOpenVariants;
+
+  /// Declares (or withdraws) the human's wish to straddle next hand. Null, or
+  /// [TableSnapshot.canDeclareStraddle] false, hides the checkbox.
+  final ValueChanged<bool>? onDeclareStraddle;
+
+  /// Forces the next hand to be a bomb pot. Null, or
+  /// [TableSnapshot.canForceBombPot] false, hides the button.
+  final VoidCallback? onForceBombPot;
 
   @override
   State<TableScreen> createState() => _TableScreenState();
@@ -149,6 +180,7 @@ class _TableScreenState extends State<TableScreen> {
   VoidCallback? get onOpenTournament => widget.onOpenTournament;
   VoidCallback? get onOpenCareer => widget.onOpenCareer;
   ValueChanged<String>? get onChangePlayer => widget.onChangePlayer;
+  ValueChanged<String>? get onShowStackHistory => widget.onShowStackHistory;
   VoidCallback? get onBack => widget.onBack;
   ValueChanged<GameAction> get onAction => widget.onAction;
   VoidCallback get onNewGame => widget.onNewGame;
@@ -157,6 +189,9 @@ class _TableScreenState extends State<TableScreen> {
   bool get showEndOfHandButtons => widget.showEndOfHandButtons;
   VoidCallback get onOpenSettings => widget.onOpenSettings;
   VoidCallback get onOpenHistory => widget.onOpenHistory;
+  VoidCallback? get onOpenVariants => widget.onOpenVariants;
+  ValueChanged<bool>? get onDeclareStraddle => widget.onDeclareStraddle;
+  VoidCallback? get onForceBombPot => widget.onForceBombPot;
 
   void _onReadHover(SeatRead? read, String name, bool isSelf) {
     setState(() {
@@ -175,10 +210,15 @@ class _TableScreenState extends State<TableScreen> {
     }
 
     return Scaffold(
+      // Darker than the header/side-log panels, on purpose — more contrast
+      // between the table and what's around it than the single shared
+      // surface colour gave, so the felt reads as the lit focal object.
+      backgroundColor: AppTheme.tableBackdrop,
       body: SafeArea(
         child: Column(
           children: [
             if (widget.showHeader) _header(),
+            if (_showVariantBar) _variantBar(),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,12 +235,79 @@ class _TableScreenState extends State<TableScreen> {
               onNextHand: onNextHand,
               onShowPreviousHand: onShowPreviousHand,
               showEndOfHandButtons: showEndOfHandButtons,
+              scale: _chromeScale(snapshot.seats.length),
             ),
           ],
         ),
       ),
     );
   }
+
+  bool get _showVariantBar =>
+      snapshot.isBombPotHand ||
+      (snapshot.canDeclareStraddle && onDeclareStraddle != null) ||
+      (snapshot.canForceBombPot && onForceBombPot != null) ||
+      snapshot.standUpSummary != null;
+
+  /// A slim status/controls strip for whatever game variants are live right
+  /// now — only rendered when there's actually something to show, so a table
+  /// with every variant off looks exactly as it did before any of this
+  /// existed.
+  Widget _variantBar() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+    color: Colors.black12,
+    child: Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (snapshot.isBombPotHand)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.redAccent.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              'BOMB POT',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        if (snapshot.standUpSummary != null)
+          Text(
+            snapshot.standUpSummary!,
+            style: const TextStyle(fontSize: 12, color: Colors.white60),
+          ),
+        if (snapshot.canDeclareStraddle && onDeclareStraddle != null)
+          InkWell(
+            onTap: () =>
+                onDeclareStraddle!(!snapshot.straddleDeclaredNextHand),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: snapshot.straddleDeclaredNextHand,
+                  onChanged: (v) => onDeclareStraddle!(v ?? false),
+                ),
+                const Text(
+                  'Straddle next hand',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+        if (snapshot.canForceBombPot && onForceBombPot != null)
+          OutlinedButton(
+            onPressed: onForceBombPot,
+            child: const Text('Deal bomb pot next'),
+          ),
+      ],
+    ),
+  );
 
   Widget _header() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -251,6 +358,12 @@ class _TableScreenState extends State<TableScreen> {
           icon: const Icon(Icons.history, color: Colors.white70),
           onPressed: onOpenHistory,
         ),
+        if (onOpenVariants != null)
+          IconButton(
+            tooltip: 'Game variants',
+            icon: const Icon(Icons.casino, color: Colors.white70),
+            onPressed: onOpenVariants,
+          ),
       ],
     ),
   );
@@ -268,20 +381,19 @@ class _TableScreenState extends State<TableScreen> {
     // Report what the player *made*, not the pot they scooped. Most of a pot is
     // the winner's own money coming back — "wins $200" after betting $100 into
     // it overstates the result twofold, and doesn't match the stack change the
-    // player can see. A chop can even be a net loss, which the pot figure could
-    // never show, so the sign is explicit.
-    String net(int gain) =>
-        '${gain < 0 ? '−' : '+'}${money.format(gain.abs())}';
+    // player can see. No leading minus even on a net-loss chop, though — this
+    // line is reporting who *won*, and a "−" directly contradicts that.
+    String net(int gain) => '${gain < 0 ? '' : '+'}${money.format(gain.abs())}';
 
     final String text;
     if (winners.length == 1) {
       final w = winners.first;
-      text = '${w.name} ${chop ? 'chops' : 'wins'} — ${net(w.wonNet)}';
+      text = '${w.name} ${chop ? 'chops' : 'wins'} ${net(w.wonNet)}';
     } else {
       final parts = winners
           .map((w) => '${w.name} ${net(w.wonNet)}')
           .join('  ·  ');
-      text = 'Chop — $parts';
+      text = 'Chop: $parts';
     }
     return Align(
       alignment: const Alignment(0, -0.62),
@@ -325,6 +437,7 @@ class _TableScreenState extends State<TableScreen> {
   void _showOpponentRange(BuildContext context, SeatView seat) {
     final hero = snapshot.human?.holeCards;
     if (hero == null || hero.length < 2) return;
+    widget.onDialogOpen?.call();
     showDialog<void>(
       context: context,
       builder: (_) => OpponentRangeDialog(
@@ -336,7 +449,7 @@ class _TableScreenState extends State<TableScreen> {
         raisedPostflop: seat.raisedPostflop,
         position: _positionOf(seat),
       ),
-    );
+    ).then((_) => widget.onDialogClose?.call());
   }
 
   /// Classifies a seat's position from the dealer button, to tighten an
@@ -360,23 +473,12 @@ class _TableScreenState extends State<TableScreen> {
     return Container(
       margin: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        // The final table is a flat, saturated red — no radial gradient. A
-        // gradient always shows a second, darker hue at the rim, which read
-        // as "still greenish" even after the base colour changed.
-        color: widget.isFinalTable ? AppTheme.finalTableFelt : null,
-        gradient: widget.isFinalTable
-            ? null
-            : const RadialGradient(
-                colors: [AppTheme.felt, AppTheme.feltDark],
-                radius: 0.9,
-              ),
+        // No fill or border here any more — the rail and the felt are both
+        // painted by FeltTexture below, from one shape, so there's no
+        // second rounded-rect geometry that could ever drift out of step
+        // with it and leave a sliver of the scaffold showing at a corner.
+        // This decoration exists only to give the drop shadow a shape.
         borderRadius: BorderRadius.circular(180),
-        border: Border.all(
-          color: widget.isFinalTable
-              ? AppTheme.finalTableEdge
-              : AppTheme.feltEdge,
-          width: widget.isFinalTable ? 18 : 10,
-        ),
         boxShadow: const [
           BoxShadow(
             color: Colors.black54,
@@ -385,64 +487,89 @@ class _TableScreenState extends State<TableScreen> {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CommunityBoard(snapshot: snapshot),
-            for (var i = 0; i < seats.length; i++)
-              Align(
-                alignment: _seatAlignment(i, seats.length),
-                child: PlayerSeat(
-                  seat: seats[i],
-                  compact: !seats[i].isHuman,
-                  buttonPlacement: _buttonPlacement(i, seats.length),
-                  showBehavior: showBehavior,
-                  // Real denominations for this level, so a 100/100 table draws
-                  // no 25 chips.
-                  chipUnit: snapshot.chipUnit,
-                  denominations: snapshot.denominations,
-                  onCoach: seats[i].isHuman ? onCoach : null,
-                  onTap:
-                      (showOpponentRanges &&
-                          !seats[i].isHuman &&
-                          !seats[i].folded)
-                      ? () => _showOpponentRange(context, seats[i])
-                      : null,
-                  animateCardDeal: animateCardDeal,
-                  read: readForSeat == null
-                      ? null
-                      : () => readForSeat!(seats[i].id),
-                  onReadHover: readForSeat == null ? null : _onReadHover,
-                  // Between hands only — reseating a bot that's already
-                  // committed chips to the current pot would hand it a fresh
-                  // starting stack on top of what it's already wagered,
-                  // conjuring chips out of nowhere.
-                  onChangePlayer: (onChangePlayer != null &&
-                          !seats[i].isHuman &&
-                          snapshot.isHandOver)
-                      ? () => onChangePlayer!(seats[i].id)
-                      : null,
-                ),
-              ),
-            // One reads card, centered on the felt, for the hovered seat — no
-            // per-seat floating that clips against the table edges.
-            if (_hoverRead != null)
-              Align(
-                alignment: const Alignment(0, 0.05),
-                child: IgnorePointer(
-                  child: PlayerReadCard(
-                    name: _hoverName,
-                    seatRead: _hoverRead!,
-                    humanName: humanName,
-                    selfView: _hoverIsSelf,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FeltTexture(
+              isFinalTable: widget.isFinalTable,
+              railWidth: widget.isFinalTable ? 22 : 14,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CommunityBoard(snapshot: snapshot),
+                for (var i = 0; i < seats.length; i++)
+                  Align(
+                    alignment: _seatAlignment(i, seats.length),
+                    // Seats sit at a fixed ellipse radius regardless of how many
+                    // there are, so more seats means a smaller angular gap
+                    // between adjacent centres — at 8-9 handed, cards at their
+                    // natural size genuinely overlapped (and swallowed whichever
+                    // neighbour's buttons ended up underneath). Scaling the
+                    // whole card down as the count rises keeps every seat's
+                    // footprint inside its own slice of the ellipse instead of
+                    // spilling into the next one.
+                    child: Transform.scale(
+                      scale: _seatScale(seats.length),
+                      child: PlayerSeat(
+                        seat: seats[i],
+                        compact: !seats[i].isHuman,
+                        buttonPlacement: _buttonPlacement(i, seats.length),
+                        showBehavior: showBehavior,
+                        // Real denominations for this level, so a 100/100 table draws
+                        // no 25 chips.
+                        chipUnit: snapshot.chipUnit,
+                        denominations: snapshot.denominations,
+                        onCoach: seats[i].isHuman ? onCoach : null,
+                        onTap:
+                            (showOpponentRanges &&
+                                !seats[i].isHuman &&
+                                !seats[i].folded)
+                            ? () => _showOpponentRange(context, seats[i])
+                            : null,
+                        animateCardDeal: animateCardDeal,
+                        read: readForSeat == null
+                            ? null
+                            : () => readForSeat!(seats[i].id),
+                        onReadHover: readForSeat == null ? null : _onReadHover,
+                        // Between hands only — reseating a bot that's already
+                        // committed chips to the current pot would hand it a fresh
+                        // starting stack on top of what it's already wagered,
+                        // conjuring chips out of nowhere.
+                        onChangePlayer:
+                            (onChangePlayer != null &&
+                                !seats[i].isHuman &&
+                                snapshot.isHandOver)
+                            ? () => onChangePlayer!(seats[i].id)
+                            : null,
+                        onShowStackHistory: onShowStackHistory == null
+                            ? null
+                            : () => onShowStackHistory!(seats[i].id),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ?winner,
-          ],
-        ),
+                // One reads card, centered on the felt, for the hovered seat — no
+                // per-seat floating that clips against the table edges.
+                if (_hoverRead != null)
+                  Align(
+                    alignment: const Alignment(0, 0.05),
+                    child: IgnorePointer(
+                      child: PlayerReadCard(
+                        name: _hoverName,
+                        seatRead: _hoverRead!,
+                        humanName: humanName,
+                        selfView: _hoverIsSelf,
+                      ),
+                    ),
+                  ),
+                ?winner,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -453,7 +580,41 @@ class _TableScreenState extends State<TableScreen> {
   /// is scaled against, so the tallest stack on the felt is the chip leader.
   Alignment _seatAlignment(int index, int total) {
     final theta = math.pi / 2 + index * (2 * math.pi / total);
-    return Alignment(0.95 * math.cos(theta), 0.96 * math.sin(theta));
+    // Pushed almost to the rail (was 0.95/0.96, then 0.98/0.99) to clear
+    // room for the racetrack inlay between the seats and the board — cards
+    // sit right at the rail's inner edge instead of crowding toward the
+    // centre.
+    return Alignment(1.0 * math.cos(theta), 1.0 * math.sin(theta));
+  }
+
+  /// How much to shrink each seat's card so adjacent seats never overlap.
+  ///
+  /// Seats sit at a fixed ellipse radius regardless of [total] — more seats
+  /// means a smaller angular gap between adjacent centres at that same
+  /// radius, so a card at its natural (6-handed-or-fewer) size genuinely
+  /// overlapped its neighbour at 8-9 handed. Reasoned, not measured off an
+  /// exact chord length (the actual felt size varies by device), so this
+  /// errs toward shrinking a little early rather than cutting it exactly to
+  /// the overlap point.
+  double _seatScale(int total) {
+    // Pushing seats out to the rail (see `_seatAlignment`) opened up more
+    // room between adjacent cards at the same angular gap, so the 7+ cases
+    // don't need to shrink as aggressively as when seats sat closer in.
+    // Bumped 10% across the board on top of that.
+    if (total <= 6) return 1.1;
+    if (total <= 8) return 1.012;
+    return 0.902;
+  }
+
+  /// The same idea as [_seatScale], for the action bar's controls — much
+  /// gentler, because these are tap targets rather than read-only cards and
+  /// can't shrink as aggressively without hurting usability. Without this,
+  /// the bar was the one fixed-size thing on a screen where every seat
+  /// visibly adapts to how crowded the table is.
+  double _chromeScale(int total) {
+    if (total <= 6) return 1.0;
+    if (total <= 8) return 0.95;
+    return 0.90;
   }
 
   /// Which edge of the button seat's box the dealer button hugs — always the

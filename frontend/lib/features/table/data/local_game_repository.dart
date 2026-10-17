@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/home_game_profiles.dart';
+import 'package:monte/core/domain/ai/icm_adjusted_decider.dart';
 import 'package:monte/core/domain/ai/ismcts.dart';
 import 'package:monte/core/domain/ai/opponent_model.dart';
 import 'package:monte/core/domain/ai/opponent_reads.dart';
@@ -14,8 +15,13 @@ import 'package:monte/core/domain/ai/player_stats.dart';
 import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/core/domain/ai/mental_state.dart';
 import 'package:monte/core/domain/ai/profile_decider.dart';
+import 'package:monte/core/domain/ai/seven_deuce_aware_decider.dart';
+import 'package:monte/core/domain/ai/tournament_context.dart';
+import 'package:monte/core/domain/decision_clock.dart';
 import 'package:monte/core/domain/engine/actions.dart';
+import 'package:monte/core/domain/engine/card.dart';
 import 'package:monte/core/domain/engine/decision_policy.dart';
+import 'package:monte/core/domain/game/game_variant_settings.dart';
 import 'package:monte/core/domain/engine/game.dart';
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/core/domain/engine/player.dart';
@@ -38,6 +44,7 @@ export 'package:monte/features/table/domain/table_config.dart';
 part 'local_game_repository_bots.dart';
 part 'local_game_repository_recording.dart';
 part 'local_game_repository_snapshot.dart';
+part 'local_game_repository_variants.dart';
 
 /// Client-only implementation: the entire game runs on-device. Bots act
 /// automatically with a short delay so the table feels alive. In all-bots mode
@@ -122,6 +129,14 @@ class LocalGameRepository extends GameRepository {
   bool _botsRunning = false;
   bool _disposed = false;
 
+  /// The shot clock for this sitting. One instance for the session, not per
+  /// hand — its time bank is a session-wide resource.
+  DecisionClock _clock = DecisionClock();
+  DateTime? _turnDeadline;
+  Timer? _turnTimer;
+  bool _turnClockPaused = false;
+  Duration? _pausedRemaining;
+
   /// True while [simulate] is running a batch — makes every hand top stacks back
   /// up so an evaluation run never busts out and halts early.
   bool _evaluating = false;
@@ -133,6 +148,30 @@ class LocalGameRepository extends GameRepository {
   int _handCounter = 0;
   List<HandPlayer> _recPlayers = [];
   List<ActionRecord> _recActions = [];
+
+  // ---- Game-variant state (see local_game_repository_variants.dart) --------
+
+  /// Separate from every bot/engine `Random` so variant triggers (a bomb pot's
+  /// random chance, a bot's straddle decision) don't perturb the seeded
+  /// determinism any policy/test relies on.
+  final math.Random _variantRandom = math.Random();
+
+  /// The human's live declaration to straddle *next* hand, when straddles are
+  /// on — a real-table "I'll straddle" call, not a persisted setting. Reset
+  /// (consumed) the moment the straddled hand is dealt.
+  bool _humanWantsStraddleNextHand = false;
+
+  /// One-shot manual bomb-pot request from the table's "Deal bomb pot" button,
+  /// regardless of the configured trigger — consumed the moment it fires.
+  bool _forceBombPotNextHand = false;
+
+  /// Whether the hand currently in progress (or just finished) was dealt as a
+  /// bomb pot — the table banner reads this, not the trigger config, since a
+  /// random-chance trigger can't be known in advance.
+  bool _isBombPotHand = false;
+
+  /// The stand-up side game's bookkeeping, or null when the variant is off.
+  StandUpTracker? _standUp;
 
   final StreamController<TableSnapshot> _controller =
       StreamController<TableSnapshot>.broadcast();
@@ -171,11 +210,20 @@ class LocalGameRepository extends GameRepository {
   @override
   void dispose() {
     _disposed = true;
+    _turnTimer?.cancel();
     if (!_controller.isClosed) _controller.close();
   }
 
   /// Builds a fresh table (players + engine) without dealing a hand.
   void _createGame() {
+    // A new sitting gets a fresh time bank — the bank never carries across
+    // sittings.
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _turnDeadline = null;
+    _turnClockPaused = false;
+    _pausedRemaining = null;
+    _clock = DecisionClock();
     // Name each bot seat after its persona (a named pro's real name, or its
     // archetype), so the table shows who's who; seats with no distinctive
     // persona fall back to the generic name pool.
@@ -213,7 +261,7 @@ class LocalGameRepository extends GameRepository {
     var botIndex = 0;
     for (final p in players) {
       if (p.isHuman) continue;
-      _deciders[p.id] = _deciderForBot(botIndex, p.id);
+      _deciders[p.id] = _wrapForVariants(_deciderForBot(botIndex, p.id), p.id);
       botIndex++;
     }
   }
@@ -391,6 +439,12 @@ class LocalGameRepository extends GameRepository {
     final current = game.currentPlayer;
     if (current == null || !current.isHuman) return;
 
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _turnDeadline = null;
+    _turnClockPaused = false;
+    _pausedRemaining = null;
+
     // Grade the decision *before* it is applied — the coach has to see the spot
     // the human actually faced. Skipped during batch evaluation, where there is
     // no human and the equity sims would dominate the run.
@@ -426,12 +480,93 @@ class LocalGameRepository extends GameRepository {
     _publish();
   }
 
+  // ---- Shot clock -------------------------------------------------------
+
+  /// Starts (or restarts) the shot clock for the human's current turn.
+  void _armTurnTimer() {
+    _turnDeadline = _clock.startTurn();
+    _scheduleTurnTimer();
+  }
+
+  /// Freezes the shot clock while a modal dialog is open — pausing the timer
+  /// outright, not just its display, so a popup can never eat into the
+  /// human's decision time or auto-act underneath it.
+  @override
+  void pauseTurnClock() {
+    final deadline = _turnDeadline;
+    if (deadline == null || _turnClockPaused) return;
+    _turnClockPaused = true;
+    _pausedRemaining = deadline.difference(DateTime.now());
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _publish();
+  }
+
+  @override
+  void resumeTurnClock() {
+    if (!_turnClockPaused) return;
+    _turnClockPaused = false;
+    final remaining = _pausedRemaining ?? Duration.zero;
+    _pausedRemaining = null;
+    _turnDeadline = DateTime.now().add(remaining.isNegative ? Duration.zero : remaining);
+    _scheduleTurnTimer();
+    _publish();
+  }
+
+  @override
+  void declareStraddleNextHand(bool wantsStraddle) {
+    _humanWantsStraddleNextHand = wantsStraddle;
+    // Settable before the table is actually built (e.g. mid-navigation) —
+    // there's nothing to re-publish yet, and the flag still takes effect the
+    // moment `_beginHand` next runs.
+    if (_game != null) _publish();
+  }
+
+  @override
+  void forceBombPotNextHand() {
+    _forceBombPotNextHand = true;
+    if (_game != null) _publish();
+  }
+
+  void _scheduleTurnTimer() {
+    _turnTimer?.cancel();
+    final deadline = _turnDeadline;
+    if (deadline == null) return;
+    final wait = deadline.difference(DateTime.now());
+    _turnTimer = Timer(wait.isNegative ? Duration.zero : wait, _onTurnTimeout);
+  }
+
+  void _onTurnTimeout() {
+    final game = _game;
+    if (game == null || _disposed) return;
+    final current = game.currentPlayer;
+    if (current == null || !current.isHuman) return;
+
+    final extended = _clock.extend();
+    if (extended != null) {
+      _turnDeadline = extended;
+      _scheduleTurnTimer();
+      _publish();
+      return;
+    }
+
+    _turnDeadline = null;
+    unawaited(
+      submitAction(
+        game.canCheck(current) ? const GameAction.check() : const GameAction.fold(),
+      ),
+    );
+  }
+
   // ---- Player management ----------------------------------------------------
 
-  DecisionPolicy _deciderFor(Player p) => _deciders[p.id] ??= buildDecider(
-    config.botType,
-    profile: config.personality,
-    mctsIterations: config.mctsIterations,
+  DecisionPolicy _deciderFor(Player p) => _deciders[p.id] ??= _wrapForVariants(
+    buildDecider(
+      config.botType,
+      profile: config.personality,
+      mctsIterations: config.mctsIterations,
+    ),
+    p.id,
   );
 
   Player? _playerById(String id) {
@@ -458,10 +593,13 @@ class LocalGameRepository extends GameRepository {
       final spec = BotSpec(brain: config.botType, style: archetype);
       _specByPlayer[id] = spec;
       p.name = _freshBotName(spec.personaName);
-      _deciders[id] = buildDecider(
-        config.botType,
-        profile: archetype.profile,
-        mctsIterations: config.mctsIterations,
+      _deciders[id] = _wrapForVariants(
+        buildDecider(
+          config.botType,
+          profile: archetype.profile,
+          mctsIterations: config.mctsIterations,
+        ),
+        id,
       );
     }
     _publish();
@@ -485,10 +623,13 @@ class LocalGameRepository extends GameRepository {
     // profile seated mid-session plays identically to one dealt in from the
     // start — calibrated preflop + range-aware postflop for a pro, the
     // degraded `AmateurPolicy` for a recreational.
-    _deciders[id] = deciderForProfile(
-      config.overrideProfile?.call(profile) ?? profile,
-      reads: _readsAs(id),
-      mental: _mental,
+    _deciders[id] = _wrapForVariants(
+      deciderForProfile(
+        config.overrideProfile?.call(profile) ?? profile,
+        reads: _readsAs(id),
+        mental: _mental,
+      ),
+      id,
     );
     _publish();
   }

@@ -84,6 +84,23 @@ class Player {
   /// import cycle. Generalise if another street ever needs it.
   bool calledBetOnFlop = false;
 
+  /// Bet or raised on this specific postflop street (as opposed to
+  /// `raisedPostflop`, which only says "on *some* street"). Three separate
+  /// bools rather than a `Set<BettingRound>`, for the same reason as
+  /// [calledBetOnFlop]: `BettingRound` lives in `game.dart`, which imports
+  /// this file.
+  ///
+  /// Lets a reader count *consecutive* barrels (flop, then turn, then river)
+  /// rather than just "bet at some point" — a real triple-barrel is read as
+  /// more polarised (value or a committed bluff; medium hands tend to give up
+  /// along the way) than an isolated single-street bet of the same size, and
+  /// that read needs to know the streak, not just whether aggression ever
+  /// happened. See `ProfilePostflopPolicy`'s `assumedBluffs` for where this
+  /// is used.
+  bool betOnFlop = false;
+  bool betOnTurn = false;
+  bool betOnRiver = false;
+
   /// Eligible to act: still in the hand and has chips behind.
   bool get canAct => !hasFolded && !isAllIn && stack > 0;
 
@@ -106,6 +123,9 @@ class Player {
       ..preflopRaiseLevel = preflopRaiseLevel
       ..raisedPostflop = raisedPostflop
       ..calledBetOnFlop = calledBetOnFlop
+      ..betOnFlop = betOnFlop
+      ..betOnTurn = betOnTurn
+      ..betOnRiver = betOnRiver
       ..checkedThisRound = checkedThisRound;
     p.hole.addAll(hole);
     return p;
@@ -126,6 +146,9 @@ class Player {
     preflopRaiseLevel = 0;
     raisedPostflop = false;
     calledBetOnFlop = false;
+    betOnFlop = false;
+    betOnTurn = false;
+    betOnRiver = false;
     checkedThisRound = false;
   }
 

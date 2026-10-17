@@ -8,6 +8,7 @@ import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/presentation/money_format.dart';
 import 'package:monte/features/table/presentation/widgets/dealer_button.dart';
 import 'package:monte/features/table/presentation/widgets/playing_card_widget.dart';
+import 'package:monte/features/table/presentation/widgets/stand_up_badge.dart';
 
 /// Where the dealer button sits relative to a seat box. Always the edge facing
 /// the centre of the table, so the button unambiguously fronts one player.
@@ -30,6 +31,7 @@ class PlayerSeat extends StatefulWidget {
     this.onReadHover,
     this.animateCardDeal = true,
     this.onChangePlayer,
+    this.onShowStackHistory,
   });
 
   final SeatView seat;
@@ -42,6 +44,11 @@ class PlayerSeat extends StatefulWidget {
   /// Tapped to open the "change player" picker for this seat. Only offered on
   /// bot seats — the human can't reassign their own seat.
   final VoidCallback? onChangePlayer;
+
+  /// Tapped to open this seat's stack-vs-average-over-time chart. Offered on
+  /// every seat (tournament only — a cash game has no "average stack" or
+  /// level progression for the chart to show); null hides the button.
+  final VoidCallback? onShowStackHistory;
 
   /// Tapped anywhere on the seat box (used for the opponent range read). Null
   /// disables the tap (e.g. the human's own seat, or in tournaments).
@@ -78,10 +85,28 @@ class PlayerSeat extends StatefulWidget {
 }
 
 class _PlayerSeatState extends State<PlayerSeat> {
+  /// A small drop shadow for the numeric text drawn directly on the felt/card
+  /// background (stacks, BB counts, bet/won tags) — seats shrink as the table
+  /// fills up (see `_seatScale`), and the smaller a number gets the more a
+  /// flat colour-on-colour render starts to disappear against whatever's
+  /// behind it. A shadow buys back contrast without going back to a bigger,
+  /// more crowded font.
+  static const _numberShadow = [
+    Shadow(color: Colors.black87, blurRadius: 2, offset: Offset(0, 1)),
+  ];
+
+  /// A black drop shadow does nothing for readability under text that's
+  /// already black (the WON/CHOP banner, a raise-level-1 BET/CALL tag) — it
+  /// just muddies the glyph edges. Only light text (white, gold) actually
+  /// benefits from it.
+  static List<Shadow>? _shadowFor(Color fg) =>
+      fg.computeLuminance() > 0.5 ? _numberShadow : null;
+
   SeatView get seat => widget.seat;
   bool get compact => widget.compact;
   VoidCallback? get onCoach => widget.onCoach;
   VoidCallback? get onChangePlayer => widget.onChangePlayer;
+  VoidCallback? get onShowStackHistory => widget.onShowStackHistory;
   VoidCallback? get onTap => widget.onTap;
   ButtonPlacement get buttonPlacement => widget.buttonPlacement;
   bool get showBehavior => widget.showBehavior;
@@ -120,7 +145,14 @@ class _PlayerSeatState extends State<PlayerSeat> {
     final showButton = seat.isButton && buttonPlacement != ButtonPlacement.none;
     final showCoach = seat.isHuman && onCoach != null;
     final showChangePlayer = !seat.isHuman && onChangePlayer != null;
-    final content = (!showButton && !showCoach && !showChangePlayer)
+    final showStackHistory = onShowStackHistory != null;
+    final showStandUp = seat.onStandUpHook;
+    final content =
+        (!showButton &&
+            !showCoach &&
+            !showChangePlayer &&
+            !showStackHistory &&
+            !showStandUp)
         ? box
         // Overlays straddle the box edges (clipped none) so they read as attached.
         : Stack(
@@ -130,6 +162,8 @@ class _PlayerSeatState extends State<PlayerSeat> {
               if (showButton) _button(),
               if (showCoach) _coachIcon(),
               if (showChangePlayer) _changePlayerIcon(),
+              if (showStackHistory) _stackHistoryIcon(),
+              if (showStandUp) _standUpBadge(),
             ],
           );
     return _withReadHover(content);
@@ -185,6 +219,45 @@ class _PlayerSeatState extends State<PlayerSeat> {
         ),
       ),
     ),
+  );
+
+  /// A small "chart" button pinned just inside the seat's bottom-right
+  /// corner, opening this seat's stack-vs-average-over-time chart.
+  ///
+  /// Unlike the coach/change-player icons, this one must stay fully inside
+  /// the seat's own box rather than straddling the edge (the usual
+  /// `-10`/`-10` treatment): seats sit close together around the felt, and a
+  /// corner hanging outside this card's bounds painted over the *next*
+  /// seat's card in z-order, silently eating taps meant for that seat's own
+  /// buttons underneath it. Inset, not negative.
+  Widget _stackHistoryIcon() => Positioned(
+    bottom: 2,
+    right: 2,
+    child: Material(
+      color: AppTheme.surface,
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onShowStackHistory,
+        child: const Padding(
+          padding: EdgeInsets.all(4),
+          child: Icon(Icons.show_chart, size: 16, color: AppTheme.gold),
+        ),
+      ),
+    ),
+  );
+
+  /// A small triangular marker for a seat still on the hook in the stand-up
+  /// side game. Bottom-left, inset (not straddling the edge like the coach/
+  /// change-player icons) for the same reason as [_stackHistoryIcon]: a
+  /// corner hanging outside the seat's own bounds paints over the *next*
+  /// seat and can eat taps meant for it. Purely informational — no tap
+  /// handler, like the dealer button itself.
+  Widget _standUpBadge() => Positioned(
+    bottom: 2,
+    left: 2,
+    child: StandUpBadge(size: compact ? 20 : 24),
   );
 
   Widget _button() {
@@ -307,6 +380,7 @@ class _PlayerSeatState extends State<PlayerSeat> {
               color: AppTheme.gold,
               fontSize: compact ? 12 : 14,
               fontWeight: FontWeight.w500,
+              shadows: _numberShadow,
             ),
           ),
           // The stack in the *other* unit, so both chips and big blinds are
@@ -320,6 +394,7 @@ class _PlayerSeatState extends State<PlayerSeat> {
                 color: Colors.white54,
                 fontSize: compact ? 9 : 10,
                 fontWeight: FontWeight.w400,
+                shadows: _numberShadow,
               ),
             ),
           _statusLine(money, suppressMoney: botMoney),
@@ -380,12 +455,14 @@ class _PlayerSeatState extends State<PlayerSeat> {
     if (seat.wonAmount > 0) {
       // The net figure, matching the winner banner — showing the pot here and
       // the gain there would put two different numbers for the same hand on
-      // screen at once. Signed, because a chop can be a net loss.
+      // screen at once. No leading minus even on a net-loss chop — the badge
+      // already says WON/CHOP, and a "−" right after that reads as a
+      // contradiction.
       final gain = seat.wonNet;
       return (
         text:
             '${seat.wonIsChop ? 'CHOP' : 'WON'} '
-            '${gain < 0 ? '−' : '+'}${money.format(gain.abs())}',
+            '${gain < 0 ? '' : '+'}${money.format(gain.abs())}',
         bg: AppTheme.gold,
         fg: Colors.black,
       );
@@ -401,7 +478,18 @@ class _PlayerSeatState extends State<PlayerSeat> {
         _ => AppTheme.feltEdge,
       };
       final fg = seat.raiseLevel == 1 ? Colors.black : Colors.white;
-      final verb = seat.wagerIsCall ? 'CALL' : 'BET';
+      // raiseLevel 0 with a non-call wager is never a voluntary first bet —
+      // the engine always stamps a real bet/raise/aggressive-all-in with
+      // raiseLevel >= 1 (see `PokerGame._applyRaiseTo`/`_applyAllIn`, which
+      // increment `raiseCountThisRound` before recording it). The only wager
+      // that can sit at level 0 is a forced blind post nobody has acted on
+      // yet, so this combination is unambiguous without needing to also know
+      // the street.
+      final verb = seat.wagerIsCall
+          ? 'CALL'
+          : seat.raiseLevel == 0
+          ? 'BLIND'
+          : 'BET';
       return (text: '$verb ${money.format(seat.currentBet)}', bg: bg, fg: fg);
     }
     return null;
@@ -429,6 +517,7 @@ class _PlayerSeatState extends State<PlayerSeat> {
           color: ms.fg,
           fontSize: 16,
           fontWeight: FontWeight.bold,
+          shadows: _shadowFor(ms.fg),
         ),
       ),
     ),
@@ -460,6 +549,7 @@ class _PlayerSeatState extends State<PlayerSeat> {
                   color: ms.fg,
                   fontSize: compact ? 11 : 13,
                   fontWeight: FontWeight.bold,
+                  shadows: _shadowFor(ms.fg),
                 ),
               ),
             ),
@@ -542,7 +632,12 @@ class _PlayerSeatState extends State<PlayerSeat> {
         text,
         maxLines: 1,
         softWrap: false,
-        style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          shadows: _shadowFor(fg),
+        ),
       ),
     ),
   );

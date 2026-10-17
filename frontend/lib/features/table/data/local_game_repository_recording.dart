@@ -15,8 +15,15 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
         p.stack = config.startingStack;
       }
     }
+    _syncStandUp();
 
-    game.startHand();
+    final plan = _planVariantHand(game);
+    game.startHand(
+      bombPot: plan.bombPot,
+      bombPotAnte: plan.bombPotAnte,
+      straddlePlayerId: plan.straddlePlayerId,
+      straddleAmount: plan.straddleAmount,
+    );
     _handCounter++;
     _recActions = [];
     _recPlayers = [
@@ -72,6 +79,21 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
     final game = _game!;
     if (_recPlayers.isEmpty) return;
 
+    // Recharges the time bank a little for seeing a flop — never during a
+    // batch evaluation run, which has no real human waiting on a clock.
+    if (!_evaluating) {
+      final human = game.players.where((p) => p.isHuman).firstOrNull;
+      if (human != null && game.board.length >= 3) {
+        final foldedPreflop = _recActions.any(
+          (a) =>
+              a.playerId == human.id &&
+              a.type == ActionType.fold &&
+              a.street == BettingRound.preflop,
+        );
+        if (!foldedPreflop) _clock.credit(const Duration(seconds: 3));
+      }
+    }
+
     // Record only the cards that were actually exposed: the human always knows
     // their own hand, and a live (non-folded) player who reached a showdown shows
     // — mirroring the live table reveal. Everyone else is masked. Safe: no stat
@@ -119,6 +141,14 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
     if (!_evaluating) statsService?.record(hand, _identityOf);
     // Log interactive hands for diagnosis, but never the batch-sim flood.
     if (!_evaluating) config.onHandRecorded?.call(hand);
+    // Variant side bookkeeping — deliberately after the hand's own records are
+    // built, so a bounty/side-bet transfer never contaminates the tuning
+    // history or hand-history archive with chip movement that isn't part of
+    // the hand's own poker economics. Never during evaluation runs.
+    if (!_evaluating) {
+      _payoutSevenDeuceBounty(game);
+      _checkStandUpBusts(game);
+    }
     _recPlayers = [];
     _recActions = [];
     _recDecisions = [];

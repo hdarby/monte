@@ -6,6 +6,7 @@ import 'package:monte/core/domain/engine/deck.dart';
 import 'package:monte/core/domain/engine/decision_policy.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/features/eval_history/domain/eval_hand.dart';
+import 'package:monte/core/domain/game/game_variant_settings.dart';
 
 /// Static table configuration for a client-only game.
 class TableConfig {
@@ -29,6 +30,7 @@ class TableConfig {
     this.onEvalHandRecorded,
     this.playersRemaining,
     this.overrideProfile,
+    this.variants = const GameVariantSettings(),
   });
 
   /// Total seats including the human. 2 = heads-up, up to 10 for a full table.
@@ -100,6 +102,10 @@ class TableConfig {
   /// used to swap in the offline auto-tuner's tuned preflop baseline. Identity
   /// when null. Applied to profile seats only, before the decider is built.
   final PlayerProfile Function(PlayerProfile profile)? overrideProfile;
+
+  /// House-rule variants active at this table (bomb pots, straddles, the
+  /// 7-2 bounty, the stand-up side game).
+  final GameVariantSettings variants;
 
   /// Smallest and largest supported table sizes.
   static const int minPlayers = 2;

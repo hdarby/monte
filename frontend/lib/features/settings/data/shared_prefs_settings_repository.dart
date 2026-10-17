@@ -4,6 +4,7 @@ import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/features/settings/domain/game_settings.dart';
+import 'package:monte/core/domain/game/game_variant_settings.dart';
 import 'package:monte/features/settings/domain/play_pace.dart';
 import 'package:monte/features/settings/domain/settings_repository.dart';
 
@@ -20,6 +21,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   static const _kStartingStack = 'starting_stack';
   static const _kSeatBots = 'seat_bots';
   static const _kPlayPace = 'play_pace';
+  static const _kVariants = 'game_variants';
 
   @override
   Future<GameSettings> load() async {
@@ -60,6 +62,9 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
         prefs.getString(_kPlayPace),
         PlayPace.normal,
       ),
+      variants: GameVariantSettings.decode(
+        prefs.getString(_kVariants) ?? '',
+      ),
     );
   }
 
@@ -80,6 +85,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
       [for (final b in settings.seatBots) b.encode()],
     );
     await prefs.setString(_kPlayPace, settings.playPace.name);
+    await prefs.setString(_kVariants, settings.variants.encode());
   }
 
   /// Resolves a stored enum name back to its value, falling back to [fallback]

@@ -48,6 +48,16 @@ class TableViewModel extends Notifier<TableSnapshot> {
   Future<void> submitAction(GameAction action) => _repo.submitAction(action);
   Future<void> newGame() => _repo.newGame();
 
+  /// Freezes/resumes the human's shot clock while a modal dialog is open.
+  void pauseTurnClock() => _repo.pauseTurnClock();
+  void resumeTurnClock() => _repo.resumeTurnClock();
+
+  /// Declares/withdraws the human's wish to straddle next hand, and forces
+  /// the next hand to be a bomb pot — see [GameRepository] for both.
+  void declareStraddleNextHand(bool wantsStraddle) =>
+      _repo.declareStraddleNextHand(wantsStraddle);
+  void forceBombPotNextHand() => _repo.forceBombPotNextHand();
+
   /// Starts a fresh game, assigning each bot seat the behavior model (brain +
   /// style) at the matching index of [bots] (seat order, human excluded).
   Future<void> newGameWithBots(List<BotSpec> bots) =>

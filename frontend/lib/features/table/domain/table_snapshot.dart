@@ -35,6 +35,7 @@ class SeatView {
     this.generated = false,
     this.isNewToTable = false,
     this.profileId,
+    this.onStandUpHook = false,
   });
 
   final String id;
@@ -109,6 +110,12 @@ class SeatView {
   /// home-game catalog), or null for the human seat or an unprofiled bot.
   /// Lets the UI exclude already-seated players when offering a replacement.
   final String? profileId;
+
+  /// Whether this seat is still a live participant in the stand-up side game
+  /// (see `StandUpTracker`) — false once they've busted out of it, even if
+  /// the main game's reload rule lets them keep playing normally, and false
+  /// whenever the variant is off.
+  final bool onStandUpHook;
 }
 
 /// What the human can legally do right now. Null unless it's their turn.
@@ -122,6 +129,10 @@ class ActionContext {
     required this.currentBet,
     this.raiseCount = 0,
     this.chipUnit = 1,
+    this.turnDeadline,
+    this.timeBankRemaining,
+    this.turnDuration,
+    this.turnClockPaused = false,
   });
 
   final int callAmount;
@@ -130,6 +141,31 @@ class ActionContext {
   final int maxRaiseTo;
   final int bigBlind;
   final int currentBet;
+
+  /// When this decision auto-acts (check if legal, else fold) if nobody
+  /// acts first — the shot clock. Null only for a table with no clock
+  /// configured; both the cash and tournament paths always set it once
+  /// this context exists at all.
+  final DateTime? turnDeadline;
+
+  /// Bank time left to draw on once [turnDeadline] passes — see
+  /// `DecisionClock`. Purely for display; the clock itself decides whether
+  /// a timeout actually gets extended.
+  final Duration? timeBankRemaining;
+
+  /// The shot clock's base duration (`DecisionClock.baseDuration`) — lets the
+  /// countdown ring normalize [turnDeadline]'s remaining time into a [0, 1]
+  /// fraction without hard-coding the clock's length in the UI.
+  final Duration? turnDuration;
+
+  /// True while whatever is pausing the tournament (manual pause, recap,
+  /// hand-for-hand, away-timeout) is in effect. Shifting [turnDeadline]
+  /// forward in lockstep with paused wall-clock time keeps its *value*
+  /// correct, but the badge's own display ticker still fires every real
+  /// second and can visibly flicker/drift across a pause; this tells it to
+  /// freeze the ring outright instead of trusting that arithmetic alone.
+  /// Always false for the cash table, which has no pause concept.
+  final bool turnClockPaused;
 
   /// Voluntary bets/raises so far this street: 0 unraised, 1 open, 2 3-bet,
   /// 3+ 4-bet. Lets the coach infer how tight the opponents' range should be.
@@ -186,6 +222,11 @@ class TableSnapshot {
     this.bustedPlayerIds = const [],
     this.chipUnit = 1,
     this.denominations = const [1, 5, 25, 100, 500, 1000, 5000, 25000],
+    this.isBombPotHand = false,
+    this.canDeclareStraddle = false,
+    this.straddleDeclaredNextHand = false,
+    this.canForceBombPot = false,
+    this.standUpSummary,
   });
 
   final List<SeatView> seats;
@@ -211,6 +252,27 @@ class TableSnapshot {
   /// player's attention — reload their bankroll or seat a new opponent. Only
   /// populated between hands in human-vs-bots play.
   final List<String> bustedPlayerIds;
+
+  /// Whether the hand in progress (or just finished) was dealt as a bomb
+  /// pot — no preflop round, everyone anted to see the flop.
+  final bool isBombPotHand;
+
+  /// Whether the straddle variant is on, there's a distinct seat to straddle
+  /// from, and the human is in it for the *next* hand — i.e. whether the
+  /// "straddle next hand" checkbox should even be shown right now.
+  final bool canDeclareStraddle;
+
+  /// The human's current live declaration to straddle next hand (only
+  /// meaningful alongside [canDeclareStraddle]).
+  final bool straddleDeclaredNextHand;
+
+  /// Whether the bomb-pot variant is on — i.e. whether the "Deal bomb pot"
+  /// button should be shown at all, regardless of its configured trigger.
+  final bool canForceBombPot;
+
+  /// A one-line status for the stand-up side game ("Stand-up: 3 of 5 still
+  /// in, 400 each"), or null when the variant is off.
+  final String? standUpSummary;
 
   bool get isHumanTurn => actionContext != null;
 

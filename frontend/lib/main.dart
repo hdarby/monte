@@ -34,6 +34,7 @@ import 'package:monte/features/eval_history/presentation/auto_tune_job.dart';
 import 'package:monte/features/eval_history/presentation/eval_history_provider.dart';
 import 'package:monte/features/table/presentation/widgets/new_game_dialog.dart';
 import 'package:monte/features/table/presentation/widgets/change_player_dialog.dart';
+import 'package:monte/features/table/presentation/widgets/game_variants_screen.dart';
 
 /// Bumped whenever a change (e.g. a hand-evaluation fix) invalidates
 /// previously-learned tuning. On a mismatch, [_resetStaleTuning] wipes the
@@ -218,6 +219,16 @@ class _GamePageState extends ConsumerState<GamePage> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
+  }
+
+  void _openVariants(TableSnapshot snapshot) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GameVariantsScreen(
+          currentSeats: {for (final s in snapshot.seats) s.id: s.name},
+        ),
+      ),
+    );
   }
 
   void _openTournament() {
@@ -446,11 +457,16 @@ class _GamePageState extends ConsumerState<GamePage> {
 
     _bustDialogOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final seated = {for (final s in snapshot.seats) s.profileId};
       await showBustOutDialog(
         context,
         seat: seat,
+        seatedProfileIds: seated,
         onReload: () => vm.reloadPlayer(id),
-        onReplace: (archetype) => vm.replacePlayer(id, archetype),
+        onReplace: (profile) {
+          vm.replacePlayerWithProfile(id, profile);
+          _persistSeatBots(vm);
+        },
       );
       _bustDialogOpen = false;
       if (mounted) setState(() {}); // re-check for any remaining busted seats
@@ -526,6 +542,9 @@ class _GamePageState extends ConsumerState<GamePage> {
               onNextHand: () => _dealNext(vm, settings),
               onOpenSettings: _openSettings,
               onOpenHistory: _openHistory,
+              onOpenVariants: () => _openVariants(snapshot),
+              onDeclareStraddle: vm.declareStraddleNextHand,
+              onForceBombPot: vm.forceBombPotNextHand,
               onOpenTournament: _openTournament,
               onOpenCareer: _openCareer,
               onCoach: () => _openCoach(snapshot, settings, vm),
@@ -544,6 +563,8 @@ class _GamePageState extends ConsumerState<GamePage> {
                     },
               onChangePlayer: (id) => _openChangePlayer(snapshot, vm, id),
               onBack: () => Navigator.of(context).pop(),
+              onDialogOpen: vm.pauseTurnClock,
+              onDialogClose: vm.resumeTurnClock,
             ),
           ),
         );

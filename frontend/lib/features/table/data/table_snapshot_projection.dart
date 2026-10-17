@@ -15,6 +15,10 @@ import 'package:monte/features/table/domain/table_snapshot.dart';
 ///   seat pro vs recreational. Seats absent from the map render untinted.
 /// - [flagBusted]: when true, list any 0-stack seats once the hand is over (the
 ///   human-vs-bots reload/eliminate prompt); all-bots/eval never busts.
+/// - [turnDeadline]/[timeBankRemaining]: the shot clock (see `DecisionClock`),
+///   only meaningful when the human is on the action — both callers pass
+///   their own clock's current state through here rather than each building
+///   `ActionContext` themselves, so the countdown UI is shared too.
 TableSnapshot projectTableSnapshot(
   PokerGame game, {
   bool revealAll = false,
@@ -25,6 +29,16 @@ TableSnapshot projectTableSnapshot(
   List<int>? denominations,
   int? chipUnit,
   Set<String> newToTablePlayers = const {},
+  DateTime? turnDeadline,
+  Duration? timeBankRemaining,
+  Duration? turnDuration,
+  bool turnClockPaused = false,
+  bool isBombPotHand = false,
+  bool canDeclareStraddle = false,
+  bool straddleDeclaredNextHand = false,
+  bool canForceBombPot = false,
+  String? standUpSummary,
+  Set<String> standUpSeatIds = const {},
 }) {
   final showdownHappened = game.results.any((r) => r.handValue != null);
   final wonByPlayer = {for (final r in game.results) r.player: r.netWon};
@@ -67,6 +81,7 @@ TableSnapshot projectTableSnapshot(
         generated: seatProfiles[p.id]?.generated ?? false,
         isNewToTable: newToTablePlayers.contains(p.id),
         profileId: seatProfiles[p.id]?.id,
+        onStandUpHook: standUpSeatIds.contains(p.id),
       ),
     );
   }
@@ -96,6 +111,10 @@ TableSnapshot projectTableSnapshot(
       currentBet: game.currentBet,
       raiseCount: game.raiseCountThisRound,
       chipUnit: game.chipUnit,
+      turnDeadline: turnDeadline,
+      timeBankRemaining: timeBankRemaining,
+      turnDuration: turnDuration,
+      turnClockPaused: turnClockPaused,
     );
   }
 
@@ -122,6 +141,11 @@ TableSnapshot projectTableSnapshot(
     // override here never changes what a legal raise looks like.
     chipUnit: chipUnit ?? game.chipUnit,
     denominations: denominations ?? _defaultDenominations,
+    isBombPotHand: isBombPotHand,
+    canDeclareStraddle: canDeclareStraddle,
+    straddleDeclaredNextHand: straddleDeclaredNextHand,
+    canForceBombPot: canForceBombPot,
+    standUpSummary: standUpSummary,
   );
 }
 

@@ -65,6 +65,7 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
     bigBlind,
     startingStack,
     playPace,
+    variants,
   ) = ref.watch(
     settingsControllerProvider.select((s) {
       final v = s.value ?? const GameSettings();
@@ -77,6 +78,7 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
         v.bigBlind,
         v.startingStack,
         v.playPace,
+        v.variants,
       );
     }),
   );
@@ -104,6 +106,7 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
       smallBlind: smallBlind,
       bigBlind: bigBlind,
       startingStack: startingStack,
+      variants: variants,
       // All-bots evaluation keeps its own fast cadence; interactive play uses
       // the player's chosen pace (slower = deeper MCTS search, not idling).
       botThinkTime: allBots
