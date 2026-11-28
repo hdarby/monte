@@ -1,5 +1,4 @@
 import 'package:monte/core/util/format.dart';
-import 'package:monte/features/tournament/domain/chronicle/hand_replay.dart';
 
 /// The generated recap shown between levels, and its constituent lines.
 
@@ -85,8 +84,6 @@ class LevelRecap {
     required this.leaderFollowUp,
     required this.bountyLine,
     required this.notables,
-    required this.featureHand,
-    this.featureTable,
     required this.yourStory,
     this.yourPlayStyle = const [],
     this.debugAvgHandsPerTable = 0,
@@ -96,24 +93,26 @@ class LevelRecap {
   final int playersLeft;
   final int eliminatedThisLevel;
 
-  /// The average hand count *currently* sitting at each live background
-  /// table (see `TournamentController._bgTableHands`), for checking
-  /// background simulation is actually keeping pace with the player's own
-  /// table — not part of the narrated recap itself.
+  /// The average number of hands dealt **this level** at each currently-live
+  /// background table (see `TournamentController._bgTableHands`), for
+  /// checking background simulation is actually keeping pace with the
+  /// player's own table — not part of the narrated recap itself.
   ///
-  /// Deliberately **not** "total hands dealt across the whole tournament so
-  /// far, divided by the current number of live tables" (the original
-  /// version of this figure) — that cumulative total only ever grows, and
-  /// the denominator only ever shrinks as tables consolidate, so the ratio
-  /// climbs across the whole event regardless of whether background tables
-  /// are actually pacing well *right now*. It looked like background tables
-  /// were racing ahead even once the per-round ±10% pacing band
-  /// (`_simulateBackgroundTables`) was already holding them level — the
-  /// number just wasn't measuring that. Compare against [debugHumanHands]
-  /// for the number the pacing band actually targets.
+  /// Deliberately **not** a lifetime-cumulative total (the original version of
+  /// this figure, twice over): neither "hands dealt across the whole
+  /// tournament so far" nor "divided by every table id that has ever
+  /// existed, including ones that broke levels ago" says anything about
+  /// whether pacing is healthy *right now* — both numbers only ever grow (or,
+  /// for a dead table's frozen count, never move again), so the reported
+  /// average drifted further from reality the longer the tournament ran, even
+  /// once the per-round ±10% pacing band (`_simulateBackgroundTables`) was
+  /// correctly holding every live table level. This is the per-level delta:
+  /// hands dealt at each table *since the last recap*, over tables still live
+  /// *now*. Compare against [debugHumanHands] for the number the pacing band
+  /// actually targets.
   final double debugAvgHandsPerTable;
 
-  /// The human's own cumulative hand count, for comparison against
+  /// The human's own hand count **this level**, for comparison against
   /// [debugAvgHandsPerTable] — the pacing band keeps the two within ~10% of
   /// each other.
   final int debugHumanHands;
@@ -153,34 +152,9 @@ class LevelRecap {
 
   /// Table-bully / comeback / hand-driven storylines (hot / coolered / KO).
   final List<String> notables;
-
-  /// A full replay (with commentary) of the level's biggest showdown, or null.
-  final HandReplay? featureHand;
-
-  /// Set when the feature hand came from a table with two or more named
-  /// personalities — the one a broadcast would have had cameras on.
-  final FeatureTable? featureTable;
   final String? yourStory;
 
   /// Concrete, numbers-included lines about how the human played this level
   /// (VPIP rate, steal rate, luck) — see `TournamentChronicle._yourPlayStyleLines`.
   final List<String> yourPlayStyle;
-}
-
-/// The table the feature hand came from, when it was a notable one.
-class FeatureTable {
-  const FeatureTable({
-    required this.number,
-    required this.names,
-    required this.humanSeated,
-  });
-
-  /// Display number, from 1.
-  final int number;
-
-  /// The recognisable players sitting there.
-  final List<String> names;
-
-  /// Whether the player was in the seat next to them.
-  final bool humanSeated;
 }

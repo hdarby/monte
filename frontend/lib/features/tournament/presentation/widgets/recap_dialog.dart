@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
-import 'package:monte/features/tournament/presentation/widgets/feature_hand_view.dart';
 
 /// The between-levels recap card: chip leaders, the level's biggest pot(s) with
 /// what was shown down, notable players, and the human's own story. Every line
@@ -24,7 +23,7 @@ class RecapDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'DEBUG: '
+                'DEBUG: this level, '
                 '${recap.debugAvgHandsPerTable.toStringAsFixed(1)} '
                 'avg bg table hands vs your ${recap.debugHumanHands}',
                 style: const TextStyle(
@@ -104,28 +103,6 @@ class RecapDialog extends StatelessWidget {
               if (recap.notables.isNotEmpty) ...[
                 _RecapHeading('STORYLINES', color: gold),
                 for (final n in recap.notables) _RecapLine('• $n'),
-              ],
-              if (recap.featureHand != null) ...[
-                _RecapHeading(
-                  recap.featureTable == null
-                      ? 'HAND OF THE LEVEL'
-                      : recap.featureTable!.humanSeated
-                      // Sitting at the feature table is the thing a player
-                      // tells people about afterwards. Say so.
-                      ? 'FEATURE TABLE — YOU ARE ON IT'
-                      : 'HAND OF THE LEVEL — FEATURE TABLE',
-                  color: gold,
-                ),
-                if (recap.featureTable != null)
-                  _RecapLine(
-                    'Table ${recap.featureTable!.number} · '
-                    '${recap.featureTable!.names.join(', ')}'
-                    '${recap.featureTable!.humanSeated ? ' — and you.' : ''}',
-                  ),
-                FeatureHandView(
-                  hand: recap.featureHand!,
-                  bigBlind: recap.bigBlind,
-                ),
               ],
             ],
           ),

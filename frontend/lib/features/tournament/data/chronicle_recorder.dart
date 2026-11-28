@@ -46,14 +46,17 @@ class ChronicleRecorder {
     final names = <String, String>{};
     final kinds = <String, StandingKind>{};
     final personalities = <String>{};
+    final rebuysUsed = <String, int>{};
     for (final p in active) {
       chips[p.id] = p.chips;
       names[p.id] = p.name;
       kinds[p.id] = kindForSeat(p.id);
+      rebuysUsed[p.id] = p.rebuysUsed;
       final prof = profileForSeat(p.id);
       if (prof != null && !prof.generated) personalities.add(p.id);
     }
-    chronicle.beginLevel(chips, names, kinds, personalities);
+    chronicle.beginLevel(chips, names, kinds, personalities,
+        rebuysUsed: rebuysUsed);
   }
 
   /// Builds a [HandDigest] from a completed [game] (pre-hand chips in [pre]) and

@@ -237,7 +237,9 @@ extension TournamentControllerBackground on TournamentController {
     final profile = _profileBySeat[id];
     if (profile == null) return;
 
-    final rng = _reentryRng ??= Random(seed ^ 0x2545F4914F6CDD1D);
+    // A plain bit-mixing salt, not a meaningful constant — keep it within
+    // 2^53 so dart2js (doubles, not real 64-bit ints) can represent it exactly.
+    final rng = _reentryRng ??= Random(seed ^ 0x9E3779B9);
     if (profile.generated) {
       if (rng.nextDouble() >= 0.5) return;
       final pool = isAmateurProfile(profile)
@@ -449,10 +451,19 @@ extension TournamentControllerBackground on TournamentController {
     final currentChips = {for (final p in state.activePlayers) p.id: p.chips};
     final finishPlaces = <String, int>{};
     final prizes = <String, int>{};
+    final rebuysUsed = <String, int>{};
     for (final p in state.players.values) {
       if (p.finishPlace != null) finishPlaces[p.id] = p.finishPlace!;
       if (p.prizeWon > 0) prizes[p.id] = p.prizeWon;
+      rebuysUsed[p.id] = p.rebuysUsed;
     }
+    // This level's deltas, not the lifetime-cumulative totals — a table that
+    // didn't exist at level start (a post-break survivor table, say) is
+    // counted from 0, same as every other live table.
+    final bgDeltas = [
+      for (final e in _bgTableHands.entries)
+        e.value - (_bgTableHandsAtLevelStart[e.key] ?? 0),
+    ];
     lastRecap = chronicle.buildRecap(
       levelJustFinished: levelJustFinished,
       playersLeft: state.playersRemaining,
@@ -465,13 +476,15 @@ extension TournamentControllerBackground on TournamentController {
       finishPlaces: finishPlaces,
       prizes: prizes,
       reentriesThisLevel: _reentriesThisLevel,
-      debugAvgHandsPerTable: _bgTableHands.isEmpty
+      debugAvgHandsPerTable: bgDeltas.isEmpty
           ? 0
-          : _bgTableHands.values.reduce((a, b) => a + b) /
-              _bgTableHands.length,
-      debugHumanHands: _humanHandsPlayed,
+          : bgDeltas.reduce((a, b) => a + b) / bgDeltas.length,
+      debugHumanHands: _humanHandsPlayed - _humanHandsAtLevelStart,
+      rebuysUsed: rebuysUsed,
     );
     _reentriesThisLevel = 0;
+    _humanHandsAtLevelStart = _humanHandsPlayed;
+    _bgTableHandsAtLevelStart = Map.of(_bgTableHands);
   }
 
   /// Appends one point to every seat's stack-over-time series (see

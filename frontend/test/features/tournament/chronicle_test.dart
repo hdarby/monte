@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monte/core/domain/engine/game.dart' show BettingRound;
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart'
@@ -55,10 +54,18 @@ void main() {
   };
   const personalities = {'a', 'b'}; // 'gen' is a generated filler
 
-  TournamentChronicle fresh() {
+  TournamentChronicle fresh({
+    Map<String, int> startChips = const {
+      'a': 100,
+      'b': 100,
+      'gen': 100,
+      'you': 100,
+    },
+    Map<String, int> rebuysUsed = const {},
+  }) {
     final c = TournamentChronicle();
-    c.beginLevel(
-        {'a': 100, 'b': 100, 'gen': 100, 'you': 100}, names, kinds, personalities);
+    c.beginLevel(startChips, names, kinds, personalities,
+        rebuysUsed: rebuysUsed);
     return c;
   }
 
@@ -71,6 +78,7 @@ void main() {
     required Map<String, int> currentChips,
     Map<String, int> finishPlaces = const {},
     Map<String, int> prizes = const {},
+    Map<String, int> rebuysUsed = const {},
   }) =>
       c.buildRecap(
         levelJustFinished: level,
@@ -83,6 +91,7 @@ void main() {
         currentChips: currentChips,
         finishPlaces: finishPlaces,
         prizes: prizes,
+        rebuysUsed: rebuysUsed,
       );
 
   test('intro reports players left and eliminations this level', () {
@@ -184,91 +193,6 @@ void main() {
     expect(pot.winnerName, 'Al Pro');
     expect(pot.loserName, 'Bo Reg');
     expect(pot.suckout, isTrue);
-  });
-
-  test('the biggest showdown of the level is the one kept for the recap', () {
-    final c = fresh();
-    HandReplay replay(int pot) => HandReplay(
-          pot: pot,
-          bigBlind: 100,
-          board: const ['Ah', 'Kh', '7h', '2d', '3c'],
-          seats: const [
-            ReplaySeat(
-              playerId: 'a',
-              name: 'Al Pro',
-              cards: ['Qh', 'Jh'],
-              position: TablePosition.button,
-              startingStack: 5000,
-              won: true,
-              net: 5000,
-              styleLabel: 'lag',
-              foldedOn: null,
-              finalRank: HandRank.flush,
-            ),
-            ReplaySeat(
-              playerId: 'b',
-              name: 'Bo Reg',
-              cards: ['Ad', 'Ac'],
-              position: TablePosition.bigBlind,
-              startingStack: 5000,
-              won: false,
-              net: -5000,
-              styleLabel: 'nit',
-              foldedOn: null,
-              finalRank: HandRank.threeOfAKind,
-            ),
-          ],
-          streets: const [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: [],
-              actions: [],
-              potAfter: 600,
-            ),
-          ],
-          winnerName: 'Al Pro',
-          winnerHand: 'Flush',
-          loserName: 'Bo Reg',
-          loserHand: 'Three of a Kind',
-          winnerRank: HandRank.flush,
-          loserRank: HandRank.threeOfAKind,
-          allIn: true,
-          suckout: false,
-          reachedRiver: true,
-        );
-    // A small showdown, then a bigger one — the bigger is kept.
-    c.record(
-      HandDigest(
-        levelIndex: 0,
-        tableId: 1,
-        pot: 400,
-        showdown: [_e('a', 'Al Pro', 400), _e('b', 'Bo Reg', -400)],
-        winners: const ['a'],
-        busted: const [],
-        replay: replay(400),
-      ),
-      avgStack: 100,
-    );
-    c.record(
-      HandDigest(
-        levelIndex: 0,
-        tableId: 2,
-        pot: 5000,
-        showdown: [_e('a', 'Al Pro', 5000), _e('b', 'Bo Reg', -5000)],
-        winners: const ['a'],
-        busted: const [],
-        replay: replay(5000),
-      ),
-      avgStack: 100,
-    );
-    final recap = recapOf(c,
-        level: 1, playersLeft: 3, currentChips: {'a': 500, 'gen': 100, 'you': 100});
-    expect(recap.featureHand, isNotNull);
-    expect(recap.featureHand!.pot, 5000); // the bigger pot won
-    // The chronicle carries the replay through untouched — commentary is added
-    // upstream by ReplayBuilder/HandNarrator, which can see the hole cards.
-    expect(recap.featureHand!.seats, hasLength(2));
   });
 
   test('your story reports your swing and best pot of the level', () {
@@ -471,6 +395,76 @@ void main() {
       expect(text, contains('you have clawed'.replaceFirst('you ', '')));
       expect(text, isNot(contains('You was')));
     });
+
+    test(
+      'a rebuy this level is never reported as a comeback, even from crumbs',
+      () {
+        final c = fresh(
+          startChips: {'a': 2, 'b': 100, 'gen': 100, 'you': 100},
+        );
+        final recap = recapOf(
+          c,
+          level: 1,
+          playersLeft: 4,
+          currentChips: {'a': 400, 'b': 100, 'gen': 100, 'you': 100},
+          rebuysUsed: {'a': 1}, // took a rebuy mid-level
+        );
+        final text = recap.notables.join(' ');
+        expect(text, isNot(contains('clawed all the way back')));
+      },
+    );
+
+    test(
+      'a rebuy this level that ends up healthy gets its own honest line',
+      () {
+        final c = fresh(
+          startChips: {'a': 2, 'b': 100, 'gen': 100, 'you': 100},
+        );
+        final recap = recapOf(
+          c,
+          level: 1,
+          playersLeft: 4,
+          currentChips: {'a': 400, 'b': 100, 'gen': 100, 'you': 100},
+          rebuysUsed: {'a': 1},
+        );
+        final text = recap.notables.join(' ');
+        expect(text, contains('Al Pro has bought back in'));
+        expect(text, contains('full stack'));
+      },
+    );
+
+    test(
+      'a player eliminated for good after 3+ buy-ins gets a storyline',
+      () {
+        final c = fresh();
+        final recap = recapOf(
+          c,
+          level: 1,
+          playersLeft: 3,
+          currentChips: {'b': 100, 'gen': 100, 'you': 100}, // 'a' busted
+          rebuysUsed: {'a': 2}, // original buy-in + 2 rebuys = 3 times in
+        );
+        final text = recap.notables.join(' ');
+        expect(text, contains('Al Pro bought in three times'));
+        expect(text, contains('finally busted for good'));
+      },
+    );
+
+    test(
+      'an eliminated player with fewer than 2 rebuys gets no buy-in-count line',
+      () {
+        final c = fresh();
+        final recap = recapOf(
+          c,
+          level: 1,
+          playersLeft: 3,
+          currentChips: {'b': 100, 'gen': 100, 'you': 100}, // 'a' busted
+          rebuysUsed: {'a': 1}, // only one rebuy — not 3+ buy-ins
+        );
+        final text = recap.notables.join(' ');
+        expect(text, isNot(contains('bought in')));
+      },
+    );
 
     test('the human cashing is reported alongside the other eliminations', () {
       final c = fresh();

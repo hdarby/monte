@@ -205,6 +205,13 @@ extension TournamentControllerStandings on TournamentController {
   /// between tables the player will never see. Two things actually matter: being
   /// moved yourself, and somebody new sitting down opposite you.
   void _noteTableBreak(List<SeatMove> moves) {
+    // `rebalance` already dropped emptied tables from `state.tables` — drop
+    // their frozen hand counts here too, or a broken table's last-known count
+    // sits in `_bgTableHands` forever, dragging the pacing debug average down
+    // with tables that no longer exist.
+    final liveTableIds = state.tables.map((t) => t.id).toSet();
+    _bgTableHands.removeWhere((id, _) => !liveTableIds.contains(id));
+
     if (moves.isEmpty || humanId == null) return;
     final me = humanId!;
 

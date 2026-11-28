@@ -219,8 +219,18 @@ class TournamentController {
   /// compared against [_humanHandsPlayed] in `_simulateBackgroundTables` to
   /// keep every background table within about 10% of the player's own pace,
   /// rather than just running flat-out. The human's own table isn't in this
-  /// map; its count is [_humanHandsPlayed].
+  /// map; its count is [_humanHandsPlayed]. Pruned in `_noteTableBreak` when a
+  /// table empties out, or its frozen count would linger here forever and
+  /// drag down any average taken over it.
   final Map<int, int> _bgTableHands = {};
+
+  /// Snapshots of [_humanHandsPlayed]/[_bgTableHands] taken at the start of
+  /// the current level, so `_buildRecap` can report *this level's* pacing
+  /// (the delta) rather than the lifetime-cumulative totals — a cumulative
+  /// total only ever grows and says nothing about whether pacing is healthy
+  /// right now. See `LevelRecap.debugAvgHandsPerTable`.
+  int _humanHandsAtLevelStart = 0;
+  Map<int, int> _bgTableHandsAtLevelStart = {};
 
   /// [seatId]'s recorded stack at the end of every level so far, oldest
   /// first. Empty before the first level completes.

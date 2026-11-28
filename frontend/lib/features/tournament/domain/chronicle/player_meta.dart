@@ -22,6 +22,18 @@ class PlayerMeta {
 
   int levelStartChips = 0;
 
+  /// Rebuys/re-entries used so far, as of the last time this was refreshed
+  /// (see `TournamentChronicle.beginLevel`/`buildRecap`) — the tournament's
+  /// own count (`TournamentPlayer.rebuysUsed`), not derived from chip swings.
+  int rebuysUsed = 0;
+
+  /// [rebuysUsed] as of the *start* of the level being recapped — a rebuy
+  /// taken mid-level means this level's chip total includes a fresh buy-in,
+  /// not a real stack recovery, which is exactly the distinction
+  /// `TournamentChronicle._comebackLines` needs to avoid crediting a rebuy
+  /// as someone clawing their way back from crumbs.
+  int levelStartRebuys = 0;
+
   // Per-level.
   int handsWonL = 0;
   int showdownsL = 0;

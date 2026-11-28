@@ -2,8 +2,6 @@ import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/chronicle/chronicle_grammar.dart';
 import 'package:monte/features/tournament/domain/chronicle/hand_digest.dart';
-import 'package:monte/features/tournament/domain/chronicle/hand_narrator.dart';
-import 'package:monte/features/tournament/domain/chronicle/hand_replay.dart';
 import 'package:monte/features/tournament/domain/chronicle/leaderboard_storylines.dart';
 import 'package:monte/features/tournament/domain/chronicle/level_recap.dart';
 import 'package:monte/features/tournament/domain/chronicle/player_meta.dart';
@@ -20,15 +18,6 @@ class TournamentChronicle {
 
   /// The biggest handful of pots this level, best-first, with what was shown.
   final List<NotablePot> _potsThisLevel = [];
-
-  /// The level's feature hand, kept in full for a replay.
-  HandReplay? _biggestReplay;
-
-  /// The digest the feature hand came from, for the table it was played at.
-  HandDigest? _biggestDigest;
-
-  /// The feature hand's score (see [_featureScore]), so a later hand can beat it.
-  double _bestFeatureScore = 0;
 
   /// The ids active at the start of the current level — anyone here who isn't
   /// active at level's end busted this level.
@@ -55,12 +44,10 @@ class TournamentChronicle {
     Map<String, int> activeChips,
     Map<String, String> names,
     Map<String, StandingKind> kinds,
-    Set<String> personalities,
-  ) {
+    Set<String> personalities, {
+    Map<String, int> rebuysUsed = const {},
+  }) {
     _potsThisLevel.clear();
-    _biggestReplay = null;
-    _biggestDigest = null;
-    _bestFeatureScore = 0;
     _levelStartIds = activeChips.keys.toSet();
     for (final e in activeChips.entries) {
       final m = _of(
@@ -71,6 +58,8 @@ class TournamentChronicle {
       // The human is always a character in their own tournament.
       m.isPersonality = personalities.contains(e.key) || m.isHuman;
       m.levelStartChips = e.value;
+      m.rebuysUsed = rebuysUsed[e.key] ?? m.rebuysUsed;
+      m.levelStartRebuys = m.rebuysUsed;
       m.handsWonL = 0;
       m.showdownsL = 0;
       m.knockoutsL = 0;
@@ -158,106 +147,14 @@ class TournamentChronicle {
       _potsThisLevel.sort((a, b) => b.pot.compareTo(a.pot));
       if (_potsThisLevel.length > 4) _potsThisLevel.removeLast();
     }
-
-    // Retain one hand in full, for the level's replay.
-    //
-    // A showdown is the usual requirement — you cannot narrate cards nobody
-    // turned over — but a hand containing a **signature move** qualifies without
-    // one. The most characterful hands end precisely *because* nobody showed:
-    // a float that works takes the pot down uncontested, and requiring a
-    // showdown filtered every one of them out. Measured over a level, moves
-    // fired eight times and not one hand was even eligible.
-    final hasMove =
-        d.replay?.streets.any((s) => s.triggers.isNotEmpty) ?? false;
-    if (d.replay != null && (d.showdown.length >= 2 || hasMove)) {
-      final score = _featureScore(d, _humanIdOrNull());
-      if (_biggestReplay == null || score > _bestFeatureScore) {
-        _biggestReplay = d.replay;
-        _biggestDigest = d;
-        _bestFeatureScore = score;
-      }
-    }
   }
 
-  /// How much a hand deserves the level's one replay slot — how *interesting*
-  /// it is, not merely how many chips were attached to it.
-  ///
-  /// Only one hand per level is ever narrated, and picking it on pot size alone
-  /// throws away most of what is worth watching. Measured over a level of 27
-  /// runners, signature moves fired three times and not one landed in the
-  /// biggest pot, so a trap or a float was essentially never shown. A bad beat,
-  /// a knockout, a cooler and a four-way showdown are all more worth a minute of
-  /// someone's attention than a slightly larger routine pot.
-  ///
-  /// Pot stays the multiplicative **base**, so a trivial pot can never win the
-  /// slot no matter how many flags it sets: with every bonus at once a hand
-  /// still has to be roughly a third the size of the biggest to beat it. Nothing
-  /// in the recap claims the feature hand *is* the biggest pot of the level.
   /// The human's seat id, if one of the tracked players is the human.
   String? _humanIdOrNull() {
     for (final e in _meta.entries) {
       if (e.value.isHuman) return e.key;
     }
     return null;
-  }
-
-  static double _featureScore(HandDigest d, String? humanId) {
-    final r = d.replay;
-    if (r == null) return 0;
-
-    // What makes this hand worth a minute of someone's attention, over and
-    // above its size.
-    var interest = 0.0;
-
-    // A signature move is the whole reason the personalities have character;
-    // seeing one is the point of having authored it. Was 0.25 — measured
-    // against a real level, that left a hand with a genuine, named move still
-    // needing to be roughly a third the size of the biggest pot to win the
-    // slot, so moves essentially never got shown even after being correctly
-    // wired and templated. 0.6 is still capped (at 2 moves) and pot is still
-    // the multiplicative base, so a trivial pot cannot win on flags alone —
-    // but a real move now meaningfully competes rather than barely registering.
-    final moves = r.streets
-        .fold<int>(0, (a, s) => a + s.triggers.length)
-        .clamp(0, 2);
-    interest += 0.6 * moves;
-
-    // The hand everyone in the room talks about afterwards.
-    if (r.suckout) interest += 0.60;
-    // Somebody's tournament ended here.
-    if (d.busted.isNotEmpty) interest += 0.40;
-    // Stacks in the middle.
-    if (r.allIn) interest += 0.35;
-    // A cooler: two players both turned up a real hand.
-    if (r.winnerRank.index >= HandRank.twoPair.index &&
-        r.loserRank.index >= HandRank.twoPair.index) {
-      interest += 0.30;
-    }
-    // It went the distance, and not heads-up.
-    if (d.showdown.length >= 3) interest += 0.25;
-    // The player was sitting at the table for it.
-    if (d.humanTable) interest += 0.10;
-
-    // The feature table: two or more named personalities in the same game.
-    // This is the table a broadcast points its cameras at, and the reason is
-    // not the pot size — it is that you know who these people are. A hand
-    // between two strangers and a hand between two players you have watched all
-    // tournament are not the same hand.
-    final notable = d.notables.length;
-    if (notable >= 2) interest += 0.30 + 0.15 * (notable - 2).clamp(0, 4);
-
-    // A hand the human actually contested **amplifies** whatever already made
-    // it interesting, rather than adding a bonus of its own. Getting your own
-    // play analysed is the most useful thing the recap does — but only when
-    // there was something to analyse. A pot you happened to be in where nothing
-    // happened is still a boring hand, and multiplying zero leaves it there.
-    // Keyed on the replay roster (everyone who saw the flop), so folding
-    // preflop does not count as playing it.
-    if (humanId != null && r.seats.any((s) => s.playerId == humanId)) {
-      interest *= 1.9;
-    }
-
-    return d.pot * (1 + interest);
   }
 
   /// Builds the recap for the level just completed. [finishPlaces] / [prizes]
@@ -278,10 +175,20 @@ class TournamentChronicle {
     int reentriesThisLevel = 0,
     double debugAvgHandsPerTable = 0,
     int debugHumanHands = 0,
+    Map<String, int> rebuysUsed = const {},
   }) {
     final salt =
         levelJustFinished; // deterministic per-level template rotation.
     _bb = bigBlind;
+
+    // Refresh every tracked player's rebuy count before anything below reads
+    // it — covers both still-active players (for `_comebackLines`'s
+    // rebuy-this-level check) and anyone who just busted for good this exact
+    // level (for `_finalBustAfterRebuysLines`, which needs their count as of
+    // elimination, not level start).
+    for (final entry in rebuysUsed.entries) {
+      _meta[entry.key]?.rebuysUsed = entry.value;
+    }
 
     // Who fell this level: level-start ids no longer active.
     final eliminated = _levelStartIds
@@ -371,6 +278,8 @@ class TournamentChronicle {
     final bully = _bullyLine(ranked, currentChips, averageStack);
     if (bully != null) notables.add(bully);
     notables.addAll(_comebackLines(currentChips, averageStack));
+    notables.addAll(_rebuyRecoveryLines(currentChips, averageStack, rankOf));
+    notables.addAll(_finalBustAfterRebuysLines(eliminated));
     notables.addAll(
       LeaderboardStorylines.fallenStar(
         meta: _meta,
@@ -397,25 +306,7 @@ class TournamentChronicle {
     );
     notables.addAll(_storylines(currentChips));
 
-    // 10) A full replay of the level's most interesting hand (see
-    //     [_featureScore]), narrated now that we know which hand won the slot —
-    //     narrating every hand at every table would be wasted work on a large
-    //     field.
-    final biggest = _biggestReplay;
-    final featureHand = biggest == null ? null : HandNarrator.narrate(biggest);
-    // Name the table when the hand came off a notable one. Two recognisable
-    // players in the same game is what makes a feature table, and sitting at it
-    // is the thing a tournament player tells people about afterwards.
-    final fd = _biggestDigest;
-    final featureTable = (fd != null && fd.notables.length >= 2)
-        ? FeatureTable(
-            number: fd.tableId + 1,
-            names: fd.notables,
-            humanSeated: fd.humanTable,
-          )
-        : null;
-
-    // 11) The player's own story, plus a concrete breakdown of how they played.
+    // 10) The player's own story, plus a concrete breakdown of how they played.
     final yourStory = _yourStory(humanId, currentChips);
     final yourPlayStyle = _yourPlayStyleLines(humanId);
 
@@ -438,8 +329,6 @@ class TournamentChronicle {
       leaderFollowUp: leaderFollowUp,
       bountyLine: bountyLine,
       notables: notables,
-      featureHand: featureHand,
-      featureTable: featureTable,
       yourStory: yourStory,
       yourPlayStyle: yourPlayStyle,
     );
@@ -470,8 +359,15 @@ class TournamentChronicle {
   int _crumbs(int avgStack) => _bb > 0 ? 8 * _bb : avgStack ~/ 10;
 
   /// Comebacks: players who came into the level on fumes and clawed back to a
-  /// healthy stack. Same-level only — see `LeaderboardStorylines.backFromDead`
-  /// for a recovery that took several levels.
+  /// healthy stack by actually *playing* their way there. Same-level only —
+  /// see `LeaderboardStorylines.backFromDead` for a recovery that took
+  /// several levels.
+  ///
+  /// Deliberately excludes anyone who took a rebuy this level: a fresh
+  /// buy-in landing on top of a crippled stack produces the exact same
+  /// "entered on crumbs, now sitting healthy" chip shape as a genuine
+  /// comeback, but it isn't one — the healthy stack came from a new buy-in,
+  /// not from winning hands with the short one.
   List<String> _comebackLines(Map<String, int> currentChips, int avgStack) {
     if (avgStack <= 0) return const [];
     final out = <String>[];
@@ -479,6 +375,7 @@ class TournamentChronicle {
     _meta.forEach((id, m) {
       final chips = currentChips[id];
       if (chips == null) return;
+      if (m.rebuysUsed > m.levelStartRebuys) return;
       if (m.levelStartChips <= crumbs && chips >= avgStack) {
         out.add(
           '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.was(m)} left for dead at '
@@ -488,6 +385,58 @@ class TournamentChronicle {
       }
     });
     return out.take(2).toList();
+  }
+
+  /// The honest counterpart to [_comebackLines]: a player who *did* take a
+  /// rebuy this level and is already sitting on a healthy stack again. Credits
+  /// the buy-in rather than pretending it was a comeback. Only worth a
+  /// storyline once they've actually run it back up into the top 100 —
+  /// merely reaching the average stack with fresh chips isn't a story.
+  List<String> _rebuyRecoveryLines(
+    Map<String, int> currentChips,
+    int avgStack,
+    Map<String, int> rankOf,
+  ) {
+    if (avgStack <= 0) return const [];
+    final out = <String>[];
+    _meta.forEach((id, m) {
+      final chips = currentChips[id];
+      if (chips == null) return;
+      if ((rankOf[id] ?? 1 << 30) > 100) return;
+      if (m.rebuysUsed > m.levelStartRebuys && chips >= avgStack) {
+        out.add(
+          '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.has(m)} bought back in this level and '
+          '${ChronicleGrammar.isVerb(m)} already back to a full stack at '
+          '${ChronicleGrammar.amt(chips, _bb)}.',
+        );
+      }
+    });
+    return out.take(2).toList();
+  }
+
+  /// A player eliminated for good this level after buying in three or more
+  /// times total (the original buy-in plus at least two rebuys) — the
+  /// tournament finally caught up with them. [eliminated] is already
+  /// level-start-ids-no-longer-active, so every id here is a genuine final
+  /// bust, not a mid-level bust-and-rebuy (which never leaves the active set).
+  List<String> _finalBustAfterRebuysLines(List<String> eliminated) {
+    final out = <String>[];
+    for (final id in eliminated) {
+      final m = _meta[id];
+      if (m == null || m.rebuysUsed < 2) continue;
+      out.add(
+        '${ChronicleGrammar.who(m, capital: true)} bought in ${_ordinalCount(m.rebuysUsed + 1)} '
+        'times and ${ChronicleGrammar.has(m)} finally busted for good.',
+      );
+    }
+    return out.take(2).toList();
+  }
+
+  /// "Three", "four", "five"… written out for a buy-in count — reads better
+  /// in prose than a bare digit for the small numbers this ever actually is.
+  static String _ordinalCount(int n) {
+    const words = {3: 'three', 4: 'four', 5: 'five', 6: 'six'};
+    return words[n] ?? '$n';
   }
 
   /// The remaining player with the most knockouts, or null if nobody's racked
