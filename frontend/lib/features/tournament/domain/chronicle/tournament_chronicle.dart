@@ -198,7 +198,11 @@ class TournamentChronicle {
 
     // Ranking (for chip leaders + "top 100" personality watch).
     final ranked = currentChips.keys.toList()
-      ..sort((a, b) => currentChips[b]!.compareTo(currentChips[a]!));
+      ..sort((a, b) {
+        final byChips = currentChips[b]!.compareTo(currentChips[a]!);
+        if (byChips != 0) return byChips;
+        return compareByLastName(_meta[a]?.name ?? a, _meta[b]?.name ?? b);
+      });
     final rankOf = {for (var i = 0; i < ranked.length; i++) ranked[i]: i + 1};
 
     // Tournament-wide leaderboard-history bookkeeping — every player's best

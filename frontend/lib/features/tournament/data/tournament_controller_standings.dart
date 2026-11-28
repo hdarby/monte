@@ -309,7 +309,10 @@ extension TournamentControllerStandings on TournamentController {
     _bgSimulator.pauseForRender();
     try {
       final active = state.activePlayers.toList()
-        ..sort((a, b) => b.chips.compareTo(a.chips));
+        ..sort((a, b) {
+          final byChips = b.chips.compareTo(a.chips);
+          return byChips != 0 ? byChips : compareByLastName(a.name, b.name);
+        });
       final busted = state.players.values.where((p) => !p.isActive).toList()
         ..sort(
           (a, b) =>
@@ -379,7 +382,10 @@ extension TournamentControllerStandings on TournamentController {
   /// while [_resolvingHeadless], since nobody else needs it.
   List<StandingRow> _topChipLeaders(int n) {
     final active = state.activePlayers.toList()
-      ..sort((a, b) => b.chips.compareTo(a.chips));
+      ..sort((a, b) {
+        final byChips = b.chips.compareTo(a.chips);
+        return byChips != 0 ? byChips : compareByLastName(a.name, b.name);
+      });
     return [
       for (var i = 0; i < active.length && i < n; i++)
         StandingRow(

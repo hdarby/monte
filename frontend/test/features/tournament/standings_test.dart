@@ -34,4 +34,20 @@ void main() {
       expect(lastActiveIndex, lessThan(firstBustedIndex));
     }
   });
+
+  test('a chip tie is broken alphabetically by last name, then first', () {
+    final c = TournamentController.create(
+      structure: TournamentStructure.turbo(clockMode: LevelClockMode.hands),
+      entrants: 4,
+      buyIn: 100,
+      tableSize: 4,
+      seed: 3,
+      names: const ['Bo Reg', 'Al Pro', 'Ann Reg', 'Zed Ace'],
+    );
+    // Nobody has played a hand yet, so every stack is identical and the order
+    // must come entirely from the name tiebreak: last name first (Ace, Pro,
+    // Reg, Reg), then first name within a shared last name (Ann before Bo).
+    final names = c.standings().map((r) => r.name).toList();
+    expect(names, ['Zed Ace', 'Al Pro', 'Ann Reg', 'Bo Reg']);
+  });
 }

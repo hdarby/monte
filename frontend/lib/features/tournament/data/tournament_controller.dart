@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/data/background_table_simulator.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/icm_adjusted_decider.dart';

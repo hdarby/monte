@@ -105,6 +105,17 @@ void main() {
     expect(recap.intro.toLowerCase(), contains('rail'));
   });
 
+  test('chip leaders on a tie are ordered by last name, then first', () {
+    final c = fresh();
+    // Everyone still has their starting 100 chips — the whole order has to
+    // come from the name tiebreak: Pro before Reg (last name), and within
+    // the shared "Reg" surname, Bo before Random (first name).
+    final recap = recapOf(c,
+        level: 1, playersLeft: 4, currentChips: {'a': 100, 'b': 100, 'gen': 100, 'you': 100});
+    expect(recap.chipLeaders.map((l) => l.name).toList(),
+        ['Al Pro', 'Bo Reg', 'Random Reg']);
+  });
+
   test('busted personalities are named; generated fillers are not', () {
     final c = fresh();
     final recap = recapOf(c,
