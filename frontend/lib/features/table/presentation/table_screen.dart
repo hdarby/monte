@@ -16,6 +16,52 @@ import 'package:monte/features/table/presentation/widgets/player_read_card.dart'
 import 'package:monte/features/table/presentation/widgets/player_seat.dart';
 import 'package:monte/core/presentation/widgets/table_loading_view.dart';
 
+/// The winner-banner headline for a finished hand, or null if it's not over
+/// or nobody won anything. Pure (no `BuildContext`) so it's unit-testable
+/// without pumping a widget tree.
+///
+/// Reports what each winner *made* ([SeatView.wonNet]), not the pot they
+/// scooped — most of a pot is a winner's own money coming back, so "wins
+/// $200" after betting $100 into it overstates the result twofold and
+/// doesn't match the stack change the player can see.
+///
+/// A genuine chop (every visible winner split an *equal* share of the same
+/// pot — [SeatView.wonIsChop] on all of them) is the only case worded as a
+/// split. Multiway pots routinely produce more than one real winner — a side
+/// pot taken outright by whoever put in more money is not a chop with
+/// whoever won the main pot — so that case names the hand's winner (the
+/// biggest net winner) and reports the rest as money returned to the other
+/// players, rather than falsely implying an equal split.
+String? winnerBannerText(
+  List<SeatView> seats,
+  String Function(int) formatMoney,
+) {
+  final winners = seats.where((s) => s.wonAmount > 0).toList();
+  if (winners.isEmpty) return null;
+
+  // No leading minus even on a net-loss chop — this line reports who *won*,
+  // and a "−" directly contradicts that.
+  String net(int gain) => '${gain < 0 ? '' : '+'}${formatMoney(gain.abs())}';
+
+  if (winners.length == 1) {
+    final w = winners.first;
+    final withHand = w.handLabel == null ? '' : ' with ${w.handLabel}';
+    return '${w.name} wins ${net(w.wonNet)}$withHand';
+  }
+  if (winners.every((w) => w.wonIsChop)) {
+    final parts = winners.map((w) => '${w.name} ${net(w.wonNet)}').join('  ·  ');
+    return 'Chop: $parts';
+  }
+  final sorted = [...winners]..sort((a, b) => b.wonNet.compareTo(a.wonNet));
+  final primary = sorted.first;
+  final withHand = primary.handLabel == null ? '' : ' with ${primary.handLabel}';
+  final returned = sorted
+      .skip(1)
+      .map((w) => '${net(w.wonNet)} returned to ${w.name}')
+      .join('  ·  ');
+  return '${primary.name} wins ${net(primary.wonNet)}$withHand  ·  $returned';
+}
+
 /// The main game screen: felt table, seats, board, event log and controls.
 ///
 /// A presentational View — it renders a [TableSnapshot] and reports intents via
@@ -373,29 +419,8 @@ class _TableScreenState extends State<TableScreen> {
   /// mid-hand or when there are no recorded winners.
   Widget? _winnerBanner(BuildContext context) {
     if (!snapshot.isHandOver) return null;
-    final winners = snapshot.seats.where((s) => s.wonAmount > 0).toList();
-    if (winners.isEmpty) return null;
-    final money = MoneyScope.of(context);
-    final chop = winners.length > 1 || winners.first.wonIsChop;
-
-    // Report what the player *made*, not the pot they scooped. Most of a pot is
-    // the winner's own money coming back — "wins $200" after betting $100 into
-    // it overstates the result twofold, and doesn't match the stack change the
-    // player can see. No leading minus even on a net-loss chop, though — this
-    // line is reporting who *won*, and a "−" directly contradicts that.
-    String net(int gain) => '${gain < 0 ? '' : '+'}${money.format(gain.abs())}';
-
-    final String text;
-    if (winners.length == 1) {
-      final w = winners.first;
-      final withHand = w.handLabel == null ? '' : ' with ${w.handLabel}';
-      text = '${w.name} ${chop ? 'chops' : 'wins'} ${net(w.wonNet)}$withHand';
-    } else {
-      final parts = winners
-          .map((w) => '${w.name} ${net(w.wonNet)}')
-          .join('  ·  ');
-      text = 'Chop: $parts';
-    }
+    final text = winnerBannerText(snapshot.seats, MoneyScope.of(context).format);
+    if (text == null) return null;
     return Align(
       alignment: const Alignment(0, -0.62),
       child: Container(
