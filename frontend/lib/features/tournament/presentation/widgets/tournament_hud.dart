@@ -3,6 +3,32 @@ import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/features/tournament/presentation/widgets/hud_detail_dialogs.dart';
 
+/// How many more bustouts until the payout for whoever's left next steps up
+/// from the current tier, and what that next amount is — or null once
+/// already in the money if there's no higher tier left (heads-up has nowhere
+/// further to jump but 1st, which only resolves on the very last hand).
+///
+/// Pure (no `BuildContext`/widget) so it's unit-testable directly. Only
+/// meaningful once [playersLeft] is already paid — reaching the money at all
+/// is a different, already-surfaced event (the HUD's "Next" chip pre-ITM).
+({int bustsUntilJump, int newAmount})? nextPayJump(
+  List<int> payouts,
+  int playersLeft,
+) {
+  if (payouts.isEmpty || playersLeft < 1 || playersLeft > payouts.length) {
+    return null;
+  }
+  // Whoever busts next finishes in `playersLeft`th place.
+  final current = payouts[playersLeft - 1];
+  for (var place = playersLeft - 1; place >= 1; place--) {
+    final amount = payouts[place - 1];
+    if (amount > current) {
+      return (bustsUntilJump: playersLeft - place, newAmount: amount);
+    }
+  }
+  return null;
+}
+
 /// A compact banner showing the tournament state. Every stat is tappable and
 /// opens a popup with more detail (see `hud_detail_dialogs.dart`) — e.g. the
 /// level chip shows the full blind ladder with the active level highlighted.
@@ -32,6 +58,11 @@ class TournamentHud extends StatelessWidget {
     final nextPay = tour.nextPayoutAmount > 0
         ? '${ordinal(tour.nextPayoutPlace)} \$${tour.nextPayoutAmount}'
         : 'none until ${ordinal(tour.paidPlaces)} (\$$minCash)';
+    // Once paid, the question changes from "when's my first cash" (above) to
+    // "when does my payout next step up" — previously only answerable by
+    // scrolling the full Payouts dialog looking for where the dollar figure
+    // changes.
+    final jump = tour.inMoney ? nextPayJump(tour.payouts, tour.playersLeft) : null;
 
     return Material(
       color: Colors.black.withValues(alpha: 0.72),
@@ -97,6 +128,16 @@ class TournamentHud extends StatelessWidget {
                         value: nextPay,
                         detail: () => PayoutsDialog(tour: tour),
                       ),
+                      if (tour.inMoney)
+                        _HudChip(
+                          label: 'Jump',
+                          value: jump != null
+                              ? '${jump.bustsUntilJump} '
+                                    '${jump.bustsUntilJump == 1 ? 'bust' : 'busts'} '
+                                    '→ \$${jump.newAmount}'
+                              : 'none left',
+                          detail: () => PayoutsDialog(tour: tour),
+                        ),
                     ],
                   ),
                 ),

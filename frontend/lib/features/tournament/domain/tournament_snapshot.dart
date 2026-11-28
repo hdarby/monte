@@ -134,6 +134,7 @@ class TournamentSnapshot {
     required this.nextPayoutAmount,
     required this.yourChips,
     required this.yourPlace,
+    this.yourPrize = 0,
     required this.youBusted,
     this.canReenter = false,
     required this.smallestChip,
@@ -207,6 +208,10 @@ class TournamentSnapshot {
   final int yourChips;
   final int yourPlace;
   final bool youBusted;
+
+  /// The prize won so far at [yourPlace] — 0 until [youBusted] (or the human
+  /// wins the whole thing), since a live chip count isn't a payout.
+  final int yourPrize;
 
   /// Whether the human is out but still eligible to buy back in — the
   /// structure allows re-entry, the level cutoff hasn't passed, and the
@@ -391,6 +396,7 @@ class TournamentSnapshot {
       nextPayoutAmount: nextAmount,
       yourChips: you?.chips ?? 0,
       yourPlace: yourPlace,
+      yourPrize: you?.prizeWon ?? 0,
       youBusted: you != null && !you.isActive,
       canReenter: you != null &&
           !you.isActive &&

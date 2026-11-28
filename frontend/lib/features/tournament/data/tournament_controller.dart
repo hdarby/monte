@@ -29,7 +29,6 @@ import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/core/domain/engine/player.dart';
 import 'package:monte/features/tournament/data/chronicle_recorder.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
-import 'package:monte/features/tournament/domain/chronicle/hand_narrator.dart';
 import 'package:monte/features/table/data/table_snapshot_projection.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/tournament/domain/chip_set.dart';
@@ -501,12 +500,10 @@ class TournamentController {
   int _lastHandBigBlind = 0;
   String? _lastHandFallbackSummary;
 
-  /// The last hand's replay, narrated on demand — narration enumerates outs
-  /// street by street and is only worth paying for if the player actually
-  /// asks to see it, unlike the level recap's one feature hand (chosen and
-  /// narrated regardless of whether anyone opens it).
-  HandReplay? get lastHandReplay =>
-      _lastHandReplay == null ? null : HandNarrator.narrate(_lastHandReplay!);
+  /// The last hand's replay: board, roster and street-by-street action only
+  /// — no narration. The "previous hand" dialog shows exactly what happened,
+  /// not commentary on it.
+  HandReplay? get lastHandReplay => _lastHandReplay;
   int get lastHandBigBlind => _lastHandBigBlind;
 
   /// Set instead of [lastHandReplay] when the hand ended before two players

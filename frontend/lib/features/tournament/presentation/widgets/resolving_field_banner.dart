@@ -16,10 +16,23 @@ class ResolvingFieldBanner extends StatefulWidget {
     super.key,
     required this.playersLeft,
     required this.topChipLeaders,
+    required this.yourPlace,
+    required this.yourPrize,
+    this.onShowBustHand,
   });
 
   final int playersLeft;
   final List<StandingRow> topChipLeaders;
+
+  /// Where the human finished, and what it paid — always known by the time
+  /// this banner shows, since bustouts settle place/prize synchronously.
+  final int yourPlace;
+  final int yourPrize;
+
+  /// Opens the hand that busted the human, or null if there's nothing to
+  /// show (shouldn't happen once busted, but this screen shouldn't crash on
+  /// a null hand either way).
+  final VoidCallback? onShowBustHand;
 
   @override
   State<ResolvingFieldBanner> createState() => _ResolvingFieldBannerState();
@@ -70,6 +83,24 @@ class _ResolvingFieldBannerState extends State<ResolvingFieldBanner>
               "You've busted — the rest of the field is being played out.",
               style: TextStyle(color: Colors.white54, fontSize: 13),
             ),
+            const SizedBox(height: 14),
+            Text(
+              'You finished ${ordinal(widget.yourPlace)}'
+              '${widget.yourPrize > 0 ? ' — \$${formatChips(widget.yourPrize)}' : ''}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (widget.onShowBustHand != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: widget.onShowBustHand,
+                icon: const Icon(Icons.history, size: 16),
+                label: const Text('Review the hand that busted you'),
+              ),
+            ],
             if (widget.topChipLeaders.isNotEmpty) ...[
               const SizedBox(height: 28),
               _ChipLeaderboard(rows: widget.topChipLeaders),

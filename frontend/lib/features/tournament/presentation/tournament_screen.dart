@@ -372,13 +372,16 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
     // show, so a dedicated banner takes over instead of the generic loading
     // animation. `tour` keeps arriving fresh every round, so the remaining
     // count genuinely counts down rather than sitting on one stale number.
+    final controller = ref.read(_vm.notifier);
     if (tour.resolvingRestOfField) {
       return ResolvingFieldBanner(
         playersLeft: tour.playersLeft,
         topChipLeaders: tour.topChipLeaders,
+        yourPlace: tour.yourPlace,
+        yourPrize: tour.yourPrize,
+        onShowBustHand: () => _showPreviousHand(context, controller),
       );
     }
-    final controller = ref.read(_vm.notifier);
 
     // Intercepts the system back gesture/button too, not just the explicit
     // "Leave tournament" chrome button — otherwise it popped straight out

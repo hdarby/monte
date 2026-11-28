@@ -51,5 +51,13 @@ void main() {
     expect(tableSnaps.length, greaterThan(5));
     expect(tourSnaps.last.finished, isTrue);
     expect(tourSnaps.last.finalResults, isNotNull);
+
+    // The first snapshot reporting the bust must already carry the real
+    // finish place and prize — both settle synchronously with the bustout,
+    // not on some later tick (the "runout" screen reads these immediately).
+    final human = c.state.players['e0']!;
+    final firstBusted = tourSnaps.firstWhere((s) => s.youBusted);
+    expect(firstBusted.yourPlace, human.finishPlace);
+    expect(firstBusted.yourPrize, human.prizeWon);
   });
 }

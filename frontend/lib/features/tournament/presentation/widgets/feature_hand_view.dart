@@ -3,9 +3,9 @@ import 'package:monte/core/domain/engine/actions.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
 
-/// Renders a replayed hand the way a broadcast would call it: a roster of who
-/// saw the flop (position, cards, stack in big blinds), then each street —
-/// board, what happened, and Bart's read — followed by his closing take.
+/// Renders a replayed hand factually: a roster of who saw the flop (position,
+/// cards, stack in big blinds), each street's board and action, and who won
+/// what at the end. No commentary or analysis — just what happened.
 class FeatureHandView extends StatelessWidget {
   const FeatureHandView({
     super.key,
@@ -27,33 +27,46 @@ class FeatureHandView extends StatelessWidget {
       children: [
         _PotHeader(pot: hand.pot, bigBlind: _bb, gold: gold),
         const SizedBox(height: 6),
-        if (hand.headline != null) ...[
-          Text(
-            hand.headline!,
-            style: TextStyle(
-              fontSize: 12,
-              fontStyle: FontStyle.italic,
-              color: gold,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
 
         // Who saw the flop.
         for (final seat in hand.seats)
           _RosterRow(seat: seat, bigBlind: _bb, gold: gold),
 
-        // Street by street: what happened, then the read on it.
+        // Street by street: what happened, nothing more.
         for (final street in hand.streets)
           _StreetBlock(street: street, bigBlind: _bb, gold: gold),
 
-        // The closing take.
-        if (hand.commentary.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          _SectionRule(gold: gold, label: "BART'S TAKE"),
-          for (final line in hand.commentary) _Commentary(line, gold: gold),
-        ],
+        // Who won what.
+        const SizedBox(height: 10),
+        _ResultLine(hand: hand, gold: gold),
       ],
+    );
+  }
+}
+
+/// The plain result: who won, and how much. A multiway pot can have more than
+/// one real winner (a side pot taken outright by whoever put in more money),
+/// so every winning seat is listed, not just the single biggest one.
+class _ResultLine extends StatelessWidget {
+  const _ResultLine({required this.hand, required this.gold});
+
+  final HandReplay hand;
+  final Color gold;
+
+  @override
+  Widget build(BuildContext context) {
+    final winners = hand.seats.where((s) => s.won).toList();
+    if (winners.isEmpty) return const SizedBox.shrink();
+    final text = winners
+        .map((s) {
+          final rank = s.finalRank?.label;
+          return '${s.name} wins ${formatChips(s.net)}'
+              '${rank != null ? ' ($rank)' : ''}';
+        })
+        .join('  ·  ');
+    return Text(
+      text,
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: gold),
     );
   }
 }
@@ -204,7 +217,6 @@ class _StreetBlock extends StatelessWidget {
                 ),
               ),
             ),
-          for (final line in street.commentary) _Commentary(line, gold: gold),
         ],
       ),
     );
@@ -253,48 +265,6 @@ class _StreetBlock extends StatelessWidget {
         ? '${v.round()}bb'
         : '${v.toStringAsFixed(1).replaceAll('.0', '')}bb';
   }
-}
-
-/// A line of Bart's commentary.
-class _Commentary extends StatelessWidget {
-  const _Commentary(this.text, {required this.gold});
-  final String text;
-  final Color gold;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4, left: 2),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 12,
-        height: 1.35,
-        color: gold,
-        fontStyle: FontStyle.italic,
-      ),
-    ),
-  );
-}
-
-/// A labelled divider introducing the closing sections.
-class _SectionRule extends StatelessWidget {
-  const _SectionRule({required this.gold, required this.label});
-  final Color gold;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6, bottom: 2),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: gold,
-        fontSize: 9,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-      ),
-    ),
-  );
 }
 
 /// A small suit-coloured card chip, e.g. A♥, for inline use in recap text.
