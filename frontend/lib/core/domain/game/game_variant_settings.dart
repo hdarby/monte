@@ -166,11 +166,13 @@ class SevenDeuceSettings {
   }
 }
 
-/// A side wager among a chosen subset of players on who "stands up" (busts)
-/// last. Settled the moment only one un-busted participant remains; everyone
-/// else in the subset has already paid their buy-in into the side pot by
-/// then. Independent of the main game's chip stacks and of the usual
-/// reload/replace flow — see `StandUpTracker`.
+/// A side wager among a chosen subset of players: everyone's "on the hook"
+/// for their buy-in until they win a single hand, at which point they're off
+/// it for good. Busting doesn't change that by itself — bust without ever
+/// rebuying and winning a hand, and you're still on the hook when the game
+/// ends; rebuy and win one later and you're off it. Independent of the main
+/// game's chip stacks and of the usual reload/replace flow — see
+/// `StandUpTracker`.
 class StandUpSettings {
   const StandUpSettings({
     this.enabled = false,

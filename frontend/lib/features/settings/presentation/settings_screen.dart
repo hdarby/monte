@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/di/game_providers.dart';
+import 'package:monte/core/presentation/bot_lineup_editor.dart';
+import 'package:monte/core/presentation/new_game_dialog.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/features/settings/domain/game_settings.dart';
 import 'package:monte/features/settings/domain/play_pace.dart';
@@ -64,9 +66,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// all-bots).
   int get _botSeatCount => _allBots ? _count : _count - 1;
 
-  /// Pads (with a usable Personality default) or truncates the per-seat lineup
-  /// to match the current bot-seat count — call inside setState after a change
-  /// to player count or all-bots.
+  /// Pads or truncates the per-seat lineup to match the current bot-seat
+  /// count — call inside setState after a change to player count or
+  /// all-bots. New seats are a placeholder, profile-less spec for now;
+  /// [_fillNewSeatsIfNeeded] is what actually assigns them a personality —
+  /// every bot seat has to be a named one (see `BotLineupEditor`'s doc), so
+  /// this count-matching step alone would otherwise leave freshly added
+  /// seats as generic "stock" bots nobody ever chose.
   void _resizeSpecs() {
     final n = _botSeatCount;
     _specs = [
@@ -75,6 +81,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? _specs[i]
             : const BotSpec(brain: BotType.personality),
     ];
+  }
+
+  /// Prompts for a personality for any seat [_resizeSpecs] just added (or
+  /// left over from before every bot seat had to be a named one) — the same
+  /// picker the New Game dialog uses. Keeping the auto-assigned defaults is
+  /// the fallback on Cancel, not a silent no-op: a seat without a profile
+  /// can't take part in opponent reads or any of the cash-table variants.
+  Future<void> _fillNewSeatsIfNeeded() async {
+    if (_specs.every((s) => s.isProfile)) return;
+    final chosen = await showNewGameDialog(
+      context,
+      seatNames: [for (var i = 0; i < _specs.length; i++) 'Bot ${i + 1}'],
+      initial: _specs,
+      title: 'Fill the new seats',
+      explainer: 'Every bot seat needs a named personality — pick one for '
+          'each seat you just added.',
+      confirmLabel: 'Confirm',
+    );
+    if (!mounted) return;
+    setState(() => _specs = chosen ?? BotLineupEditor.ensureProfiles(_specs));
   }
 
   @override
@@ -152,10 +178,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         activeThumbColor: AppTheme.gold,
                         value: _allBots,
-                        onChanged: (v) => setState(() {
-                          _allBots = v;
-                          _resizeSpecs();
-                        }),
+                        onChanged: (v) {
+                          setState(() {
+                            _allBots = v;
+                            _resizeSpecs();
+                          });
+                          _fillNewSeatsIfNeeded();
+                        },
                         title: const Text('Play as bot'),
                         subtitle: const Text(
                           'Your seat keeps your name but is piloted by a bot — '
@@ -219,6 +248,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _count = v.round();
                             _resizeSpecs();
                           }),
+                          // Not `onChanged` — that fires on every intermediate
+                          // value while dragging, which would pop the fill-
+                          // seats dialog mid-drag. Once the player actually
+                          // settles on a count is the right moment to ask.
+                          onChangeEnd: (_) => _fillNewSeatsIfNeeded(),
                         ),
                       ),
                       const Padding(

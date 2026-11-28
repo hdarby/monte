@@ -7,6 +7,8 @@ import 'package:monte/core/domain/engine/deck.dart';
 import 'package:monte/core/domain/engine/game.dart';
 import 'package:monte/core/domain/engine/player.dart';
 
+import '../_helpers.dart';
+
 void main() {
   group('straddle', () {
     PokerGame fourHanded() => PokerGame(
@@ -130,5 +132,59 @@ void main() {
       final total = game.players.fold<int>(0, (s, p) => s + p.stack);
       expect(total, 3000); // chips conserved
     });
+  });
+
+  group('covering an all-in (the "who actually won" signal)', () {
+    // The stand-up side game decides who's "off the hook" from
+    // `HandResult.netWon`, specifically *not* `amountWon` — a real bug once:
+    // a bigger stack that covers a short all-in and *loses* still gets
+    // `amountWon > 0`, purely from the excess of their own raise the short
+    // stack couldn't match coming back uncalled. `netWon` correctly nets
+    // that return out, leaving only chips genuinely won from an opponent.
+    test(
+      'the covering stack gets amountWon > 0 but netWon <= 0 when it loses',
+      () {
+        // Big (1000) raises to 500 preflop; Short (200) can only go all-in
+        // for its stack, so 300 of Big's raise returns uncalled. Short's
+        // pocket aces beat Big's 7-2 at a blank-board showdown.
+        final big = Player(id: 'big', name: 'Big', stack: 1000, isHuman: true)
+          ..hole.addAll([card('7c'), card('2d')]);
+        final short = Player(id: 'short', name: 'Short', stack: 200)
+          ..hole.addAll([card('Ah'), card('Ad')]);
+        final game = PokerGame(
+          players: [big, short],
+          smallBlind: 5,
+          bigBlind: 10,
+          deck: Deck.stacked([
+            ...[card('7c'), card('Ah'), card('2d'), card('Ad')], // holes
+            card('Kd'), // burn
+            card('Kc'), card('9s'), card('4h'), // flop
+            card('Qs'), // burn
+            card('Jd'), // turn
+            card('Th'), // burn
+            card('6h'), // river
+          ]),
+        )..startHand();
+
+        // Heads-up: the button (Big) posts the small blind and acts first
+        // preflop. Big raises to 500; Short can only call all-in for 200.
+        game.applyAction(GameAction.raise(500));
+        expect(game.currentPlayer?.id, 'short');
+        game.applyAction(const GameAction.allIn());
+
+        while (!game.isHandOver) {
+          final current = game.currentPlayer;
+          if (current == null) break;
+          game.applyAction(const GameAction.check());
+        }
+
+        final bigResult = game.results.firstWhere((r) => r.player.id == 'big');
+        final shortResult =
+            game.results.firstWhere((r) => r.player.id == 'short');
+        expect(bigResult.amountWon, greaterThan(0)); // got its excess back
+        expect(bigResult.netWon, lessThanOrEqualTo(0)); // won nothing from Short
+        expect(shortResult.netWon, greaterThan(0)); // the actual winner
+      },
+    );
   });
 }

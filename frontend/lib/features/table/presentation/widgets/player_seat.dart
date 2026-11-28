@@ -182,10 +182,17 @@ class _PlayerSeatState extends State<PlayerSeat> {
     );
   }
 
-  /// A small "?" coach button pinned to the seat's top-right corner.
+  /// A small "?" coach button pinned just inside the seat's top-right corner.
+  ///
+  /// Inset, not a negative overhang: seats sit close together around the
+  /// felt (closest at 8-9 handed — see `_seatScale`), and a corner hanging
+  /// outside this card's own bounds gets painted over by the *next* seat
+  /// clockwise (later in the per-seat paint order), silently eating taps
+  /// meant for this button — the same bug already fixed once for
+  /// [_stackHistoryIcon]/the stand-up badge, just on the unfixed top corner.
   Widget _coachIcon() => Positioned(
-    top: -10,
-    right: -10,
+    top: 2,
+    right: 2,
     child: Material(
       color: AppTheme.gold,
       shape: const CircleBorder(),
@@ -201,11 +208,16 @@ class _PlayerSeatState extends State<PlayerSeat> {
     ),
   );
 
-  /// A small "swap" button pinned to the seat's top-left corner, opening the
-  /// pro/amateur picker to reseat this bot with a different named player.
+  /// A small "swap" button pinned just inside the seat's top-left corner,
+  /// opening the pro/amateur picker to reseat this bot with a different
+  /// named player.
+  ///
+  /// Inset, not a negative overhang — see [_coachIcon]'s doc: this was the
+  /// actual reported bug (unreachable for a left/right-edge seat, covered by
+  /// the next seat clockwise), fixed the same way as [_stackHistoryIcon].
   Widget _changePlayerIcon() => Positioned(
-    top: -10,
-    left: -10,
+    top: 2,
+    left: 2,
     child: Material(
       color: AppTheme.surface,
       shape: const CircleBorder(),

@@ -11,9 +11,11 @@ import 'package:monte/features/settings/presentation/settings_controller.dart';
 /// button on the table itself (not buried in general Settings), since these
 /// are table rules the player dials in per session.
 ///
-/// [currentSeats] (id -> display name, human included) seeds the stand-up
-/// participant picker — passed in rather than read live so the dialog shows
-/// a stable list for the duration of the edit even if seats change under it.
+/// [currentSeats] (stable identity -> display name — 'human', or a named
+/// bot's catalog profile id; seats with no trackable identity are omitted)
+/// seeds the stand-up participant picker — passed in rather than read live
+/// so the dialog shows a stable list for the duration of the edit even if
+/// seats change under it.
 class GameVariantsScreen extends ConsumerStatefulWidget {
   const GameVariantsScreen({super.key, required this.currentSeats});
 
@@ -37,9 +39,20 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
   void _save() {
     final settings =
         ref.read(settingsControllerProvider).value ?? const GameSettings();
+    // Drop any stand-up participant that isn't a currently-seated identity
+    // before persisting. A replaced seat's old identity has no checkbox to
+    // ever uncheck it with (the list below only shows *current* seats), so
+    // without this every reseat over a long session left one more stale
+    // identity stuck in the saved set for good — the total could climb well
+    // past the actual seat count ("11 of 19 still on the hook" on a
+    // 10-handed table).
+    final cleanedStandUp = _draft.standUp.copyWith(
+      participantIds: _draft.standUp.participantIds
+          .intersection(widget.currentSeats.keys.toSet()),
+    );
     ref
         .read(settingsControllerProvider.notifier)
-        .save(settings.copyWith(variants: _draft));
+        .save(settings.copyWith(variants: _draft.copyWith(standUp: cleanedStandUp)));
     Navigator.of(context).pop();
   }
 
@@ -291,10 +304,11 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     final su = _draft.standUp;
     return _Section(
       title: 'The stand-up game',
-      subtitle: 'A side wager among players you pick: everyone antes a '
-          'buy-in, and whoever busts last among them takes the whole side '
-          'pot — independent of the main game, even if a busted seat '
-          'reloads and keeps playing normally.',
+      subtitle: 'A side wager among players you pick: everyone\'s "on the '
+          'hook" for a buy-in until they win a single hand — busting '
+          'doesn\'t get you off it. Bust without ever rebuying and winning '
+          'one, and you still owe when the game ends; rebuy and you keep '
+          'your chance.',
       enabled: su.enabled,
       onChanged: (v) =>
           setState(() => _draft = _draft.copyWith(standUp: su.copyWith(enabled: v))),

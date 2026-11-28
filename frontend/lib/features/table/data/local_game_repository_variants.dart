@@ -1,43 +1,66 @@
 part of 'local_game_repository.dart';
 
-/// Bookkeeping for the "stand-up" side game: a wager among a chosen subset of
-/// players on who busts last. Deliberately separate from the main table's
-/// chip stacks and from the per-snapshot [TableSnapshot.bustedPlayerIds] flag
-/// (which just means "at 0 chips right now" and is reversible via reload) —
-/// a stand-up elimination is permanent for the side bet even if the seat
-/// reloads and keeps playing the base game normally.
+/// Bookkeeping for the "stand-up" side game: every participant is "on the
+/// hook" until they win a single hand, at which point they're off it for
+/// good — win or bust from there on. Busting itself never changes anyone's
+/// hook status (a player who busts and never rebuys stays on the hook
+/// forever, correctly owing when the game ends; one who rebuys keeps their
+/// chance to win a hand and come off it) — deliberately keyed by stable
+/// identity (see [StandUpSettings.participantIds]), not seat id, so
+/// replacing a busted seat with someone else never hands the original
+/// occupant's hook status to whoever sits there next.
+///
+/// The bet is decided the moment at most one participant is still on the
+/// hook: everyone else has already won a hand, so nothing can change their
+/// outcome, and the one left (if any) can never catch up to "everyone else
+/// also won one" — they're the loser, on the hook for the whole pot. [markWon]
+/// is a no-op after that: a trailing hand can't reopen a bet that's already
+/// settled.
 class StandUpTracker {
   StandUpTracker(this.originalParticipants, this.buyInPerPlayer)
-      : _alive = {...originalParticipants};
+      : _onHook = {...originalParticipants};
 
   /// The identities the side bet started with — kept (not just the live
-  /// count) so a settings rebuild can tell "the same bet, still running"
-  /// apart from "the configured participants actually changed" (busted-out
-  /// identities drop out of [alive] but the bet they're in is still this
-  /// one), and so [pot] can be computed after some have already busted.
+  /// on-hook set) so a settings rebuild can tell "the same bet, still
+  /// running" apart from "the configured participants actually changed",
+  /// and so [pot] stays computable once some participants are already off
+  /// the hook.
   final Set<String> originalParticipants;
   final int buyInPerPlayer;
-  final Set<String> _alive;
+  final Set<String> _onHook;
 
-  /// Identities (not seat ids — see [StandUpSettings.participantIds]) still
-  /// un-busted in the side bet.
-  Set<String> get alive => Set.unmodifiable(_alive);
+  /// Identities still on the hook — haven't won a hand since the bet started.
+  /// Empty once [isResolved] and nobody's left un-won (the rare simultaneous
+  /// finish), otherwise holds exactly the one [loser] once resolved.
+  Set<String> get onHook => Set.unmodifiable(_onHook);
 
-  bool get isResolved => _alive.length <= 1;
+  /// Settled: at most one participant is still on the hook.
+  bool get isResolved => _onHook.length <= 1;
 
-  /// The winner once resolved, or null while two or more are still alive.
-  String? get winner => isResolved ? _alive.firstOrNull : null;
+  /// The identity who never won a hand before the bet settled, or null if
+  /// everyone had already won one (nobody owes).
+  String? get loser => isResolved ? _onHook.firstOrNull : null;
 
   /// The total side pot, assuming every original participant paid their
   /// buy-in.
   int get pot => buyInPerPlayer * originalParticipants.length;
 
-  /// Marks [identity] as busted for the side bet. No-op once already resolved
-  /// or if [identity] was never a participant.
-  void markBusted(String identity) {
+  /// Takes every identity in [identities] off the hook, as one atomic step —
+  /// no-op entirely if the bet is already settled (a trailing hand can't
+  /// reopen it), otherwise applies the whole batch before [isResolved]/
+  /// [loser] are read again. Batched rather than one call per winner so that
+  /// when the *last two* on-hook participants chop a pot together in the
+  /// same hand, both are credited with the win simultaneously — processing
+  /// them one at a time would settle the bet after the first (now only one
+  /// is left on the hook) and then silently refuse the second's win,
+  /// wrongly leaving them as "the loser" despite having won the same hand.
+  void markWonThisHand(Iterable<String> identities) {
     if (isResolved) return;
-    _alive.remove(identity);
+    _onHook.removeAll(identities);
   }
+
+  /// Sugar for [markWonThisHand] with a single identity.
+  void markWon(String identity) => markWonThisHand({identity});
 }
 
 extension LocalGameRepositoryVariants on LocalGameRepository {
@@ -52,51 +75,10 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
   /// table rebuilding any deciders.
   DecisionPolicy _wrapForVariants(DecisionPolicy inner, String playerId) {
     var decider = inner;
-    if (config.variants.standUp.enabled) {
-      decider = IcmAdjustedDecider(
-        decider,
-        _standUpContextFor,
-        // Busting a stand-up side bet early isn't a skill a rec is missing —
-        // it's survival instinct, the same split `IcmAdjustedDecider`
-        // already draws for real tournaments (see its class doc). Only the
-        // universal size-damping/garbage-call-trim pieces apply; no
-        // push/fold chart, no bubble-math folding — those are real ICM
-        // skill, and a side bet on who busts last isn't ICM.
-        icmDiscipline: false,
-      );
-    }
     if (config.variants.sevenDeuce.enabled) {
       decider = SevenDeuceAwareDecider(decider, () => !_isBombPotHand);
     }
     return decider;
-  }
-
-  /// The stand-up side bet's survival pressure for [p] right now, expressed
-  /// as a [TournamentContext] so it can reuse `IcmAdjustedDecider`'s existing
-  /// survival-pressure math rather than a second copy of it. The cash
-  /// sentinel (no pressure at all) whenever [p] isn't a live participant —
-  /// including once the bet has resolved, or the variant is off.
-  TournamentContext _standUpContextFor(PokerGame game, Player p) {
-    final tracker = _standUp;
-    if (tracker == null || tracker.isResolved) return TournamentContext.cash;
-    final identity = _identityOf(p.id);
-    if (identity == null || !tracker.alive.contains(identity)) {
-      return TournamentContext.cash;
-    }
-    final alive = tracker.alive.length;
-    // Peaks at exactly two left (sudden death — busting now hands the other
-    // survivor the side pot outright) and fades as more rivals are still
-    // standing, since any one of *them* busting first is what usually
-    // decides it while the field is still wide.
-    final ladderPressure = alive <= 1 ? 0.0 : (1 / (alive - 1)).clamp(0.0, 1.0);
-    return TournamentContext(
-      stackInBb: game.bigBlind <= 0 ? 100 : p.stack / game.bigBlind,
-      bubbleFactor: 1,
-      playersLeft: alive,
-      paidPlaces: 0,
-      inMoney: true,
-      ladderPressure: ladderPressure,
-    );
   }
 
   /// Resolves the straddle/bomb-pot shape of the *next* hand and tells
@@ -188,61 +170,143 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
   /// doesn't wipe an in-progress side bet.
   void _syncStandUp() {
     final s = config.variants.standUp;
-    if (!s.enabled || s.participantIds.length < 2) {
+    if (!s.enabled) {
+      _standUp = null;
+      return;
+    }
+    // Settings persist `participantIds` across the whole session, but a
+    // replaced seat's old identity has no seat left to show a checkbox for
+    // (the picker only lists *current* seats) — with nothing ever pruning
+    // it, every reseat silently left one more stale identity stuck in the
+    // saved set forever, so the total could climb well past the actual
+    // number of seats at the table (seen: "11 of 19 still on the hook" on a
+    // 10-handed table). Only identities actually seated right now ever
+    // count, here, regardless of what's been accumulated in settings.
+    final seatedIdentities = <String>{
+      for (final p in _game?.players ?? const <Player>[])
+        if (_identityOf(p.id) != null) _identityOf(p.id)!,
+    };
+    final participants = s.participantIds.intersection(seatedIdentities);
+    if (participants.length < 2) {
       _standUp = null;
       return;
     }
     final current = _standUp;
     final sameParticipants = current != null &&
-        current.originalParticipants.length == s.participantIds.length &&
-        current.originalParticipants.containsAll(s.participantIds);
+        current.originalParticipants.length == participants.length &&
+        current.originalParticipants.containsAll(participants);
     if (!sameParticipants) {
       _standUp = StandUpTracker(
-        s.participantIds,
+        participants,
         s.buyInMultiplier * config.bigBlind,
       );
     }
   }
 
-  /// Checks every seat's chip stack after a hand settles and, for anyone in
-  /// the stand-up side bet who just hit zero for the first time, marks them
-  /// busted — *before* any reload/replace UI can give that seat a fresh
-  /// stack, since the side bet cares about the first time it happened, not
-  /// whether the table's reload rule lets them keep playing afterward.
-  void _checkStandUpBusts(PokerGame game) {
+  /// Checks a finished hand's results for any stand-up participant still on
+  /// the hook who just won it, and takes them off — permanently, whether or
+  /// not they later bust. Chip stacks (busting, reloading, getting replaced)
+  /// never factor in here at all: the hook is purely about having won a
+  /// hand, which is exactly what makes a bust-without-rebuy stay on the hook
+  /// forever (no seat left to win another hand under that identity) while a
+  /// rebuy keeps the door open.
+  void _updateStandUpHook(PokerGame game) {
     final tracker = _standUp;
     if (tracker == null || tracker.isResolved) return;
-    for (final p in game.players) {
-      final identity = _identityOf(p.id);
-      if (identity == null || !tracker.alive.contains(identity)) continue;
-      if (p.stack == 0) {
-        tracker.markBusted(identity);
-        game.log.add('${p.name} stands up — out of the side bet.');
-      }
+    // Collect every genuine winner (see the `netWon` note below) *before*
+    // touching the tracker, then apply them all in one batch — see
+    // `markWonThisHand`'s doc for why a last-two chop needs this instead of
+    // one `markWon` call per winner.
+    final winners = <Player>[];
+    for (final r in game.results) {
+      // `amountWon` includes a player's own uncalled over-bet coming back
+      // (see `HandResult.uncalledReturn`) — a bigger stack that covers an
+      // all-in opponent and loses still gets `amountWon > 0` purely from
+      // the excess of their own bet the short stack couldn't match, with
+      // zero chips actually won from anyone. `netWon` (amountWon minus that
+      // returned excess) is the real "did they win chips from an opponent"
+      // signal — using `amountWon` here was taking the stand-up badge off
+      // the covering player merely for not losing their whole stack, not
+      // for having won the hand.
+      if (r.netWon <= 0) continue;
+      final identity = _identityOf(r.player.id);
+      if (identity == null || !tracker.onHook.contains(identity)) continue;
+      winners.add(r.player);
     }
-    if (tracker.isResolved && tracker.winner != null) {
-      final winnerName =
-          game.players.where((p) => p.id == tracker.winner).firstOrNull?.name ??
-              tracker.winner!;
-      game.log.add('$winnerName wins the stand-up side bet: ${tracker.pot}.');
+    if (winners.isEmpty) return;
+    for (final p in winners) {
+      game.log.add('${p.name} is off the hook for the stand-up game.');
     }
+    tracker.markWonThisHand(winners.map((p) => _identityOf(p.id)!));
+    // Settle for real, once, the hand it actually resolves — not a line
+    // that would otherwise just keep re-logging "still on the hook" forever
+    // if nothing ever checked for the game being over.
+    if (tracker.isResolved) _settleStandUp(game, tracker);
+  }
+
+  /// Pays the stand-up bet out of the loser's actual stack the moment it
+  /// settles: `buyInPerPlayer` from the loser to each other original
+  /// participant still seated at the table. Forces however many rebuys it
+  /// takes if the loser's stack can't cover it — the bet is on who never
+  /// wins a hand, not on who happens to have the chips when it's decided.
+  /// No-op (besides the "nobody owes" log line) if everyone won at once
+  /// ([StandUpTracker.loser] null), or if the loser or every winner has
+  /// since left the table entirely (should not happen — `_syncStandUp`
+  /// only ever tracks currently-seated identities — but chip movement gets
+  /// the defensive check anyway since it's real money moving).
+  void _settleStandUp(PokerGame game, StandUpTracker tracker) {
+    final loserIdentity = tracker.loser;
+    if (loserIdentity == null) {
+      game.log.add('Stand-up settled — everyone won a hand, nobody owes.');
+      return;
+    }
+    final loser =
+        game.players.where((p) => _identityOf(p.id) == loserIdentity).firstOrNull;
+    if (loser == null) return;
+    final winners = [
+      for (final id in tracker.originalParticipants)
+        if (id != loserIdentity)
+          game.players.where((p) => _identityOf(p.id) == id).firstOrNull,
+    ].whereType<Player>().toList();
+    if (winners.isEmpty) return;
+
+    final owed = tracker.buyInPerPlayer * winners.length;
+    while (loser.stack < owed) {
+      loser.stack += config.startingStack;
+      game.log.add(
+        '${loser.name} is forced to rebuy to cover the stand-up payout.',
+      );
+    }
+    loser.stack -= owed;
+    for (final w in winners) {
+      w.stack += tracker.buyInPerPlayer;
+    }
+    game.log.add(
+      '${loser.name} never won a hand — pays out $owed '
+      '(${tracker.buyInPerPlayer} each to '
+      '${winners.map((w) => w.name).join(', ')}).',
+    );
   }
 
   /// A one-line status for the table's standing-order display — null when
-  /// the variant is off. Resolved shows the winner and the pot; otherwise the
-  /// count still standing and the buy-in, so the table always knows the
-  /// stakes without opening the variants dialog.
+  /// the variant is off.
   String? get standUpSummaryText {
     final tracker = _standUp;
     if (tracker == null) return null;
     if (tracker.isResolved) {
-      final winnerSeat = _game?.players
-          .where((p) => _identityOf(p.id) == tracker.winner)
-          .firstOrNull;
-      return 'Stand-up: ${winnerSeat?.name ?? tracker.winner} wins ${tracker.pot}.';
+      final loserId = tracker.loser;
+      final loser = loserId == null
+          ? null
+          : _game?.players.where((p) => _identityOf(p.id) == loserId).firstOrNull;
+      if (loser == null) {
+        return 'Stand-up: settled — everyone won a hand, nobody owed.';
+      }
+      final winnerCount = tracker.originalParticipants.length - 1;
+      return 'Stand-up: settled — ${loser.name} paid out '
+          '${tracker.buyInPerPlayer * winnerCount}.';
     }
-    return 'Stand-up: ${tracker.alive.length} of '
-        '${tracker.originalParticipants.length} still in — '
+    return 'Stand-up: ${tracker.onHook.length} of '
+        '${tracker.originalParticipants.length} still on the hook — '
         '${tracker.buyInPerPlayer} each.';
   }
 

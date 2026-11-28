@@ -35,9 +35,14 @@ extension LocalGameRepositorySnapshot on LocalGameRepository {
     straddleDeclaredNextHand: _humanWantsStraddleNextHand,
     canForceBombPot: config.variants.bombPot.enabled,
     standUpSummary: standUpSummaryText,
+    // No badges once the bet is settled (at most one on-hook) — that lone
+    // remaining identity is the decided loser, not still "in suspense", so
+    // leaving their badge up read as the game endlessly continuing with
+    // only them marked instead of actually being over.
     standUpSeatIds: {
-      for (final p in _game!.players)
-        if (_standUp?.alive.contains(_identityOf(p.id)) ?? false) p.id,
+      if (_standUp != null && !_standUp!.isResolved)
+        for (final p in _game!.players)
+          if (_standUp!.onHook.contains(_identityOf(p.id))) p.id,
     },
   );
 }

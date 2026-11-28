@@ -32,7 +32,7 @@ import 'package:monte/features/eval_history/data/file_eval_history_store.dart';
 import 'package:monte/features/tournament/data/tournament_result_store.dart';
 import 'package:monte/features/eval_history/presentation/auto_tune_job.dart';
 import 'package:monte/features/eval_history/presentation/eval_history_provider.dart';
-import 'package:monte/features/table/presentation/widgets/new_game_dialog.dart';
+import 'package:monte/core/presentation/new_game_dialog.dart';
 import 'package:monte/features/table/presentation/widgets/change_player_dialog.dart';
 import 'package:monte/features/table/presentation/widgets/game_variants_screen.dart';
 
@@ -225,7 +225,20 @@ class _GamePageState extends ConsumerState<GamePage> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => GameVariantsScreen(
-          currentSeats: {for (final s in snapshot.seats) s.id: s.name},
+          // Keyed by stable identity ('human', or a named bot's profile id —
+          // the same identity `OpponentStatsService`/reads use), not seat id:
+          // `StandUpTracker` tracks participants by identity so a replaced
+          // seat can't hand off someone else's hook status, so the picker
+          // has to store the same thing it'll actually be matched against.
+          // A generic bot with no catalog profile has no stable identity to
+          // track across a reseat, so it's left out of the picker entirely.
+          currentSeats: {
+            for (final s in snapshot.seats)
+              if (s.isHuman)
+                'human': s.name
+              else if (s.profileId != null)
+                s.profileId!: s.name,
+          },
         ),
       ),
     );

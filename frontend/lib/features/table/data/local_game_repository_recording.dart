@@ -147,7 +147,7 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
     // the hand's own poker economics. Never during evaluation runs.
     if (!_evaluating) {
       _payoutSevenDeuceBounty(game);
-      _checkStandUpBusts(game);
+      _updateStandUpHook(game);
     }
     _recPlayers = [];
     _recActions = [];
