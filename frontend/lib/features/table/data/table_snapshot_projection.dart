@@ -52,7 +52,7 @@ TableSnapshot projectTableSnapshot(
     final reveal = p.isHuman || revealAll || (showdownHappened && p.inHand);
     String? label;
     if (reveal && p.inHand && game.board.length == 5 && p.hole.length == 2) {
-      label = HandEvaluator.evaluate([...p.hole, ...game.board]).rank.label;
+      label = HandEvaluator.evaluate([...p.hole, ...game.board]).description;
     }
     seats.add(
       SeatView(

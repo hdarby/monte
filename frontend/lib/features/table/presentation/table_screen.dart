@@ -388,7 +388,8 @@ class _TableScreenState extends State<TableScreen> {
     final String text;
     if (winners.length == 1) {
       final w = winners.first;
-      text = '${w.name} ${chop ? 'chops' : 'wins'} ${net(w.wonNet)}';
+      final withHand = w.handLabel == null ? '' : ' with ${w.handLabel}';
+      text = '${w.name} ${chop ? 'chops' : 'wins'} ${net(w.wonNet)}$withHand';
     } else {
       final parts = winners
           .map((w) => '${w.name} ${net(w.wonNet)}')
@@ -584,26 +585,46 @@ class _TableScreenState extends State<TableScreen> {
     // room for the racetrack inlay between the seats and the board — cards
     // sit right at the rail's inner edge instead of crowding toward the
     // centre.
-    return Alignment(1.0 * math.cos(theta), 1.0 * math.sin(theta));
+    final x = math.cos(theta);
+    // A plain ellipse's y keeps changing noticeably all the way from the
+    // pole to the equator, which on a *wide* table (x-radius much bigger
+    // than y-radius) packs the left/right-side seats close together in
+    // actual pixels — the table is short top-to-bottom, so that's exactly
+    // where the real vertical room runs out first. Top/bottom-centre seats
+    // are fine as-is (their spacing comes from x, which this doesn't touch).
+    //
+    // Reshaping y to `sign(sin θ)·|sin θ|^p` with p < 1 turns the curve into
+    // a stadium rather than a true ellipse: it rises toward ±1 (and stays
+    // there) over a *wider* swing of θ near the top/bottom, and only does
+    // its actual climbing in a *narrower* swing near the sides — so two
+    // adjacent seats that both land near a side pole are pushed further
+    // apart in y than a true ellipse would ever place them, while a seat
+    // already near the top/bottom barely moves (dy/dθ there is small either
+    // way). A smooth function of angle, not a per-seat stagger — every seat
+    // at a given θ always lands in the same place, there's no alternating
+    // up/down between neighbours.
+    const p = 0.6;
+    final rawY = math.sin(theta);
+    final y = rawY.sign * math.pow(rawY.abs(), p);
+    return Alignment(x, y.clamp(-1.0, 1.0));
   }
 
   /// How much to shrink each seat's card so adjacent seats never overlap.
   ///
-  /// Seats sit at a fixed ellipse radius regardless of [total] — more seats
-  /// means a smaller angular gap between adjacent centres at that same
-  /// radius, so a card at its natural (6-handed-or-fewer) size genuinely
-  /// overlapped its neighbour at 8-9 handed. Reasoned, not measured off an
-  /// exact chord length (the actual felt size varies by device), so this
-  /// errs toward shrinking a little early rather than cutting it exactly to
-  /// the overlap point.
+  /// [_seatAlignment]'s stadium-shaped seat ring already recovers most of
+  /// the room that used to force a hard shrink at 7-9 handed — the seats
+  /// that actually run short on space are specifically the ones wrapping
+  /// around the left/right ends at 9-10 handed, so this only tapers there,
+  /// and modestly (at most ~18% off that baseline). The flat 0.9 on top is
+  /// a straight size preference, not a spacing fix — confirmed good at
+  /// every seat count before this was added.
   double _seatScale(int total) {
-    // Pushing seats out to the rail (see `_seatAlignment`) opened up more
-    // room between adjacent cards at the same angular gap, so the 7+ cases
-    // don't need to shrink as aggressively as when seats sat closer in.
-    // Bumped 10% across the board on top of that.
-    if (total <= 6) return 1.1;
-    if (total <= 8) return 1.012;
-    return 0.902;
+    final base = total <= 8
+        ? 1.1
+        : total == 9
+        ? 1.0
+        : 0.9; // 10-handed
+    return base * 0.9;
   }
 
   /// The same idea as [_seatScale], for the action bar's controls — much

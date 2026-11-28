@@ -55,7 +55,56 @@ class HandValue implements Comparable<HandValue> {
 
   @override
   String toString() => '${rank.label} $tiebreakers';
+
+  /// A spoken-style description including the deciding rank(s), e.g. "Ace
+  /// high flush", "10 high straight", "Trip 3s", "Kings full of 3s".
+  String get description {
+    final t = tiebreakers;
+    switch (rank) {
+      case HandRank.highCard:
+        return '${_rankWord(t[0])} high';
+      case HandRank.pair:
+        return 'Pair of ${_rankPlural(t[0])}';
+      case HandRank.twoPair:
+        return 'Two pair, ${_rankPlural(t[0])} and ${_rankPlural(t[1])}';
+      case HandRank.threeOfAKind:
+        return 'Trip ${_rankPlural(t[0])}';
+      case HandRank.straight:
+        return '${_rankWord(t[0])} high straight';
+      case HandRank.flush:
+        return '${_rankWord(t[0])} high flush';
+      case HandRank.fullHouse:
+        return '${_rankPlural(t[0])} full of ${_rankPlural(t[1])}';
+      case HandRank.fourOfAKind:
+        return 'Quad ${_rankPlural(t[0])}';
+      case HandRank.straightFlush:
+        return t[0] == Rank.ace.value
+            ? 'Royal flush'
+            : '${_rankWord(t[0])} high straight flush';
+    }
+  }
 }
+
+/// The spoken word for a rank value, e.g. "Ace", "King", "10", "Deuce".
+String _rankWord(int value) => switch (value) {
+  14 => 'Ace',
+  13 => 'King',
+  12 => 'Queen',
+  11 => 'Jack',
+  2 => 'Deuce',
+  _ => '$value',
+};
+
+/// The plural form used for a pair/trips/quads of a rank, e.g. "Aces",
+/// "Deuces", "3s".
+String _rankPlural(int value) => switch (value) {
+  14 => 'Aces',
+  13 => 'Kings',
+  2 => 'Deuces',
+  12 => 'Queens',
+  11 => 'Jacks',
+  _ => '${value}s',
+};
 
 /// Evaluates the best 5-card poker hand from 5, 6, or 7 cards.
 class HandEvaluator {

@@ -396,4 +396,17 @@ final List<PlayerProfile> famousAmateurs = [
         PlayerCharacteristic(id: 'Underbluff_Exploit', proficiency: 0.4),
       ],
       desc: 'The fourth Mizrachi; steady, mixed-game raised, rarely bluffing.'),
+
+  // ---- Vloggers -------------------------------------------------------------
+  _a('A032', 'Leah Hauer', 'Poker_Vlogger',
+      strength: 5, vpip: 0.37, pfr: 0.18, threeBet: 0.04,
+      exploit: 0.45, risk: 1.15, tilt: 0.55,
+      pos: 0.4, potOdds: 0.5, impliedOdds: 0.5,
+      chars: const [
+        PlayerCharacteristic(id: 'Sticky_Showdown', proficiency: 0.6),
+        PlayerCharacteristic(id: 'Tilt_Chase', proficiency: 0.4),
+        PlayerCharacteristic(id: 'Float_And_Take_Away', proficiency: 0.3),
+      ],
+      desc: 'LeahHatesPoker — content-creator streamer, loose and self-aware '
+          'about her own leaks.'),
 ];

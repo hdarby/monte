@@ -609,7 +609,7 @@ class PokerGame {
     for (final p in contenders) {
       log.add(
         '${p.name} shows ${p.hole.map((c) => c.code).join(' ')} '
-        '— ${values[p]!.rank.label}',
+        '— ${values[p]!.description}',
       );
     }
 
@@ -630,7 +630,7 @@ class PokerGame {
       r.player.stack += r.amountWon;
       log.add(
         '${r.player.name} wins ${r.amountWon} '
-        'with ${r.handValue!.rank.label}.',
+        'with ${r.handValue!.description}.',
       );
     }
     _finishHand();
