@@ -104,8 +104,19 @@ void main() {
     // The human jams every hand, so they bust deep in the field fast. When they
     // do, the tournament must finalize promptly (settle by chips) — not grind
     // thousands of unwatched hands — with everyone assigned a place.
+    //
+    // `wsopCircuit` allows rebuys, so busting doesn't go straight to headless
+    // resolution — the controller parks on `canHumanReenter` waiting for a
+    // decision, same as the real UI would show a reentry prompt. Decline it,
+    // or the loop spins forever on `!awaitingHuman` with nothing to advance it
+    // (a real bug this test used to paper over by just timing out at 100k
+    // ticks without ever noticing the tournament wasn't actually progressing).
     var guard = 0;
     while (c.state.status != TournamentStatus.finished && guard++ < 100000) {
+      if (c.canHumanReenter) {
+        await c.declineHumanReentry();
+        continue;
+      }
       if (!c.awaitingHuman) {
         await Future<void>.delayed(Duration.zero);
         continue;

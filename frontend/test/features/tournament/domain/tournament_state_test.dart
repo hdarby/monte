@@ -119,7 +119,9 @@ void main() {
     });
 
     test('freezeouts refuse rebuys', () {
-      final s = _state(n: 4); // standard preset: no rebuys
+      // `standard()` now allows rebuys (maxRebuys: 2) — `turbo()` doesn't set
+      // maxRebuys at all, so it defaults to 0 and is a genuine freezeout.
+      final s = _state(n: 4, structure: TournamentStructure.turbo());
       s.recordBustouts(['p3']);
       expect(s.rebuy('p3', chips: 1000), isFalse);
     });
