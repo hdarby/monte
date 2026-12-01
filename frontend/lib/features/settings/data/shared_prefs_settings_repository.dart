@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/personality.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/features/settings/domain/game_settings.dart';
 import 'package:monte/core/domain/game/game_variant_settings.dart';
 import 'package:monte/features/settings/domain/play_pace.dart';
@@ -22,6 +23,8 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   static const _kSeatBots = 'seat_bots';
   static const _kPlayPace = 'play_pace';
   static const _kVariants = 'game_variants';
+  static const _kAllowRabbitHunt = 'allow_rabbit_hunt';
+  static const _kGameFormat = 'game_format';
 
   @override
   Future<GameSettings> load() async {
@@ -65,6 +68,12 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
       variants: GameVariantSettings.decode(
         prefs.getString(_kVariants) ?? '',
       ),
+      allowRabbitHunt: prefs.getBool(_kAllowRabbitHunt) ?? true,
+      gameFormat: _enumByName(
+        GameFormat.values,
+        prefs.getString(_kGameFormat),
+        GameFormat.holdem,
+      ),
     );
   }
 
@@ -86,6 +95,8 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
     );
     await prefs.setString(_kPlayPace, settings.playPace.name);
     await prefs.setString(_kVariants, settings.variants.encode());
+    await prefs.setBool(_kAllowRabbitHunt, settings.allowRabbitHunt);
+    await prefs.setString(_kGameFormat, settings.gameFormat.name);
   }
 
   /// Resolves a stored enum name back to its value, falling back to [fallback]

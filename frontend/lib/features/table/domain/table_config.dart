@@ -4,6 +4,7 @@ import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/deck.dart';
 import 'package:monte/core/domain/engine/decision_policy.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/features/eval_history/domain/eval_hand.dart';
 import 'package:monte/core/domain/game/game_variant_settings.dart';
@@ -31,6 +32,8 @@ class TableConfig {
     this.playersRemaining,
     this.overrideProfile,
     this.variants = const GameVariantSettings(),
+    this.allowRabbitHunt = true,
+    this.gameFormat = GameFormat.holdem,
   });
 
   /// Total seats including the human. 2 = heads-up, up to 10 for a full table.
@@ -106,6 +109,15 @@ class TableConfig {
   /// House-rule variants active at this table (bomb pots, straddles, the
   /// 7-2 bounty, the stand-up side game).
   final GameVariantSettings variants;
+
+  /// Whether the player may opt in, per hand, to rabbit hunt (see the rest of
+  /// the board after folding). The settings-level kill switch — when off,
+  /// [LocalGameRepository.setRabbitHuntConsent] is a no-op regardless of what
+  /// the player checks.
+  final bool allowRabbitHunt;
+
+  /// Which variant(s) the table plays — Hold'em, PLO, or an alternating mix.
+  final GameFormat gameFormat;
 
   /// Smallest and largest supported table sizes.
   static const int minPlayers = 2;

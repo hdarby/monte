@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:monte/core/domain/engine/card.dart' as poker;
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/presentation/money_format.dart';
@@ -55,9 +56,40 @@ class CommunityBoard extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (snapshot.rabbitHuntBoard != null) ...[
+          const SizedBox(height: 10),
+          _rabbitHunt(snapshot.rabbitHuntBoard!),
+        ],
       ],
     );
   }
+
+  /// What the board would have been, shown small and separate from the real
+  /// (shorter) board above — never mistakeable for cards that actually came.
+  Widget _rabbitHunt(List<String> codes) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        'RABBIT HUNT',
+        style: TextStyle(
+          color: AppTheme.gold.withValues(alpha: 0.8),
+          letterSpacing: 2,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < codes.length; i++) ...[
+            PlayingCardWidget(card: poker.Card.fromCode(codes[i]), width: 32),
+            if (i < codes.length - 1) const SizedBox(width: 4),
+          ],
+        ],
+      ),
+    ],
+  );
 
   Widget _placeholder() => Container(
     width: 64,

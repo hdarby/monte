@@ -376,13 +376,15 @@ class _PlayerSeatState extends State<PlayerSeat> {
               denominations: denominations,
               minDenomination: chipUnit,
               maxHeight: compact ? 22 : 32,
-              // Width budget: the stack draws `maxColumns` columns of
-              // `chipWidth + 2` (1px padding a side), and must stay inside
-              // `_contentWidth` or it overflows the seat. At 7 columns that is
-              // 7x14 = 98 of 124 normally, and 7x10 = 70 of 72 compact — which
-              // is why the compact chip is 8 wide rather than 9.
-              chipWidth: compact ? 8 : 12,
-              chipHeight: compact ? 2.6 : 3.2,
+              // `maxWidth` is the real width budget (`_contentWidth`) — the
+              // view only compresses columns into overlap once it actually
+              // needs to, so most stacks show every chip at full size and
+              // only a 7-column monster pays for it in overlap. That's what
+              // lets the chip itself be this much bigger than a layout that
+              // had to hold seven full-width columns at once.
+              maxWidth: _contentWidth,
+              chipWidth: compact ? 14 : 20,
+              chipHeight: compact ? 3.0 : 3.8,
             ),
           ],
           const SizedBox(height: 2),
@@ -572,16 +574,23 @@ class _PlayerSeatState extends State<PlayerSeat> {
   Widget _cards() {
     final faceDown = seat.holeCards == null;
     final cards = seat.holeCards ?? const [];
+    // Hold'em is 2 cards at the seat's normal width, sized into its layout
+    // budget (`_contentWidth` and everything keyed off it). Omaha's 4 don't
+    // get their own wider seat — they're scaled down to roughly the same
+    // total footprint instead, so a PLO table doesn't need a second,
+    // differently-sized seat layout throughout the rest of this widget.
+    final count = cards.isEmpty ? 2 : cards.length;
+    final width = count <= 2 ? _cardWidth : _cardWidth * 2 / count;
     final cardsWidget = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < 2; i++) ...[
+        for (var i = 0; i < count; i++) ...[
           PlayingCardWidget(
             card: faceDown ? null : (i < cards.length ? cards[i] : null),
             faceDown: faceDown,
-            width: _cardWidth,
+            width: width,
           ),
-          if (i == 0) const SizedBox(width: 4),
+          if (i < count - 1) SizedBox(width: count <= 2 ? 4 : 2),
         ],
       ],
     );

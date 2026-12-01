@@ -1,7 +1,6 @@
 import 'package:monte/core/domain/ai/player_kind.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/game.dart';
-import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 
 /// Projects a live [PokerGame] into the flat, serializable [TableSnapshot] the UI
@@ -39,6 +38,9 @@ TableSnapshot projectTableSnapshot(
   bool canForceBombPot = false,
   String? standUpSummary,
   Set<String> standUpSeatIds = const {},
+  bool canRabbitHunt = false,
+  bool rabbitHuntConsented = false,
+  List<String>? rabbitHuntBoard,
 }) {
   final showdownHappened = game.results.any((r) => r.handValue != null);
   final wonByPlayer = {for (final r in game.results) r.player: r.netWon};
@@ -51,8 +53,11 @@ TableSnapshot projectTableSnapshot(
     final p = game.players[i];
     final reveal = p.isHuman || revealAll || (showdownHappened && p.inHand);
     String? label;
-    if (reveal && p.inHand && game.board.length == 5 && p.hole.length == 2) {
-      label = HandEvaluator.evaluate([...p.hole, ...game.board]).description;
+    if (reveal &&
+        p.inHand &&
+        game.board.length == 5 &&
+        p.hole.length == game.gameType.holeCards) {
+      label = game.evaluateHole(p.hole).description;
     }
     seats.add(
       SeatView(
@@ -146,6 +151,9 @@ TableSnapshot projectTableSnapshot(
     straddleDeclaredNextHand: straddleDeclaredNextHand,
     canForceBombPot: canForceBombPot,
     standUpSummary: standUpSummary,
+    canRabbitHunt: canRabbitHunt,
+    rabbitHuntConsented: rabbitHuntConsented,
+    rabbitHuntBoard: rabbitHuntBoard,
   );
 }
 

@@ -28,6 +28,12 @@ class Deck {
   /// Cards remaining to be dealt.
   int get remaining => _cards.length;
 
+  /// The cards still to come, in deal order (first element dealt next) —
+  /// a read-only look that never deals or mutates anything. Lets "rabbit
+  /// hunting" show what the rest of the board *would* have been without
+  /// ever touching the real deal order for any other seat still in the hand.
+  List<Card> peekRemaining() => _cards.reversed.toList();
+
   /// A copy that preserves the exact remaining cards and their deal order, so a
   /// cloned game deals identically. Randomness is independent — no reshuffle
   /// occurs during forward simulation, so this never diverges.

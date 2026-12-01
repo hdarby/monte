@@ -16,7 +16,9 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
       }
     }
     _syncStandUp();
+    _rabbitHuntConsent = false; // opt-in is per hand, never carried over
 
+    game.gameType = _formatSchedule.current;
     final plan = _planVariantHand(game);
     game.startHand(
       bombPot: plan.bombPot,
@@ -24,11 +26,14 @@ extension LocalGameRepositoryRecording on LocalGameRepository {
       straddlePlayerId: plan.straddlePlayerId,
       straddleAmount: plan.straddleAmount,
     );
+    _formatSchedule.recordHandDealt(
+      game.players.where((p) => p.hole.isNotEmpty).length,
+    );
     _handCounter++;
     _recActions = [];
     _recPlayers = [
       for (final p in game.players)
-        if (p.hole.length == 2)
+        if (p.hole.length == game.gameType.holeCards)
           HandPlayer(
             id: p.id,
             name: p.name,

@@ -227,6 +227,9 @@ class TableSnapshot {
     this.straddleDeclaredNextHand = false,
     this.canForceBombPot = false,
     this.standUpSummary,
+    this.canRabbitHunt = false,
+    this.rabbitHuntConsented = false,
+    this.rabbitHuntBoard,
   });
 
   final List<SeatView> seats;
@@ -273,6 +276,21 @@ class TableSnapshot {
   /// A one-line status for the stand-up side game ("Stand-up: 3 of 5 still
   /// in, 400 each"), or null when the variant is off.
   final String? standUpSummary;
+
+  /// Whether the player may currently check the "rabbit hunt" box — settings
+  /// allow it, this isn't an all-bots/eval table, and a hand is in progress
+  /// (the box is only meaningful before the hand it applies to ends).
+  final bool canRabbitHunt;
+
+  /// Whether the player has checked that box for the hand in progress (or
+  /// just finished). Per-hand; resets to false every new deal.
+  final bool rabbitHuntConsented;
+
+  /// The rest of the board the player never saw, revealed once the hand is
+  /// over — only when they opted in *this hand* and there was still
+  /// something left to deal. Card codes, in deal order (flop, then turn,
+  /// then river, whichever didn't already happen).
+  final List<String>? rabbitHuntBoard;
 
   bool get isHumanTurn => actionContext != null;
 

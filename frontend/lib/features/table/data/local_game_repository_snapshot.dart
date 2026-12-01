@@ -44,5 +44,8 @@ extension LocalGameRepositorySnapshot on LocalGameRepository {
         for (final p in _game!.players)
           if (_standUp!.onHook.contains(_identityOf(p.id))) p.id,
     },
+    canRabbitHunt: config.allowRabbitHunt && !config.allBots && !_game!.isHandOver,
+    rabbitHuntConsented: _rabbitHuntConsent,
+    rabbitHuntBoard: _rabbitHuntBoard,
   );
 }

@@ -31,6 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late List<BotSpec> _specs;
   late PlayPace _playPace;
   late bool _animateCardDeal;
+  late bool _allowRabbitHunt;
   late GameSettings _initial;
   final _sbController = TextEditingController();
   final _bbController = TextEditingController();
@@ -57,6 +58,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _specs = settings.seatBotsFor(settings.botSeatCount);
     _playPace = settings.playPace;
     _animateCardDeal = settings.animateCardDeal;
+    _allowRabbitHunt = settings.allowRabbitHunt;
     _sbController.text = '${settings.smallBlind}';
     _bbController.text = '${settings.bigBlind}';
     _stackController.text = '${settings.startingStack}';
@@ -98,9 +100,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       explainer: 'Every bot seat needs a named personality — pick one for '
           'each seat you just added.',
       confirmLabel: 'Confirm',
+      askGameFormat: false,
     );
     if (!mounted) return;
-    setState(() => _specs = chosen ?? BotLineupEditor.ensureProfiles(_specs));
+    setState(
+      () => _specs = chosen?.specs ?? BotLineupEditor.ensureProfiles(_specs),
+    );
   }
 
   @override
@@ -381,6 +386,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           style: TextStyle(color: Colors.white54),
                         ),
                       ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: AppTheme.gold,
+                        value: _allowRabbitHunt,
+                        onChanged: (v) => setState(() => _allowRabbitHunt = v),
+                        title: const Text('Allow rabbit hunting'),
+                        subtitle: const Text(
+                          "Lets you check a box during a hand to see the rest "
+                          "of the board after folding. Off disables it "
+                          "entirely — real learning doesn't happen when every "
+                          "fold gets second-guessed against a card nobody "
+                          "acted on.",
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       const Divider(color: Colors.white12),
                       const SizedBox(height: 12),
@@ -622,6 +642,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       seatBots: _specs,
                       playPace: _playPace,
                       animateCardDeal: _animateCardDeal,
+                      allowRabbitHunt: _allowRabbitHunt,
                     ),
                   );
               await _applyNameChange();

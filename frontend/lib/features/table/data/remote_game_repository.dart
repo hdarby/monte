@@ -2,6 +2,7 @@ import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/actions.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/features/table/domain/game_repository.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
@@ -47,7 +48,7 @@ class RemoteGameRepository extends GameRepository {
   );
 
   @override
-  Future<void> newGameWithBots(List<BotSpec> bots) =>
+  Future<void> newGameWithBots(List<BotSpec> bots, {GameFormat? gameFormat}) =>
       throw UnimplementedError();
 
   @override
@@ -90,4 +91,7 @@ class RemoteGameRepository extends GameRepository {
 
   @override
   void forceBombPotNextHand() => throw UnimplementedError();
+
+  @override
+  void setRabbitHuntConsent(bool value) => throw UnimplementedError();
 }

@@ -2,6 +2,7 @@ import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/actions.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 
@@ -37,7 +38,10 @@ abstract class GameRepository {
   /// Starts a brand-new game where each bot seat is given the behavior model
   /// (brain + style) at the matching index in [bots] (seat order, excluding the
   /// human). Seats past the end fall back to the table's defaults.
-  Future<void> newGameWithBots(List<BotSpec> bots);
+  ///
+  /// [gameFormat], when given, overrides the persisted settings default for
+  /// this game only (what the New Game dialog's variant picker chose).
+  Future<void> newGameWithBots(List<BotSpec> bots, {GameFormat? gameFormat});
 
   /// Deals the next hand at the existing table.
   Future<void> startNextHand();
@@ -99,4 +103,11 @@ abstract class GameRepository {
   /// configured trigger — the table's manual "Deal bomb pot" button. Only
   /// meaningful when the bomb-pot variant is on.
   void forceBombPotNextHand();
+
+  /// Records the player's live, per-hand opt-in to rabbit hunt (see the rest
+  /// of the board after folding). A no-op once the hand it applies to has
+  /// already ended, or when the settings-level toggle has the feature off —
+  /// either way, this only ever records *intent*; nothing is revealed until
+  /// the hand is over (see [TableSnapshot.rabbitHuntBoard]).
+  void setRabbitHuntConsent(bool value);
 }

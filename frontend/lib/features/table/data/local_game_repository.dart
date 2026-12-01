@@ -19,6 +19,7 @@ import 'package:monte/core/domain/decision_clock.dart';
 import 'package:monte/core/domain/engine/actions.dart';
 import 'package:monte/core/domain/engine/card.dart';
 import 'package:monte/core/domain/engine/decision_policy.dart';
+import 'package:monte/core/domain/engine/game_format_schedule.dart';
 import 'package:monte/core/domain/game/game_variant_settings.dart';
 import 'package:monte/core/domain/engine/game.dart';
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
@@ -57,6 +58,39 @@ class LocalGameRepository extends GameRepository {
 
   /// The human's decisions this hand, with the coach's verdict on each.
   List<EvalDecision> _recDecisions = [];
+
+  /// Whether the player has opted in to rabbit hunting *this hand* — reset to
+  /// false every time a new hand is dealt (see [_beginHand]), never carried
+  /// over. Only ever acted on once the hand is over (see [_rabbitHuntBoard]);
+  /// setting it mid-hand records intent, it does not reveal anything.
+  bool _rabbitHuntConsent = false;
+
+  /// What the board would have been, once the hand is over and the player
+  /// opted in this hand — null otherwise (including: settings disabled it,
+  /// the player never checked the box, or the hand reached the river for
+  /// real and there's nothing left to show).
+  List<String>? get _rabbitHuntBoard {
+    final game = _game;
+    if (game == null ||
+        !game.isHandOver ||
+        !_rabbitHuntConsent ||
+        !config.allowRabbitHunt) {
+      return null;
+    }
+    return game.rabbitHunt()?.map((c) => c.code).toList();
+  }
+
+  /// Records the player's per-hand opt-in. A no-op once the hand is already
+  /// over (the box only ever means something *during* the hand it's checked
+  /// in) or when settings have the feature switched off entirely.
+  @override
+  void setRabbitHuntConsent(bool value) {
+    if (!config.allowRabbitHunt) return;
+    final game = _game;
+    if (game == null || game.isHandOver) return;
+    _rabbitHuntConsent = value;
+    _publish();
+  }
 
   final TableConfig config;
 
@@ -126,6 +160,18 @@ class LocalGameRepository extends GameRepository {
   PokerGame? _game;
   bool _botsRunning = false;
   bool _disposed = false;
+
+  /// Decides which [GameType] the next hand deals, under [config.gameFormat]
+  /// — static for a single-variant table, alternating orbits for a mixed
+  /// one. Rebuilt whenever a new table is created (see [_createGame]) so a
+  /// mixed table always restarts its count from a fresh Hold'em orbit.
+  GameFormatSchedule _formatSchedule = GameFormatSchedule(GameFormat.holdem);
+
+  /// Set by [newGameWithBots] when the New Game dialog asked (and the player
+  /// chose something other than the persisted default) — takes priority over
+  /// [config.gameFormat] for the game this builds, until overridden again or
+  /// the repository itself is rebuilt from fresh settings.
+  GameFormat? _gameFormatOverride;
 
   /// The shot clock for this sitting. One instance for the session, not per
   /// hand — its time bank is a session-wide resource.
@@ -244,11 +290,13 @@ class LocalGameRepository extends GameRepository {
       for (var i = 0; i < config.botCount; i++)
         Player(id: 'bot_$i', name: botNames[i], stack: config.startingStack),
     ];
+    _formatSchedule = GameFormatSchedule(_gameFormatOverride ?? config.gameFormat);
     _game = PokerGame(
       players: players,
       smallBlind: config.smallBlind,
       bigBlind: config.bigBlind,
       rotateButton: _rotateButton,
+      gameType: _formatSchedule.current,
       deck: config.deckBuilder?.call(),
     );
 
@@ -402,8 +450,9 @@ class LocalGameRepository extends GameRepository {
   }
 
   @override
-  Future<void> newGameWithBots(List<BotSpec> bots) async {
+  Future<void> newGameWithBots(List<BotSpec> bots, {GameFormat? gameFormat}) async {
     _seatBots = List.of(bots);
+    if (gameFormat != null) _gameFormatOverride = gameFormat;
     await newGame();
   }
 

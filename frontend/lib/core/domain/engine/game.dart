@@ -1,8 +1,11 @@
 import 'package:monte/core/domain/engine/actions.dart';
 import 'package:monte/core/domain/engine/card.dart';
 import 'package:monte/core/domain/engine/deck.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/core/domain/engine/player.dart';
+
+export 'package:monte/core/domain/engine/game_type.dart';
 
 /// The streets of a Texas Hold'em hand.
 enum BettingRound {
@@ -73,6 +76,7 @@ class PokerGame {
     this.ante = 0,
     this.chipUnit = 1,
     this.rotateButton = true,
+    this.gameType = GameType.holdem,
     Deck? deck,
   })  : assert(chipUnit >= 1),
         _deck = deck ?? Deck();
@@ -80,6 +84,18 @@ class PokerGame {
   final List<Player> players;
   final int smallBlind;
   final int bigBlind;
+
+  /// Which variant this hand is — Hold'em or Pot-Limit Omaha. Governs hole
+  /// card count, showdown evaluation (free best-5-of-7 vs Omaha's exactly-2-
+  /// from-hole), and the betting cap (no-limit vs pot-limit).
+  ///
+  /// Mutable, not a per-game constant: a single [PokerGame] instance is
+  /// reused hand after hand (see `startHand`), and a mixed-format table needs
+  /// to change which variant the *next* hand deals without reconstructing
+  /// the whole game (which would drop the live [Player] objects other
+  /// features hold references to). Set this before calling [startHand] for
+  /// the next hand; it takes effect from that deal onward.
+  GameType gameType;
 
   /// Big-blind ante for the table (0 = none). Posted by the big blind as dead
   /// money — it funds the main pot but isn't part of anyone's live bet. Blinds
@@ -154,11 +170,28 @@ class PokerGame {
   /// Smallest total "to" amount for a legal raise (capped by the stack).
   int minRaiseTo(Player p) {
     final target = currentBet + (minRaise == 0 ? bigBlind : minRaise);
-    return target.clamp(0, p.currentBet + p.stack);
+    // Capped at maxRaiseTo too, not just the stack — under a pot-limit cap a
+    // short pot can legally make the "minimum" raise the same as the (smaller)
+    // maximum, i.e. only one raise size is legal at all. Without this, a
+    // pot-limit min bigger than the pot-limit max would hand `.clamp` an
+    // invalid (min > max) range further down in `applyAction`.
+    return target.clamp(0, maxRaiseTo(p));
   }
 
-  /// Largest total "to" amount the player can put out (their entire stack).
-  int maxRaiseTo(Player p) => p.currentBet + p.stack;
+  /// Largest total "to" amount the player can legally put out.
+  ///
+  /// No-limit: their entire stack. Pot-limit (Omaha): capped at the size of
+  /// the pot *after* calling — the standard rule is that a raise can never
+  /// exceed the pot, where the pot for this purpose already includes the
+  /// call the raiser is about to make. [pot] already sums every contribution
+  /// this hand (all streets), so the max raise-to is simply the current bet
+  /// level plus (pot + what it costs this player to call).
+  int maxRaiseTo(Player p) {
+    final allIn = p.currentBet + p.stack;
+    if (gameType.bettingLimit == BettingLimit.noLimit) return allIn;
+    final potLimitTarget = currentBet + pot + callAmount(p);
+    return potLimitTarget.clamp(0, allIn);
+  }
 
   /// The seat that would be the straddle seat (immediately left of the big
   /// blind) if a hand were dealt right now, given the current button and
@@ -210,6 +243,7 @@ class PokerGame {
             ante: ante,
             chipUnit: chipUnit,
             rotateButton: rotateButton,
+            gameType: gameType,
             deck: _deck.copy(),
           )
           .._deadMoney = _deadMoney
@@ -278,8 +312,9 @@ class PokerGame {
       return;
     }
 
-    // Deal two hole cards to everyone with chips.
-    for (var i = 0; i < 2; i++) {
+    // Deal each active player their game's hole-card count (2 for Hold'em,
+    // 4 for Omaha).
+    for (var i = 0; i < gameType.holeCards; i++) {
       for (final p in active) {
         p.hole.add(_deck.deal());
       }
@@ -582,6 +617,39 @@ class PokerGame {
     board.addAll(_deck.dealMany(3));
   }
 
+  /// What the board *would* have been had the hand run to the river —
+  /// "rabbit hunting". Purely a peek: never deals from [_deck] or mutates
+  /// [board].
+  ///
+  /// Asserts [isHandOver]: this exists to satisfy curiosity about a hand
+  /// that's already decided, never to preview a live one. The asserted-off
+  /// (release) build still has no caller that would ever reach this before
+  /// the hand ends — see `LocalGameRepository`'s gate — so this is a second,
+  /// cheap line of defense, not the only one.
+  ///
+  /// Returns only the community cards for the streets that never happened
+  /// (burns are skipped, same as a real rabbit hunt), in deal order. Null
+  /// once the board already reached the river.
+  List<Card>? rabbitHunt() {
+    assert(isHandOver, 'rabbitHunt must never be called before the hand is over');
+    if (board.length >= 5) return null;
+    final upcoming = _deck.peekRemaining();
+    var i = 0;
+    Card next() => upcoming[i++];
+    final extra = <Card>[];
+    if (board.length < 3) {
+      next(); // burn
+      extra.addAll([next(), next(), next()]); // flop
+    }
+    if (board.length < 4) {
+      next(); // burn
+      extra.add(next()); // turn
+    }
+    next(); // burn
+    extra.add(next()); // river
+    return extra;
+  }
+
   void _dealCard() {
     _deck.burn();
     board.add(_deck.deal());
@@ -597,13 +665,23 @@ class PokerGame {
     _finishHand();
   }
 
+  /// Evaluates [hole] against [this.board] according to [gameType] — the
+  /// free best-5-of-7 Hold'em reads, or Omaha's exactly-2-hole rule. The one
+  /// place in the engine that decides who actually wins; callers outside the
+  /// engine that need to show a hand's strength should go through this too
+  /// rather than calling [HandEvaluator] directly, or they'll silently score
+  /// an Omaha hand as if it were Hold'em.
+  HandValue evaluateHole(List<Card> hole) => switch (gameType) {
+    GameType.holdem => HandEvaluator.evaluate([...hole, ...board]),
+    GameType.omahaHi => HandEvaluator.evaluateOmaha(hole, board),
+  };
+
   void _showdown() {
     round = BettingRound.showdown;
 
     final contenders = players.where((p) => p.inHand).toList();
     final values = <Player, HandValue>{
-      for (final p in contenders)
-        p: HandEvaluator.evaluate([...p.hole, ...board]),
+      for (final p in contenders) p: evaluateHole(p.hole),
     };
 
     for (final p in contenders) {

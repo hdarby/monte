@@ -214,17 +214,20 @@ class _HandCard extends StatelessWidget {
 
   Widget _holeCards(HandPlayer p) {
     // Revealed players show their cards; folded/mucked hands stay face-down.
+    // Hold'em deals 2, Omaha 4 — show however many this player was actually
+    // dealt rather than assuming 2 and silently truncating an Omaha hand.
+    final count = p.holeCards.length < 2 ? 2 : p.holeCards.length;
     final faceDown = !p.revealed || p.holeCards.length < 2;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < 2; i++) ...[
+        for (var i = 0; i < count; i++) ...[
           PlayingCardWidget(
             card: faceDown ? null : poker.Card.fromCode(p.holeCards[i]),
             faceDown: faceDown,
             width: 30,
           ),
-          if (i == 0) const SizedBox(width: 3),
+          if (i < count - 1) const SizedBox(width: 3),
         ],
       ],
     );

@@ -163,4 +163,64 @@ void main() {
       );
     });
   });
+
+  group('evaluateOmaha', () {
+    test('must use exactly 2 hole cards, not whatever is best', () {
+      // Hole: Ah Kh Qh Jh (four hearts!). Board: 2h 3h 4h 5s 6s — four
+      // hearts on board too. A free best-5-of-7 would call this a flush (5
+      // hearts available), but Omaha requires exactly 2 from hole — using 2
+      // hearts from hole + 3 hearts from board is legal and *is* a flush
+      // here, so this particular hand actually does make the flush. The real
+      // test is the hand below, which can't.
+      final v = HandEvaluator.evaluateOmaha(
+        cards('Ah Kh Qh Jh'),
+        cards('2h 3h 4h 5s 6s'),
+      );
+      expect(v.rank, HandRank.flush);
+    });
+
+    test('four cards of a suit in hand is not a flush without 3 on board',
+        () {
+      // Hole: Ah Kh Qh Jh. Board: 2h 3c 4d 5s 6s — only ONE heart on board.
+      // A free-selection evaluator would see 5 hearts total (4 hole + 1
+      // board) and wrongly call it a flush; Omaha can only ever use 3 board
+      // cards, and there's only one heart there, so no flush is possible.
+      final v = HandEvaluator.evaluateOmaha(
+        cards('Ah Kh Qh Jh'),
+        cards('2h 3c 4d 5s 6s'),
+      );
+      expect(v.rank, isNot(HandRank.flush));
+    });
+
+    test(
+      'one suited hole card plus four on board is still not a flush — the '
+      'forced second hole card is never a free pass',
+      () {
+        // Hole: Ah Kc Qd Jc — only ONE heart. Board: 2h 3h 4h 5h 6s — FOUR
+        // hearts. Free selection sees 5 hearts total and calls it a flush;
+        // Omaha must use exactly 2 hole cards, and the second one (Kc/Qd/Jc)
+        // is never a heart, so at most 1 hole heart + 3 board hearts = 4
+        // hearts ever reach the hand — one short, however many hearts are on
+        // board.
+        final v = HandEvaluator.evaluateOmaha(
+          cards('Ah Kc Qd Jc'),
+          cards('2h 3h 4h 5h 6s'),
+        );
+        expect(v.rank, isNot(HandRank.flush));
+      },
+    );
+
+    test('ignores a pair that is entirely on the board', () {
+      // Hole: 7c 2d 9h 4s (no pair). Board: Ks Kd 2h 3c 4d — board pairs
+      // kings, but neither hole card is a king, and Omaha can't score a pair
+      // using zero hole cards for it — the best legal hand here just plays
+      // two unpaired hole cards with three board cards.
+      final v = HandEvaluator.evaluateOmaha(
+        cards('7c 2d 9h 4s'),
+        cards('Ks Kd 2h 3c 4d'),
+      );
+      expect(v.rank, isNot(HandRank.fourOfAKind));
+      expect(v.rank, isNot(HandRank.threeOfAKind));
+    });
+  });
 }

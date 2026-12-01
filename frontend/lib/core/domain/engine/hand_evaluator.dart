@@ -128,6 +128,29 @@ class HandEvaluator {
     return best!;
   }
 
+  /// Evaluates an Omaha hand: unlike [evaluate]'s free best-5-of-7, Omaha
+  /// requires using **exactly** 2 of [hole] and **exactly** 3 of [board] — a
+  /// made flush with 4 cards of a suit on board and only one in hand is not a
+  /// flush at all if the hole card doesn't pair with exactly one more board
+  /// card correctly; the rule is enforced here by only ever scoring 2-from-
+  /// hole + 3-from-board combinations, never any other split.
+  ///
+  /// [hole] is normally exactly 4 cards and [board] 3 (flop), 4 (turn) or 5
+  /// (river) — but this only assumes at least 2 and 3 respectively, so it
+  /// also works mid-deal for odds/equity calculations.
+  static HandValue evaluateOmaha(List<Card> hole, List<Card> board) {
+    assert(hole.length >= 2, 'Omaha needs at least 2 hole cards to evaluate');
+    assert(board.length >= 3, 'Omaha needs at least 3 board cards to evaluate');
+    HandValue? best;
+    for (final holePair in _combinations(hole, 2)) {
+      for (final boardThree in _combinations(board, 3)) {
+        final value = _score5([...holePair, ...boardThree]);
+        if (best == null || value > best) best = value;
+      }
+    }
+    return best!;
+  }
+
   /// Scores exactly five cards.
   static HandValue _score5(List<Card> five) {
     final sorted = [...five]..sort((a, b) => b.rank.value - a.rank.value);

@@ -371,11 +371,17 @@ class _GamePageState extends ConsumerState<GamePage> {
       context,
       seatNames: names,
       initial: initial,
+      initialGameFormat: settings.gameFormat,
     );
     if (chosen == null) return; // cancelled
-    setState(() => _seatBots = chosen);
-    await vm.newGameWithBots(chosen);
+    setState(() => _seatBots = chosen.specs);
+    await vm.newGameWithBots(chosen.specs, gameFormat: chosen.gameFormat);
     _persistSeatBots(vm);
+    if (chosen.gameFormat != settings.gameFormat) {
+      await ref
+          .read(settingsControllerProvider.notifier)
+          .save(settings.copyWith(gameFormat: chosen.gameFormat));
+    }
   }
 
   /// Opens the pro/amateur picker for one bot seat and, if the player chooses
@@ -558,6 +564,7 @@ class _GamePageState extends ConsumerState<GamePage> {
               onOpenVariants: () => _openVariants(snapshot),
               onDeclareStraddle: vm.declareStraddleNextHand,
               onForceBombPot: vm.forceBombPotNextHand,
+              onSetRabbitHuntConsent: vm.setRabbitHuntConsent,
               onOpenTournament: _openTournament,
               onOpenCareer: _openCareer,
               onCoach: () => _openCoach(snapshot, settings, vm),

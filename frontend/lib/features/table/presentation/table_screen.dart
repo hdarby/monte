@@ -101,6 +101,7 @@ class TableScreen extends StatefulWidget {
     this.onOpenVariants,
     this.onDeclareStraddle,
     this.onForceBombPot,
+    this.onSetRabbitHuntConsent,
   });
 
   final TableSnapshot snapshot;
@@ -201,6 +202,11 @@ class TableScreen extends StatefulWidget {
   /// [TableSnapshot.canForceBombPot] false, hides the button.
   final VoidCallback? onForceBombPot;
 
+  /// Records the human's opt-in to rabbit hunt *this hand* (see the rest of
+  /// the board after folding, once the hand is over). Null, or
+  /// [TableSnapshot.canRabbitHunt] false, hides the checkbox.
+  final ValueChanged<bool>? onSetRabbitHuntConsent;
+
   @override
   State<TableScreen> createState() => _TableScreenState();
 }
@@ -238,6 +244,8 @@ class _TableScreenState extends State<TableScreen> {
   VoidCallback? get onOpenVariants => widget.onOpenVariants;
   ValueChanged<bool>? get onDeclareStraddle => widget.onDeclareStraddle;
   VoidCallback? get onForceBombPot => widget.onForceBombPot;
+  ValueChanged<bool>? get onSetRabbitHuntConsent =>
+      widget.onSetRabbitHuntConsent;
 
   void _onReadHover(SeatRead? read, String name, bool isSelf) {
     setState(() {
@@ -293,7 +301,8 @@ class _TableScreenState extends State<TableScreen> {
       snapshot.isBombPotHand ||
       (snapshot.canDeclareStraddle && onDeclareStraddle != null) ||
       (snapshot.canForceBombPot && onForceBombPot != null) ||
-      snapshot.standUpSummary != null;
+      snapshot.standUpSummary != null ||
+      (snapshot.canRabbitHunt && onSetRabbitHuntConsent != null);
 
   /// A slim status/controls strip for whatever game variants are live right
   /// now — only rendered when there's actually something to show, so a table
@@ -341,6 +350,24 @@ class _TableScreenState extends State<TableScreen> {
                 ),
                 const Text(
                   'Straddle next hand',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+        if (snapshot.canRabbitHunt && onSetRabbitHuntConsent != null)
+          InkWell(
+            onTap: () =>
+                onSetRabbitHuntConsent!(!snapshot.rabbitHuntConsented),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: snapshot.rabbitHuntConsented,
+                  onChanged: (v) => onSetRabbitHuntConsent!(v ?? false),
+                ),
+                const Text(
+                  'Rabbit hunt if I fold',
                   style: TextStyle(fontSize: 13, color: Colors.white70),
                 ),
               ],

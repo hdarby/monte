@@ -1,6 +1,7 @@
 import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/personality.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/domain/game/game_variant_settings.dart';
 import 'package:monte/features/settings/domain/play_pace.dart';
 
@@ -20,6 +21,8 @@ class GameSettings {
     this.playPace = PlayPace.normal,
     this.animateCardDeal = true,
     this.variants = const GameVariantSettings(),
+    this.allowRabbitHunt = true,
+    this.gameFormat = GameFormat.holdem,
   });
 
   /// Supported table-size bounds (2 = heads-up … 10 = full ring).
@@ -87,6 +90,18 @@ class GameSettings {
   /// 7-2 bounty, the stand-up side game). All off by default.
   final GameVariantSettings variants;
 
+  /// Whether the player can opt in, per hand, to "rabbit hunt" — see the rest
+  /// of a hand's board after folding, without having ever had the chance to
+  /// peek mid-hand. On by default, but a real toggle: real learning doesn't
+  /// happen when every fold gets second-guessed against a card nobody acted
+  /// on, so the player who finds themselves reaching for it too often can
+  /// switch it off entirely rather than relying on willpower alone.
+  final bool allowRabbitHunt;
+
+  /// Which variant(s) the cash table plays — Hold'em, PLO, or an alternating
+  /// mix (one orbit of each). Omaha here is high-only, no hi-lo split.
+  final GameFormat gameFormat;
+
   /// How many seats are bots (the human takes one unless [allBots]).
   int get botSeatCount => allBots ? playerCount : playerCount - 1;
 
@@ -113,6 +128,8 @@ class GameSettings {
     PlayPace? playPace,
     bool? animateCardDeal,
     GameVariantSettings? variants,
+    bool? allowRabbitHunt,
+    GameFormat? gameFormat,
   }) => GameSettings(
     playerCount: playerCount ?? this.playerCount,
     showBigBlinds: showBigBlinds ?? this.showBigBlinds,
@@ -127,5 +144,7 @@ class GameSettings {
     playPace: playPace ?? this.playPace,
     animateCardDeal: animateCardDeal ?? this.animateCardDeal,
     variants: variants ?? this.variants,
+    allowRabbitHunt: allowRabbitHunt ?? this.allowRabbitHunt,
+    gameFormat: gameFormat ?? this.gameFormat,
   );
 }

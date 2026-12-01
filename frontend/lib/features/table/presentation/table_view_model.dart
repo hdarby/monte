@@ -7,6 +7,7 @@ import 'package:monte/core/domain/ai/bot_spec.dart';
 import 'package:monte/core/domain/ai/personality.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/actions.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/features/table/domain/game_repository.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 
@@ -57,11 +58,12 @@ class TableViewModel extends Notifier<TableSnapshot> {
   void declareStraddleNextHand(bool wantsStraddle) =>
       _repo.declareStraddleNextHand(wantsStraddle);
   void forceBombPotNextHand() => _repo.forceBombPotNextHand();
+  void setRabbitHuntConsent(bool value) => _repo.setRabbitHuntConsent(value);
 
   /// Starts a fresh game, assigning each bot seat the behavior model (brain +
   /// style) at the matching index of [bots] (seat order, human excluded).
-  Future<void> newGameWithBots(List<BotSpec> bots) =>
-      _repo.newGameWithBots(bots);
+  Future<void> newGameWithBots(List<BotSpec> bots, {GameFormat? gameFormat}) =>
+      _repo.newGameWithBots(bots, gameFormat: gameFormat);
 
   Future<void> startNextHand() => _repo.startNextHand();
 

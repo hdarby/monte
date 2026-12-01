@@ -16,13 +16,36 @@ class HandStrength {
   static double estimate(PokerGame game, Player p) {
     if (game.board.isEmpty) return preflop(p);
 
-    final value = HandEvaluator.evaluate([...p.hole, ...game.board]);
+    // `game.evaluateHole` dispatches on gameType, so an Omaha hand is scored
+    // under Omaha's exactly-2-hole rule rather than Hold'em's free best-5-
+    // of-7 — the latter would read a hand as far stronger than it legally is
+    // whenever 3+ hole cards happen to share a suit or connect with the
+    // board.
+    final value = game.evaluateHole(p.hole);
     final base = value.rank.index / (HandRank.values.length - 1);
     final kicker = value.tiebreakers.first / 14.0 * 0.05;
     return (base * 0.9 + kicker + 0.05).clamp(0.0, 1.0);
   }
 
-  static double preflop(Player p) => preflopOf(p.hole[0], p.hole[1]);
+  static double preflop(Player p) {
+    if (p.hole.length <= 2) return preflopOf(p.hole[0], p.hole[1]);
+    // Omaha preflop strength has no equivalent baked table here (that would
+    // mean modelling C(52,4) starting hands' synergy, not just raw cards) —
+    // this is a deliberately simple stand-in so bots stay sane (AAxx plays
+    // loose-aggressive, 7-2-x-x folds) rather than a tuned Omaha strategy:
+    // the best playability among the hand's 6 two-card combinations, which at
+    // least rewards big pairs and connected/suited cards the way a real
+    // Omaha hand wants, nudged up a touch since a 4-card hand's *best* pair
+    // of cards understates its real multi-way equity.
+    var best = 0.0;
+    for (var i = 0; i < p.hole.length; i++) {
+      for (var j = i + 1; j < p.hole.length; j++) {
+        final combo = playabilityOf(p.hole[i], p.hole[j]);
+        if (combo > best) best = combo;
+      }
+    }
+    return (best + 0.05).clamp(0.0, 1.0);
+  }
 
   /// Preflop strength for **hand selection** — which hands to open, call and
   /// 3-bet with. Use this everywhere except all-in decisions.

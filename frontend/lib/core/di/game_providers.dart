@@ -66,6 +66,8 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
     startingStack,
     playPace,
     variants,
+    allowRabbitHunt,
+    gameFormat,
   ) = ref.watch(
     settingsControllerProvider.select((s) {
       final v = s.value ?? const GameSettings();
@@ -79,6 +81,8 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
         v.startingStack,
         v.playPace,
         v.variants,
+        v.allowRabbitHunt,
+        v.gameFormat,
       );
     }),
   );
@@ -107,6 +111,8 @@ final gameRepositoryProvider = Provider<GameRepository>((ref) {
       bigBlind: bigBlind,
       startingStack: startingStack,
       variants: variants,
+      allowRabbitHunt: allowRabbitHunt,
+      gameFormat: gameFormat,
       // All-bots evaluation keeps its own fast cadence; interactive play uses
       // the player's chosen pace (slower = deeper MCTS search, not idling).
       botThinkTime: allBots
