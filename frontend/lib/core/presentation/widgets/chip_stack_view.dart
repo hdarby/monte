@@ -51,6 +51,17 @@ const _chipColors = <int, ({Color body, Color? spot})>{
   );
 }
 
+/// A small, stable horizontal lean for the column at [index] holding
+/// [column.count] chips — real stacks are never perfectly plumb. Deterministic
+/// (not `Random()` on every build, which would make the stack visibly swim
+/// between frames) but varies column to column so a row of them doesn't look
+/// like a single repeated sprite.
+double _jitter(ChipColumn column, int index) {
+  final seed = (column.denomination * 31 + column.count * 7 + index * 17) % 100;
+  // -1.4 .. 1.4 px.
+  return (seed / 100 - 0.5) * 2.8;
+}
+
 /// A player's chips, drawn side-on: one column per denomination, its height the
 /// number of chips held.
 ///
@@ -65,9 +76,10 @@ class ChipStackView extends StatefulWidget {
     this.minDenomination = 1,
     this.maxHeight = 34,
     this.chipWidth = 13,
-    this.chipHeight = 3.2,
+    this.chipHeight = 3.6,
     this.maxColumns = defaultMaxColumns,
     this.showLegendOnHover = true,
+    this.maxWidth,
   });
 
   /// The chip count to draw.
@@ -84,6 +96,19 @@ class ChipStackView extends StatefulWidget {
 
   final double chipWidth;
   final double chipHeight;
+
+  /// Caps how wide the whole stack may spread. Null means "no cap" — every
+  /// column sits fully side by side, however many there are (the old
+  /// behaviour, and still what you get with few enough columns).
+  ///
+  /// With a cap, columns only start overlapping once they'd otherwise bust
+  /// it: at up to a handful of denominations there's room to show every chip
+  /// at full width; only a stack ugly enough to need every one of
+  /// [maxColumns] has to pay for it in overlap. This is what lets [chipWidth]
+  /// be genuinely bigger than the old fixed layout could afford — a seat's
+  /// width budget used to have to hold *seven full-width columns* even though
+  /// most stacks never come close to using all seven.
+  final double? maxWidth;
 
   /// How many denominations the stack is spread across (see [ChipBreakdown]).
   final int maxColumns;
@@ -160,20 +185,67 @@ class _ChipStackViewState extends State<ChipStackView> {
       if (drawn.length >= widget.maxColumns) break;
     }
 
+    // The gap between column centres. At full width (no overlap) that's just
+    // the chip width plus a hairline gap — identical to the old side-by-side
+    // layout. Only once that natural width would bust [maxWidth] does it
+    // shrink, so most stacks (which never use anywhere near [maxColumns])
+    // still show every chip at full size; only the rare ugly stack that
+    // genuinely needs seven columns pays for it in overlap.
+    const gap = 2.0;
+    final fullStep = chipWidth + gap;
+    final naturalWidth = drawn.isEmpty
+        ? 0.0
+        : chipWidth + fullStep * (drawn.length - 1);
+    final cap = widget.maxWidth;
+    final step = (cap == null || naturalWidth <= cap || drawn.length <= 1)
+        ? fullStep
+        // Shrink just enough to fit, but never so far a chip vanishes
+        // entirely behind its neighbour.
+        : ((cap - chipWidth) / (drawn.length - 1)).clamp(
+            chipWidth * 0.3,
+            fullStep,
+          );
+    final totalWidth = drawn.isEmpty
+        ? 0.0
+        : chipWidth + step * (drawn.length - 1);
+
     final stack = SizedBox(
+      width: totalWidth,
       height: maxHeight,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          for (final column in drawn)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: ChipColumnView(
-                column: column,
-                chipWidth: chipWidth,
-                chipHeight: chipHeight,
-                pitch: pitch,
+          // Biggest denomination (index 0) painted *last* so it sits in
+          // front, occluding the lesser-value columns behind it — real chip
+          // fans put the big denomination where it's seen, not hidden behind
+          // a wall of small change.
+          for (var i = drawn.length - 1; i >= 0; i--)
+            Positioned(
+              left: i * step,
+              bottom: 0,
+              // A perfectly straight, shadowless column reads as a flat vector
+              // icon rather than chips actually sitting on the felt. A tiny,
+              // deterministic (not per-rebuild-random, or it'd visibly swim)
+              // per-column lean plus a soft contact shadow is what grounds it.
+              child: Transform.translate(
+                offset: Offset(_jitter(drawn[i], i), 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ],
+                  ),
+                  child: ChipColumnView(
+                    column: drawn[i],
+                    chipWidth: chipWidth,
+                    chipHeight: chipHeight,
+                    pitch: pitch,
+                  ),
+                ),
               ),
             ),
         ],
@@ -313,6 +385,38 @@ class _Chip extends StatelessWidget {
     final radius = BorderRadius.circular(height / 2 + 0.6);
     final spots = _spots;
 
+    final overlays = <Widget>[
+      if (spots != null)
+        // Edge spots sit over the body, inset so the rim still reads as a rim.
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: height * 0.18),
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: spots),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      if (highlight)
+        // A glossy specular streak on the top chip only — the rest of the
+        // gradient already reads as a cylinder, but this is what sells
+        // "polished plastic" rather than "painted bar".
+        FractionalTranslation(
+          translation: const Offset(-0.3, -0.35),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topLeft,
+                radius: 0.9,
+                colors: [
+                  Colors.white.withValues(alpha: 0.65),
+                  Colors.white.withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+    ];
+
     return Container(
       width: width,
       height: height,
@@ -331,18 +435,11 @@ class _Chip extends StatelessWidget {
         borderRadius: radius,
         border: Border.all(color: edge.withValues(alpha: 0.9), width: 0.3),
       ),
-      // Edge spots sit over the body, inset so the rim still reads as a rim.
-      child: spots == null
+      child: overlays.isEmpty
           ? null
           : ClipRRect(
               borderRadius: radius,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: height * 0.18),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(gradient: spots),
-                  child: const SizedBox.expand(),
-                ),
-              ),
+              child: Stack(children: overlays),
             ),
     );
   }

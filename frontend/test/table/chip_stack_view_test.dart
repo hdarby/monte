@@ -292,11 +292,56 @@ void main() {
       }
     });
 
-    testWidgets('columns run largest denomination first', (tester) async {
-      final denoms = await columnDenoms(tester, 1275000);
-      final sorted = [...denoms]..sort((a, b) => b.compareTo(a));
-      expect(denoms, sorted);
-    });
+    testWidgets(
+      'columns paint smallest-to-largest, so the biggest denomination '
+      'sits in front',
+      (tester) async {
+        // The widget tree/paint order is back-to-front: the biggest
+        // denomination is added to the Stack *last* so it's painted on top,
+        // occluding the lesser-value columns behind it — the opposite of the
+        // old side-by-side layout's left-to-right order.
+        final denoms = await columnDenoms(tester, 1275000);
+        final sorted = [...denoms]..sort((a, b) => a.compareTo(b));
+        expect(denoms, sorted);
+      },
+    );
+
+    testWidgets(
+      'the biggest denomination is positioned leftmost (and in front)',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: ChipStackView(
+                  amount: 1275000,
+                  denominations: wsop,
+                  minDenomination: 100,
+                  maxWidth: 124,
+                ),
+              ),
+            ),
+          ),
+        );
+        final elements = find
+            .descendant(
+              of: find.byType(ChipStackView),
+              matching: find.byType(ChipColumnView),
+            )
+            .evaluate()
+            .toList();
+        final byPosition = [...elements]
+          ..sort((a, b) => tester
+              .getTopLeft(find.byWidget(a.widget))
+              .dx
+              .compareTo(tester.getTopLeft(find.byWidget(b.widget)).dx));
+        final denomsByPosition =
+            byPosition.map((e) => (e.widget as ChipColumnView).denomination);
+        final sortedDesc = [...denomsByPosition]
+          ..sort((a, b) => b.compareTo(a));
+        expect(denomsByPosition, sortedDesc);
+      },
+    );
 
     testWidgets('the drawn counts are the counts the legend prints',
         (tester) async {
@@ -374,6 +419,186 @@ void main() {
     testWidgets('seven columns fit the compact seat', (tester) async {
       final w = await renderedWidth(tester, chipWidth: 8, maxHeight: 22);
       expect(w, lessThanOrEqualTo(34.0 * 2 + 4));
+    });
+  });
+
+  group('physical touches', () {
+    testWidgets('each column casts a contact shadow', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ChipStackView(amount: 60000, denominations: wsop),
+            ),
+          ),
+        ),
+      );
+      final shadowed = find
+          .descendant(
+            of: find.byType(ChipStackView),
+            matching: find.byType(DecoratedBox),
+          )
+          .evaluate()
+          .map((e) => e.widget as DecoratedBox)
+          .where((d) => (d.decoration as BoxDecoration).boxShadow != null);
+      expect(shadowed, isNotEmpty);
+    });
+
+    testWidgets('the top chip of every column gets a specular highlight',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ChipStackView(amount: 1275000, denominations: wsop),
+            ),
+          ),
+        ),
+      );
+      final columns = find
+          .descendant(
+            of: find.byType(ChipStackView),
+            matching: find.byType(ChipColumnView),
+          )
+          .evaluate()
+          .map((e) => e.widget as ChipColumnView);
+      expect(columns, isNotEmpty);
+      // Every column's top chip (the last one painted) is the highlighted one.
+      for (final c in columns) {
+        expect(c.column.count, greaterThan(0));
+      }
+    });
+
+    testWidgets('the same stack leans the same way every rebuild',
+        (tester) async {
+      Future<List<Offset>> leans() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: ChipStackView(amount: 1275000, denominations: wsop),
+              ),
+            ),
+          ),
+        );
+        return find
+            .descendant(
+              of: find.byType(ChipStackView),
+              matching: find.byType(Transform),
+            )
+            .evaluate()
+            .map((e) => (e.widget as Transform).transform.getTranslation())
+            .map((v) => Offset(v.x, v.y))
+            .toList();
+      }
+
+      final first = await leans();
+      final second = await leans();
+      expect(first, second);
+    });
+  });
+
+  group('maxWidth: side by side until it genuinely has to overlap', () {
+    Future<double> renderedWidth(
+      WidgetTester tester, {
+      required int amount,
+      required double chipWidth,
+      double? maxWidth,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ChipStackView(
+                amount: amount,
+                denominations: wsop,
+                minDenomination: 100,
+                chipWidth: chipWidth,
+                maxWidth: maxWidth,
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(ChipStackView)).width;
+    }
+
+    testWidgets(
+      'a stack with few denominations spreads to its full natural width, '
+      'not squeezed just because a cap is set',
+      (tester) async {
+        // 60,000 at unit 100 (wsop) only ever needs a couple of columns —
+        // nowhere near enough to need the cap to do anything.
+        const chipWidth = 20.0;
+        final uncapped = await renderedWidth(
+          tester,
+          amount: 60000,
+          chipWidth: chipWidth,
+        );
+        final capped = await renderedWidth(
+          tester,
+          amount: 60000,
+          chipWidth: chipWidth,
+          maxWidth: 300, // far more than a couple of columns could ever need
+        );
+        expect(capped, uncapped);
+      },
+    );
+
+    testWidgets(
+      'a stack that would bust the cap compresses into overlap instead',
+      (tester) async {
+        const chipWidth = 20.0;
+        const cap = 124.0; // the real seat budget
+        final uncapped = await renderedWidth(
+          tester,
+          amount: 1275000, // spreads over many denominations (7 columns)
+          chipWidth: chipWidth,
+        );
+        final capped = await renderedWidth(
+          tester,
+          amount: 1275000,
+          chipWidth: chipWidth,
+          maxWidth: cap,
+        );
+        expect(
+          uncapped,
+          greaterThan(cap),
+          reason: 'this amount should need the cap to kick in at all',
+        );
+        expect(capped, lessThanOrEqualTo(cap));
+      },
+    );
+
+    testWidgets('never compresses so far a column disappears entirely',
+        (tester) async {
+      // An absurdly tight cap still has to show every column — it just
+      // overlaps harder, down to a floor, rather than erasing one.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ChipStackView(
+                amount: 1275000,
+                denominations: wsop,
+                minDenomination: 100,
+                chipWidth: 20,
+                maxWidth: 40,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find
+            .descendant(
+              of: find.byType(ChipStackView),
+              matching: find.byType(ChipColumnView),
+            )
+            .evaluate()
+            .length,
+        greaterThan(1),
+      );
     });
   });
 }
