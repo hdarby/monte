@@ -82,4 +82,41 @@ void main() {
       expect(deltas['b'], 0);
     });
   });
+
+  group('colorUpAtTable', () {
+    test('when the table\'s own pool divides evenly, there is no leftover',
+        () {
+      // a: rem 400, b: rem 100 (of 500) -> pool 500, one whole chip awarded.
+      final r = chips.colorUpAtTable({'a': 400, 'b': 100}, 500);
+      expect(r.leftover, 0);
+      expect(r.deltas['a'], 100); // -400 + 500
+      expect(r.deltas['b'], -100);
+    });
+
+    test(
+      'an uneven pool never gets bolted onto a stack — it is reported as '
+      'leftover instead, so every delta here keeps a stack aligned',
+      () {
+        // a: rem 250, b: rem 100 (of 500) -> pool 350, no whole chip to award.
+        final stacks = {'a': 1250, 'b': 100};
+        final r = chips.colorUpAtTable(stacks, 500);
+        expect(r.leftover, 350);
+        expect(r.custodian, 'a'); // the biggest remainder
+        for (final e in stacks.entries) {
+          expect((e.value + r.deltas[e.key]!) % 500, 0,
+              reason: '${e.key} should stay aligned to 500 — the leftover '
+                  'must not have been folded into its delta');
+        }
+      },
+    );
+
+    test('colorUp (field-wide) folds the same leftover onto the custodian',
+        () {
+      final stacks = {'a': 1250, 'b': 100};
+      final atTable = chips.colorUpAtTable(stacks, 500);
+      final fieldWide = chips.colorUp(stacks, 500);
+      expect(fieldWide['a'], atTable.deltas['a']! + atTable.leftover);
+      expect(fieldWide['b'], atTable.deltas['b']);
+    });
+  });
 }

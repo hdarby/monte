@@ -88,8 +88,37 @@ class ChipSet {
   /// [stacks] maps player id -> current chips. Assumes the total is already a
   /// multiple of the *old* (smaller) unit, so the pooled remainder is an exact
   /// multiple of [newUnit] and nothing is created or destroyed.
+  ///
+  /// This is the field-wide version: safe to call once across every active
+  /// player, but not meant to be called separately per table — a table's own
+  /// subset of the field has no guarantee its own pool happens to be a whole
+  /// number of [newUnit] chips (see [colorUpAtTable], which is what a
+  /// per-table caller actually wants).
   Map<String, int> colorUp(Map<String, int> stacks, int newUnit) {
-    if (newUnit <= 1) return {for (final id in stacks.keys) id: 0};
+    final r = colorUpAtTable(stacks, newUnit);
+    final deltas = Map<String, int>.of(r.deltas);
+    if (r.leftover > 0 && r.custodian != null) {
+      deltas[r.custodian!] = deltas[r.custodian!]! + r.leftover;
+    }
+    return deltas;
+  }
+
+  /// The same race, scoped to one table's own stacks — and, unlike [colorUp],
+  /// never forces an uneven leftover onto any one stack, which would leave it
+  /// misaligned to [newUnit] (the live betting engine assumes every stack is
+  /// an exact multiple of the current chip unit). Instead [TableColorUp.leftover]
+  /// reports the sub-[newUnit] remainder this table's own race couldn't
+  /// convert alone, and [TableColorUp.custodian] names the player (biggest
+  /// remainder) holding it — for a caller racing several tables to pool just
+  /// that small residual across them in a second pass, rather than pooling
+  /// every chip in the field the way [colorUp] does.
+  TableColorUp colorUpAtTable(Map<String, int> stacks, int newUnit) {
+    if (newUnit <= 1) {
+      return TableColorUp(
+        deltas: {for (final id in stacks.keys) id: 0},
+        leftover: 0,
+      );
+    }
     final deltas = <String, int>{};
     final remainders = <MapEntry<String, int>>[];
     var pool = 0;
@@ -113,13 +142,28 @@ class ChipSet {
       chipsToAward--;
       i++;
     }
-    // If the pooled remainder wasn't a whole number of new chips (odd chips can
-    // exist after a chopped pot), keep the leftover on the top-remainder stack
-    // so the total is conserved exactly — never silently destroyed.
     final leftover = pool - (pool ~/ newUnit) * newUnit;
-    if (leftover > 0 && remainders.isNotEmpty) {
-      deltas[remainders.first.key] = deltas[remainders.first.key]! + leftover;
-    }
-    return deltas;
+    return TableColorUp(
+      deltas: deltas,
+      leftover: leftover,
+      custodian: remainders.isEmpty ? null : remainders.first.key,
+    );
   }
+}
+
+/// One table's own chip race: whole-[newUnit]-chip [deltas] only (every
+/// resulting stack stays an exact multiple of it), plus whatever sub-unit
+/// [leftover] the table's own odd chips couldn't convert alone and the
+/// [custodian] (biggest remainder) currently holding it.
+@immutable
+class TableColorUp {
+  const TableColorUp({
+    required this.deltas,
+    required this.leftover,
+    this.custodian,
+  });
+
+  final Map<String, int> deltas;
+  final int leftover;
+  final String? custodian;
 }

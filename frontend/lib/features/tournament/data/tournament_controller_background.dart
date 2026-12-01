@@ -513,32 +513,62 @@ extension TournamentControllerBackground on TournamentController {
     if (newUnit <= oldUnit) return;
     if (newUnit > _displayChipUnit) _displayChipUnit = newUnit;
 
-    // Pooled across the whole field, not per table. `ChipSet.colorUp` assumes
-    // its pooled remainder is itself an exact multiple of `newUnit` — true
-    // for the tournament's total (fixed at entrants × startingStack, and
-    // every wager already a multiple of the *old* unit) but not necessarily
-    // true for one table's subset of it. A table whose own odd-chip count
-    // didn't happen to divide evenly left `colorUp`'s leftover-handling
-    // branch bolting a sub-unit remainder directly onto one player's stack —
-    // "keep the leftover so the total is conserved" conserved the *total*
-    // at the cost of that one player's alignment to the new chip, which is
-    // the bug `whole_chips_test` catches. Pooling globally is what actually
-    // guarantees the assumption `colorUp` already documents.
-    final allStacks = {
-      for (final p in state.players.values)
-        if (p.isActive) p.id: p.chips,
-    };
-    final deltas = allStacks.isEmpty
-        ? <String, int>{}
-        : chips.colorUp(allStacks, newUnit);
-
+    // Raced per table, not pooled across the whole field — a real chip race
+    // is a physical event at one table, run by that table's own dealer with
+    // that table's own rack. Racing it against the whole field conserves the
+    // grand total, but it isn't the game that's being modelled: a player's
+    // odd chips were going home with someone else at *their* table, not
+    // funding a stranger's chip three tables over, and from any one table's
+    // seats the race looked badly unbalanced (chips seemingly raced off into
+    // nothing) even though the field-wide ledger was fine.
+    //
+    // `colorUpAtTable` never forces a table's own uneven leftover onto a
+    // stack — that would misalign it to `newUnit`, which the live engine's
+    // `chipUnit` assumes never happens (bets snap to it; a misaligned stack
+    // doesn't). Instead it's collected per table (keyed by that table's
+    // custodian — the biggest remainder, same player a real race would leave
+    // holding the odd chips) and raced a *second*, much smaller time across
+    // just those custodians. This is the only chip movement that ever
+    // crosses a table line, and it's guaranteed to clear with nothing left
+    // over: the sum of every table's leftover is the field's total pooled
+    // remainder minus whole multiples of `newUnit` already awarded, and the
+    // field's total is itself always a multiple of `newUnit` (fixed at
+    // entrants x startingStack), so what's left after every table's own race
+    // has to be one too.
     final nonZero = <String, int>{};
-    deltas.forEach((id, d) {
-      if (d != 0) {
-        state.players[id]!.chips += d;
-        nonZero[id] = d;
+    final leftoverByCustodian = <String, int>{};
+    for (final table in state.tables) {
+      final tableStacks = {
+        for (final id in table.playerIds)
+          if (state.players[id]?.isActive ?? false) id: state.players[id]!.chips,
+      };
+      if (tableStacks.isEmpty) continue;
+      final result = chips.colorUpAtTable(tableStacks, newUnit);
+      result.deltas.forEach((id, d) {
+        if (d != 0) {
+          state.players[id]!.chips += d;
+          nonZero[id] = d;
+        }
+      });
+      if (result.leftover > 0 && result.custodian != null) {
+        leftoverByCustodian[result.custodian!] = result.leftover;
       }
-    });
+    }
+    if (leftoverByCustodian.isNotEmpty) {
+      // Each entry here already *is* a remainder (always < newUnit), so
+      // racing them as if they were stacks does exactly what's wanted: award
+      // whole newUnit chips to the biggest ones first. `colorUp`'s own
+      // "-remainder" step doesn't touch a real stack (these aren't real
+      // stacks), so only the whole chips actually won are applied below.
+      final crossDeltas = chips.colorUp(leftoverByCustodian, newUnit);
+      crossDeltas.forEach((id, d) {
+        final credit = d + leftoverByCustodian[id]!;
+        if (credit != 0) {
+          state.players[id]!.chips += credit;
+          nonZero[id] = (nonZero[id] ?? 0) + credit;
+        }
+      });
+    }
     // Show only the player's own table: a thousand-runner race listing nine
     // hundred strangers gaining and losing odd chips buries the one line the
     // player came for — what happened to them and their table.
