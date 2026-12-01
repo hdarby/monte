@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:monte/core/util/format.dart';
 
 /// The permanent record of one finished tournament.
 ///
@@ -199,7 +200,10 @@ class CareerRow {
           facedYou: e.value[6] as int,
         )
     ];
-    rows.sort((a, b) => b.roi.compareTo(a.roi));
+    rows.sort((a, b) {
+      final byRoi = b.roi.compareTo(a.roi);
+      return byRoi != 0 ? byRoi : compareByLastName(a.name, b.name);
+    });
     return rows;
   }
 }

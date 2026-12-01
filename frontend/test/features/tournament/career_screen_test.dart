@@ -107,4 +107,31 @@ void main() {
     final you2 = tester.getCenter(find.text('You'));
     expect(you2.dy, lessThan(al2.dy));
   });
+
+  testWidgets(
+    'sorting by a column with a tie breaks alphabetically by last name',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pump(tester, [
+        // All three finish for the same net (+800): a tie on every money
+        // column.
+        _event([
+          ('human', 'You', 1, 0, true),
+          ('a', 'Bo Reg', 1, 900, false),
+          ('b', 'Al Pro', 1, 900, false),
+          ('c', 'Ann Reg', 1, 900, false),
+        ]),
+      ]);
+      await tester.tap(find.text('Net'));
+      await tester.pumpAndSettle();
+      final positions = {
+        for (final name in ['Al Pro', 'Ann Reg', 'Bo Reg'])
+          name: tester.getCenter(find.text(name)).dy,
+      };
+      // Al Pro (Pro) < Ann Reg / Bo Reg (both Reg, Ann before Bo).
+      expect(positions['Al Pro'], lessThan(positions['Ann Reg']!));
+      expect(positions['Ann Reg'], lessThan(positions['Bo Reg']!));
+    },
+  );
 }

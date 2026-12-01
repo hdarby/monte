@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:monte/core/util/format.dart';
 import 'package:monte/features/eval_history/presentation/eval_history_provider.dart';
 import 'package:monte/features/tournament/domain/tournament_result.dart';
 
@@ -120,9 +121,15 @@ class _CareerTableState extends State<_CareerTable> {
     } else {
       final key = _sortKeys[sortColumn];
       rows = [...widget.career]
-        ..sort((a, b) => _sortAscending
-            ? key(a).compareTo(key(b))
-            : key(b).compareTo(key(a)));
+        ..sort((a, b) {
+          final primary = _sortAscending
+              ? key(a).compareTo(key(b))
+              : key(b).compareTo(key(a));
+          // A tie on whatever was sorted (most often an amount column) falls
+          // back to alphabetical by last name, then first — never left to
+          // whatever order the rows happened to already be in.
+          return primary != 0 ? primary : compareByLastName(a.name, b.name);
+        });
     }
 
     return SingleChildScrollView(

@@ -18,6 +18,20 @@ TournamentResult _ev(int buyIn, List<(String, int, int, bool)> f) =>
       ],
     );
 
+/// Like [_ev] but with real "First Last" names distinct from the profile id,
+/// for tests about name-based tiebreaks.
+TournamentResult _evNamed(int buyIn, List<(String, String, int, int)> f) =>
+    TournamentResult(
+      timestampMs: 1,
+      structureName: 'Turbo',
+      buyIn: buyIn,
+      entrants: f.length,
+      finishes: [
+        for (final (id, name, place, prize) in f)
+          TournamentFinish(profileId: id, name: name, place: place, prize: prize),
+      ],
+    );
+
 TournamentFinish _genFinish(String id, int place, int prize) =>
     TournamentFinish(
         profileId: id, name: id, place: place, prize: prize, generated: true);
@@ -55,6 +69,18 @@ void main() {
     final rows = CareerRow.from([_ev(1000, [('P9', 40, 0, false)])]);
     expect(rows.first.roi, -100);
     expect(rows.first.net, -1000);
+  });
+
+  test('a tie on ROI is broken alphabetically by last name, then first', () {
+    // Same buy-in, same prize, same place -> identical ROI for all three.
+    final rows = CareerRow.from([
+      _evNamed(100, [
+        ('a', 'Bo Reg', 2, 50),
+        ('b', 'Al Pro', 2, 50),
+        ('c', 'Ann Reg', 2, 50),
+      ]),
+    ]);
+    expect(rows.map((r) => r.name).toList(), ['Al Pro', 'Ann Reg', 'Bo Reg']);
   });
 
   test('generated field-filler is ignored entirely, not just deduped', () {
