@@ -54,7 +54,8 @@ class AmateurPolicy implements DecisionPolicy {
         0.0,
         1.0,
       ),
-      _ranges = ranges ?? _leakyRanges(profile);
+      _rangesByType =
+          ByGameType((t) => ranges ?? _leakyRanges(profile, gameType: t));
 
   final PlayerProfile profile;
   final Random _random;
@@ -72,7 +73,7 @@ class AmateurPolicy implements DecisionPolicy {
   final double _loose;
   final double _tight;
 
-  final PreflopRanges _ranges;
+  final ByGameType<PreflopRanges> _rangesByType;
 
   /// How rattled each seat is (see [MentalReads]). Null = nobody tilts.
   final MentalReads? mental;
@@ -85,13 +86,18 @@ class AmateurPolicy implements DecisionPolicy {
   /// from `ProfilePolicy` so amateurs stay believable rather than insane).
   /// Amateurs re-raise/4-bet only genuine premiums (top ~1.2%) — recreational
   /// players rarely put in a third bet, so this keeps preflop aggression low.
-  static final double _vs3betCall = PreflopRanges.thresholdForFraction(0.055);
-  static final double _stackOff = PreflopRanges.thresholdForFraction(0.012);
+  static final ByGameType<double> _vs3betCall =
+      ByGameType((t) => PreflopRanges.thresholdForFraction(0.055, gameType: t));
+  static final ByGameType<double> _stackOff =
+      ByGameType((t) => PreflopRanges.thresholdForFraction(0.012, gameType: t));
 
   /// The profile's preflop targets widened by its leaks: loose players enter
   /// wider (`vpip`), everyone under-raises (passive VPIP≫PFR gap → limps) and
   /// under-3-bets. Bands stay nested.
-  static PreflopRanges _leakyRanges(PlayerProfile p) {
+  static PreflopRanges _leakyRanges(
+    PlayerProfile p, {
+    GameType gameType = GameType.holdem,
+  }) {
     final b = p.strategicBaseline;
     final k = (1.0 - p.skill).clamp(0.0, 1.0);
     final loose = ((b.vpipTarget - 0.24) / 0.30).clamp(0.0, 1.0);
@@ -102,6 +108,7 @@ class AmateurPolicy implements DecisionPolicy {
       vpipTarget: vpipEff,
       pfrTarget: pfrEff,
       threeBetTarget: tbEff,
+      gameType: gameType,
     );
   }
 
@@ -151,6 +158,8 @@ class AmateurPolicy implements DecisionPolicy {
       game.board.isEmpty ? _preflop(game, p) : _postflop(game, p);
 
   GameAction _preflop(PokerGame game, Player p) {
+    final gameType = game.gameType;
+    final ranges = _rangesByType[gameType];
     // Recreational hand selection: the classic leak is overvaluing raw high
     // cards — "K4 is two big cards" — which is precisely what ranking by all-in
     // equity ([HandStrength.preflopOf]) does. So a rec's ranking is blended back
@@ -188,10 +197,12 @@ class AmateurPolicy implements DecisionPolicy {
     // Facing a 3-bet+: only premiums keep raising; loose amateurs cold-call a
     // touch wider than a pro, but nobody raise-wars junk to all-in.
     if (raises >= 2) {
-      final stackOff = (_stackOff + 0.12 * deepFactor).clamp(0.0, 1.0);
+      final stackOffBase = _stackOff[gameType];
+      final vs3betCallBase = _vs3betCall[gameType];
+      final stackOff = (stackOffBase + 0.12 * deepFactor).clamp(0.0, 1.0);
       if (s >= stackOff && canRaise) return raiseBy(0.6);
       final vs3Call =
-          (_vs3betCall - 0.02 * _k * _loose + 0.08 * deepFactor).clamp(0.0, 1.0);
+          (vs3betCallBase - 0.02 * _k * _loose + 0.08 * deepFactor).clamp(0.0, 1.0);
       if (s >= vs3Call) return const GameAction.call();
       return const GameAction.fold();
     }
@@ -205,7 +216,7 @@ class AmateurPolicy implements DecisionPolicy {
 
     // Facing a single open: 3-bet the top range, flat the (widened) VPIP range.
     if (raises == 1) {
-      if (s >= _ranges.threeBet && canRaise) return raiseBy(0.6);
+      if (s >= ranges.threeBet && canRaise) return raiseBy(0.6);
       // The button is defended backwards. Heads-up against a lone raiser a rec
       // *under*-defends — it feels like a coin flip with nothing in the middle,
       // so they pass — while the moment the pot goes multiway they *over*-defend,
@@ -213,7 +224,7 @@ class AmateurPolicy implements DecisionPolicy {
       // real edge runs the other way: position heads-up is where the button is
       // worth defending, and a multiway pot is where a weak holding is
       // dominated by three people at once.
-      var cut = _ranges.vpip;
+      var cut = ranges.vpip;
       if (_isButton(game, p)) {
         cut += (alreadyIn <= 1 ? 0.06 : -0.07) * _k;
       }
@@ -225,15 +236,16 @@ class AmateurPolicy implements DecisionPolicy {
     // Position and dead money for an unopened pot (see [OpenRanges]). Recs feel
     // this less than a pro does — they under-steal and don't count the antes —
     // so the effect is damped by their incompetence rather than absent.
-    var pfrCut = _ranges.pfr;
-    var vpipCut = _ranges.vpip;
+    var pfrCut = ranges.pfr;
+    var vpipCut = ranges.vpip;
     if (raises == 0) {
       // A recreational player's curve from under the gun to the button is much
       // flatter than a pro's — they play roughly the same hands from everywhere,
       // which is one of the clearest tells separating them. That flattening is
       // expressed by their `position_awareness` (0.5 by default against a pro's
       // 0.9) rather than by a separate skill fudge.
-      final baseFrac = PreflopRanges.fractionForThreshold(_ranges.pfr);
+      final baseFrac = PreflopRanges.fractionForThreshold(
+          ranges.pfr, gameType: gameType);
       final open = OpenRanges.forSeat(game, p,
           base: baseFrac,
           positionAwareness: profile.generalTraits.positionAwareness);
@@ -253,10 +265,13 @@ class AmateurPolicy implements DecisionPolicy {
         }
       }
       if (shift != 0) {
-        final vpipFrac = PreflopRanges.fractionForThreshold(_ranges.vpip);
-        pfrCut = PreflopRanges.thresholdForFraction(open.clamp(0.02, 0.90));
+        final vpipFrac = PreflopRanges.fractionForThreshold(
+            ranges.vpip, gameType: gameType);
+        pfrCut = PreflopRanges.thresholdForFraction(
+            open.clamp(0.02, 0.90), gameType: gameType);
         vpipCut = PreflopRanges.thresholdForFraction(
           (vpipFrac + shift).clamp(0.02, 0.95),
+          gameType: gameType,
         );
       }
     }

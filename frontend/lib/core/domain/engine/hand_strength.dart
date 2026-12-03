@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:monte/core/domain/engine/card.dart';
 import 'package:monte/core/domain/engine/game.dart';
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
+import 'package:monte/core/domain/engine/omaha_equity.dart';
 import 'package:monte/core/domain/engine/player.dart';
 
 /// A rough estimate of a player's hand strength in [0, 1], shared by the
@@ -14,6 +15,14 @@ class HandStrength {
   const HandStrength._();
 
   static double estimate(PokerGame game, Player p) {
+    // Omaha has no made-hand-rank shortcut the way Hold'em's category index
+    // does: a set or even quads can still be a coin flip against the field's
+    // redraws, where a Hold'em hand of the same rank rarely is, because four
+    // hole cards give everyone so much more to draw to. Real equity against
+    // the field — not a rank translated onto [0, 1] — is what actually
+    // separates those spots, so this is where [OmahaEquity] is spent on a
+    // live decision rather than just at the preflop baseline.
+    if (p.hole.length >= 4) return OmahaEquity.vsRandom(p.hole, game.board);
     if (game.board.isEmpty) return preflop(p);
 
     // `game.evaluateHole` dispatches on gameType, so an Omaha hand is scored
@@ -29,22 +38,17 @@ class HandStrength {
 
   static double preflop(Player p) {
     if (p.hole.length <= 2) return preflopOf(p.hole[0], p.hole[1]);
-    // Omaha preflop strength has no equivalent baked table here (that would
-    // mean modelling C(52,4) starting hands' synergy, not just raw cards) —
-    // this is a deliberately simple stand-in so bots stay sane (AAxx plays
-    // loose-aggressive, 7-2-x-x folds) rather than a tuned Omaha strategy:
-    // the best playability among the hand's 6 two-card combinations, which at
-    // least rewards big pairs and connected/suited cards the way a real
-    // Omaha hand wants, nudged up a touch since a 4-card hand's *best* pair
-    // of cards understates its real multi-way equity.
-    var best = 0.0;
-    for (var i = 0; i < p.hole.length; i++) {
-      for (var j = i + 1; j < p.hole.length; j++) {
-        final combo = playabilityOf(p.hole[i], p.hole[j]);
-        if (combo > best) best = combo;
-      }
-    }
-    return (best + 0.05).clamp(0.0, 1.0);
+    // Omaha has no equivalent of Hold'em's baked 169-hand table — a 4-card
+    // hand's strength is about synergy between the cards (double suited,
+    // connected, a pair that can set-mine) that a lookup table can't capture
+    // without essentially re-deriving equity anyway, and there are far too
+    // many strategically distinct 4-card combinations to hand-tune one. Real
+    // Monte-Carlo equity vs a random hand (see [OmahaEquity]) is the honest
+    // number instead — slower than a table lookup, but it's actually right,
+    // where the crude "best 2-card combo inside the 4" stand-in this replaced
+    // wasn't: AAxx and a disconnected 9-4-2-K both can contain a strong pair,
+    // but only one of those hands can use the *other* two cards for anything.
+    return OmahaEquity.vsRandom(p.hole, const []);
   }
 
   /// Preflop strength for **hand selection** — which hands to open, call and
@@ -91,7 +95,17 @@ class HandStrength {
   }
 
   /// [playabilityOf] for a seated player's hole cards.
-  static double playability(Player p) => playabilityOf(p.hole[0], p.hole[1]);
+  ///
+  /// For Omaha, this is deliberately the same number as [preflop]: Hold'em's
+  /// `playabilityOf` exists because raw heads-up all-in equity *can't* see a
+  /// hand's ability to realise equity across streets (a suited connector's
+  /// real value is in its backup outs, which an all-in-equity table ignores).
+  /// [OmahaEquity]'s Monte Carlo already plays out full runouts, so a
+  /// double-suited AAKK already reads stronger than a bare AA72 on raw equity
+  /// alone — the adjustment Hold'em needs here, Omaha's equity number already
+  /// made for itself.
+  static double playability(Player p) =>
+      p.hole.length <= 2 ? playabilityOf(p.hole[0], p.hole[1]) : preflop(p);
 
   /// Preflop strength for any two cards, independent of a [Player] — used both
   /// by [preflop] and by range calibration that enumerates all starting hands.

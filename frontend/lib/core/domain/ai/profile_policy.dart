@@ -39,13 +39,14 @@ class ProfilePolicy implements DecisionPolicy {
     TriggerObserver? triggers,
     MentalReads? mental,
   }) : _random = random ?? Random(),
-       _ranges =
+       _rangesByType = ByGameType((t) =>
            ranges ??
            PreflopRanges.forTargets(
              vpipTarget: profile.strategicBaseline.vpipTarget,
              pfrTarget: profile.strategicBaseline.pfrTarget,
              threeBetTarget: profile.strategicBaseline.threeBetFrequency,
-           ) {
+             gameType: t,
+           )) {
     _reads = reads;
     _triggers = triggers;
     _mental = mental;
@@ -54,7 +55,14 @@ class ProfilePolicy implements DecisionPolicy {
 
   final PlayerProfile profile;
   final Random _random;
-  final PreflopRanges _ranges;
+
+  /// [ranges] (the calibrator override), when given, is only ever Hold'em-
+  /// calibrated — there's no Omaha equivalent of `ProfileCalibrator` yet — so
+  /// it's reused verbatim for every [GameType] here rather than only
+  /// `GameType.holdem`. That's an acceptable gap (an injected override is a
+  /// calibration-tooling path, not live play) rather than silently falling
+  /// back to the uncalibrated analytic default for Omaha.
+  final ByGameType<PreflopRanges> _rangesByType;
   late final OpponentReads? _reads;
   late final DecisionPolicy _postflop;
 
@@ -67,14 +75,18 @@ class ProfilePolicy implements DecisionPolicy {
   /// Strength cutoffs for escalated preflop pots. Facing a 3-bet you continue
   /// only with a strong range, and only premiums 4-bet/stack off — otherwise two
   /// "3-bet range" hands raise-war to all-in with junk.
-  static final double _vs3betCall = PreflopRanges.thresholdForFraction(0.055);
-  static final double _stackOff = PreflopRanges.thresholdForFraction(0.025);
+  static final ByGameType<double> _vs3betCall =
+      ByGameType((t) => PreflopRanges.thresholdForFraction(0.055, gameType: t));
+  static final ByGameType<double> _stackOff =
+      ByGameType((t) => PreflopRanges.thresholdForFraction(0.025, gameType: t));
 
   @override
   GameAction decide(PokerGame game, Player p) =>
       game.board.isEmpty ? _preflop(game, p) : _postflop.decide(game, p);
 
   GameAction _preflop(PokerGame game, Player p) {
+    final gameType = game.gameType;
+    final ranges = _rangesByType[gameType];
     final s = HandStrength.playability(p);
     final toCall = game.callAmount(p);
     final bb = game.bigBlind;
@@ -94,9 +106,9 @@ class ProfilePolicy implements DecisionPolicy {
     // carrying the Positional_Warfare characteristic. The multiplier averages
     // 1.0 across the table, so this redistributes aggression by seat rather
     // than inventing more of it and the profile's calibrated VPIP/PFR holds.
-    var vpipCut = _ranges.vpip;
-    var pfrCut = _ranges.pfr;
-    var threeBetCut = _ranges.threeBet;
+    var vpipCut = ranges.vpip;
+    var pfrCut = ranges.pfr;
+    var threeBetCut = ranges.threeBet;
     final posProf = profile.proficiencyOf('Positional_Warfare');
     // Tilt and boredom, applied to the same opening cut the positional model
     // shifts. A rattled player's *shape* of deviation is the characteristic —
@@ -141,7 +153,8 @@ class ProfilePolicy implements DecisionPolicy {
       // calibrator tunes `_ranges.pfr` to hit a player's stated PFR, and an
       // opening frequency derived straight from `pfrTarget` would ignore it,
       // leaving the calibration loop unable to move opening frequency at all.
-      final baseFrac = PreflopRanges.fractionForThreshold(_ranges.pfr);
+      final baseFrac = PreflopRanges.fractionForThreshold(
+          ranges.pfr, gameType: gameType);
       final open = OpenRanges.forSeat(game, p,
           base: baseFrac,
           positionAwareness: profile.generalTraits.positionAwareness,
@@ -152,12 +165,15 @@ class ProfilePolicy implements DecisionPolicy {
         // entered" and "hands raised" stays the player's own — then tilt moves
         // the two independently, which is what makes a chaser look different
         // from a blow-up rather than just looser.
-        final vpipFrac = PreflopRanges.fractionForThreshold(_ranges.vpip);
+        final vpipFrac = PreflopRanges.fractionForThreshold(
+            ranges.vpip, gameType: gameType);
         pfrCut = PreflopRanges.thresholdForFraction(
           (open + tiltPfr).clamp(0.02, 0.95),
+          gameType: gameType,
         );
         vpipCut = PreflopRanges.thresholdForFraction(
           (vpipFrac + shift + tiltVpip).clamp(0.02, 0.95),
+          gameType: gameType,
         );
       }
     }
@@ -229,8 +245,10 @@ class ProfilePolicy implements DecisionPolicy {
     // to stacks — nobody ships 600 BB in the first orbit with AK/QQ. 0 at
     // ≤100 BB (normal play, and every existing test, is unchanged).
     final deepFactor = StackContext.of(game, p).depthPressure;
-    final stackOff = (_stackOff + 0.12 * deepFactor).clamp(0.0, 1.0);
-    final vs3betCall = (_vs3betCall + 0.08 * deepFactor).clamp(0.0, 1.0);
+    final stackOffBase = _stackOff[gameType];
+    final stackOff = (stackOffBase + 0.12 * deepFactor).clamp(0.0, 1.0);
+    final vs3betCall =
+        (_vs3betCall[gameType] + 0.08 * deepFactor).clamp(0.0, 1.0);
 
     // Facing a 3-bet or more: only premiums keep raising; a strong-but-not-
     // premium hand flats once; everything else folds. This is what stops the
@@ -259,9 +277,11 @@ class ProfilePolicy implements DecisionPolicy {
       // raise is where "I am coming along anyway" becomes a real action.
       var callCut = _coldCallCut(game, p, vpipCut);
       if (tiltVpip != 0) {
-        final frac = PreflopRanges.fractionForThreshold(callCut);
+        final frac =
+            PreflopRanges.fractionForThreshold(callCut, gameType: gameType);
         callCut = PreflopRanges.thresholdForFraction(
           (frac + tiltVpip).clamp(0.02, 0.95),
+          gameType: gameType,
         );
       }
       if (s >= callCut) return const GameAction.call();
@@ -295,7 +315,7 @@ class ProfilePolicy implements DecisionPolicy {
     final limpTrap = profile.proficiencyOf('Limp_Reraise');
     if (limpTrap > 0 &&
         !hasLimper &&
-        s >= _stackOff &&
+        s >= stackOffBase &&
         OpenRanges.playersBehind(game, p) >= 4 &&
         _random.nextDouble() < 0.5 * limpTrap) {
       _triggers?.onFired('Limp_Reraise', p.id, game.round);
