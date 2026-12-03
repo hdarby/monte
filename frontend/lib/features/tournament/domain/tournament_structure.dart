@@ -2,6 +2,8 @@ import 'dart:math' show max, pow;
 
 import 'package:meta/meta.dart';
 
+import 'package:monte/core/domain/engine/game_type.dart';
+
 /// How a tournament's blind levels advance.
 enum LevelClockMode {
   /// Each level lasts a fixed number of real minutes (a visible countdown).
@@ -78,12 +80,20 @@ class TournamentStructure {
     required this.startingStack,
     this.maxRebuys = 0,
     this.reentryLevelCutoff = 0,
+    this.gameFormat = GameFormat.holdem,
   }) : assert(levels.length > 0);
 
   final String name;
   final List<BlindLevel> levels;
   final LevelClockMode clockMode;
   final int startingStack;
+
+  /// Which variant(s) the tournament deals. Tournament-wide (not per-table):
+  /// every table in the field plays the same format, and a Mixed table's
+  /// orbit position is tracked per-table (see `GameFormatSchedule`) because
+  /// each table's own active-player count — which can differ table to
+  /// table as the field shrinks — decides how long its orbit runs.
+  final GameFormat gameFormat;
 
   /// How many rebuys/re-entries a single entrant may take (0 = freezeout).
   final int maxRebuys;
@@ -185,6 +195,20 @@ class TournamentStructure {
         startingStack: startingStack,
         maxRebuys: maxRebuys,
         reentryLevelCutoff: reentryLevelCutoff,
+        gameFormat: gameFormat,
+      );
+
+  /// The lobby's "which variant(s)" setting, applied on top of a preset —
+  /// mirrors [withLevelMinutes] (pacing) as the other lobby choice layered
+  /// onto a preset's blind ramp.
+  TournamentStructure withGameFormat(GameFormat format) => TournamentStructure(
+        name: name,
+        levels: levels,
+        clockMode: clockMode,
+        startingStack: startingStack,
+        maxRebuys: maxRebuys,
+        reentryLevelCutoff: reentryLevelCutoff,
+        gameFormat: format,
       );
 
   // ---- Presets -------------------------------------------------------------

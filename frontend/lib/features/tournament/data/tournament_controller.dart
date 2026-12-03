@@ -25,7 +25,7 @@ import 'package:monte/core/domain/engine/deck.dart';
 import 'dart:math' as math;
 
 import 'package:monte/core/domain/engine/game.dart';
-import 'package:monte/core/domain/engine/hand_evaluator.dart';
+import 'package:monte/core/domain/engine/game_format_schedule.dart';
 import 'package:monte/core/domain/engine/player.dart';
 import 'package:monte/features/tournament/data/chronicle_recorder.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
@@ -323,6 +323,25 @@ class TournamentController {
   /// Per-table button seat (survives roster changes via modulo).
   final Map<int, int> _button = {};
   int _handCounter = 0;
+
+  /// Per-table [GameFormatSchedule] — a table's own orbit position depends on
+  /// its own active-player count, which can differ table to table as the
+  /// field shrinks, so this can't be a single tournament-wide scheduler (see
+  /// [_scheduleFor]). Populated lazily rather than seeded for every table up
+  /// front, since tables can appear mid-run (a rebalance can split a table
+  /// in two, each getting a fresh id).
+  final Map<int, GameFormatSchedule> _formatSchedules = {};
+
+  /// [table]'s format scheduler, created on first use. A no-arg
+  /// `GameFormatSchedule` always starts a Mixed table on Hold'em — fine for a
+  /// brand-new table, and an accepted simplification on resume from a save
+  /// (see `TournamentSave.gameFormat`'s doc): the tournament-wide format
+  /// choice is persisted, but which hand of the current orbit a table was on
+  /// is not, so a resumed Mixed tournament restarts each table's orbit count
+  /// rather than picking up mid-orbit.
+  GameFormatSchedule _scheduleFor(int tableId) =>
+      _formatSchedules.putIfAbsent(
+          tableId, () => GameFormatSchedule(state.structure.gameFormat));
 
   // ---- Live play (M5) -------------------------------------------------------
   final _tableCtrl = StreamController<TableSnapshot>.broadcast();

@@ -5,6 +5,7 @@ import 'package:monte/core/di/game_providers.dart';
 import 'package:monte/core/presentation/widgets/career_icon.dart';
 import 'package:monte/core/presentation/widgets/table_loading_view.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_preset.dart';
@@ -55,12 +56,14 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   static const _kBuyIn = 'lobby_buy_in';
   static const _kTableSizeChoice = 'lobby_table_size_choice';
   static const _kLevelMinutes = 'lobby_level_minutes';
+  static const _kGameFormat = 'lobby_game_format';
 
   TournamentPreset _preset = TournamentPreset.turbo;
   int _fieldSize = 9;
   int _buyIn = 100;
   int _tableSizeChoice = 0; // 0 = auto
   int _levelMinutes = 15;
+  GameFormat _gameFormat = GameFormat.holdem;
 
   /// Profile ids the owner explicitly added. Defaults to everyone — the usual
   /// intent is to play the full cast.
@@ -92,6 +95,11 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       if (!_tableSizes.contains(_tableSizeChoice)) _tableSizeChoice = 0;
       _levelMinutes = prefs.getInt(_kLevelMinutes) ?? _levelMinutes;
       if (!_levelMinutesOptions.contains(_levelMinutes)) _levelMinutes = 15;
+      _gameFormat = _enumByName(
+        GameFormat.values,
+        prefs.getString(_kGameFormat),
+        _gameFormat,
+      );
     });
   }
 
@@ -102,6 +110,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     await prefs.setInt(_kBuyIn, _buyIn);
     await prefs.setInt(_kTableSizeChoice, _tableSizeChoice);
     await prefs.setInt(_kLevelMinutes, _levelMinutes);
+    await prefs.setString(_kGameFormat, _gameFormat.name);
   }
 
   static T _enumByName<T extends Enum>(
@@ -249,7 +258,9 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             buyIn: _buyIn,
             allowsRebuys: _preset.structure.allowsRebuys,
           ),
-          structure: _preset.structure.withLevelMinutes(_levelMinutes),
+          structure: _preset.structure
+              .withLevelMinutes(_levelMinutes)
+              .withGameFormat(_gameFormat),
           buyIn: _buyIn,
           tableSize: _tableSize,
           humanName: widget.humanName,
@@ -347,6 +358,17 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               labelOf: (m) => '$m min',
               onSelect: (v) {
                 setState(() => _levelMinutes = v);
+                _persistChoices();
+              },
+            ),
+            const SizedBox(height: 12),
+            LobbyChoiceRow<GameFormat>(
+              title: 'Game',
+              options: GameFormat.values,
+              selected: _gameFormat,
+              labelOf: (f) => f.label,
+              onSelect: (v) {
+                setState(() => _gameFormat = v);
                 _persistChoices();
               },
             ),

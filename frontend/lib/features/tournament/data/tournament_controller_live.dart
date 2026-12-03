@@ -126,12 +126,14 @@ extension TournamentControllerLive on TournamentController {
     // Marks the window rebalancing must stay out of — see _humanHandActive's
     // doc for why `_liveGame == null` doesn't actually detect this.
     _humanHandActive = true;
+    final schedule = _scheduleFor(tableId);
     _liveGame = PokerGame(
       players: enginePlayers,
       smallBlind: level.smallBlind,
       bigBlind: level.bigBlind,
       ante: level.ante,
       chipUnit: _chipUnitFor(level),
+      gameType: schedule.current,
       deck: Deck(
         random: Random(seed * 131071 + tableId * 8191 + ++_handCounter),
       ),
@@ -139,6 +141,9 @@ extension TournamentControllerLive on TournamentController {
     _preChipsLive = {for (final p in enginePlayers) p.id: p.stack};
     _facedHuman.addAll(enginePlayers.map((p) => p.id));
     _liveGame!.startHand();
+    schedule.recordHandDealt(
+      enginePlayers.where((p) => p.hole.isNotEmpty).length,
+    );
     // Snapshot the seats/blinds for the hand's stats record (masked cards — the
     // read model only needs actions + positions, never hole cards).
     if (statsService != null || onEvalHandRecorded != null) {
@@ -270,8 +275,9 @@ extension TournamentControllerLive on TournamentController {
           finalStack: live.stack,
           folded: live.hasFolded,
           foldStreet: foldStreet,
-          madeHand: game.board.length >= 3 && live.hole.length == 2
-              ? HandEvaluator.evaluate([...live.hole, ...game.board]).rank.label
+          madeHand: game.board.length >= 3 &&
+                  live.hole.length == game.gameType.holeCards
+              ? game.evaluateHole(live.hole).rank.label
               : null,
           skill: profile?.skill,
           vpipTarget: profile?.strategicBaseline.vpipTarget,

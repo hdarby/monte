@@ -1,5 +1,6 @@
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/actions.dart';
+import 'package:monte/core/domain/engine/card.dart';
 import 'package:monte/core/domain/engine/game.dart';
 import 'package:monte/core/domain/engine/hand_evaluator.dart';
 import 'package:monte/core/domain/engine/player.dart';
@@ -194,12 +195,19 @@ class ChronicleRecorder {
     final contenders = game.players.where((p) => p.inHand).toList();
     if (contenders.length < 2 || game.board.length < 5) return const [];
 
+    // Reads the flop the same way `game.evaluateHole` reads the full board —
+    // Hold'em's free best-5-of-7, or Omaha's exactly-2-hole rule — rather
+    // than always scoring it as Hold'em, which would misjudge an Omaha hand.
     final flop = game.board.take(3).toList();
+    HandValue evaluateOnFlop(List<Card> hole) => switch (game.gameType) {
+      GameType.holdem => HandEvaluator.evaluate([...hole, ...flop]),
+      GameType.omahaHi => HandEvaluator.evaluateOmaha(hole, flop),
+    };
     HandValue? bestFlop;
     String? bestFlopId;
     for (final p in contenders) {
       if (!p.isAllIn) continue;
-      final v = HandEvaluator.evaluate([...p.hole, ...flop]);
+      final v = evaluateOnFlop(p.hole);
       if (bestFlop == null || v > bestFlop) {
         bestFlop = v;
         bestFlopId = p.id;
@@ -214,7 +222,7 @@ class ChronicleRecorder {
           kind: kindForSeat(p.id),
           wentAllIn: p.isAllIn,
           net: p.stack - (pre[p.id] ?? p.stack),
-          rank: HandEvaluator.evaluate([...p.hole, ...game.board]).rank,
+          rank: game.evaluateHole(p.hole).rank,
           aheadOnFlop: p.id == bestFlopId,
         ),
     ];

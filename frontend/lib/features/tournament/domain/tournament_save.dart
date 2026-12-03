@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 
+import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/features/tournament/domain/payout_structure.dart';
 import 'package:monte/features/tournament/domain/tournament_state.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
@@ -38,6 +39,7 @@ class TournamentSave {
     this.levelMinutes,
     this.generatedSeatIds = const {},
     this.tournamentId = '',
+    this.gameFormat = 'holdem',
   });
 
   /// What the player called it. Unique per save; the store appends a datestamp.
@@ -95,6 +97,11 @@ class TournamentSave {
   /// when the preset's own hand-based level lengths are used instead.
   final int? levelMinutes;
 
+  /// Which variant(s) this tournament deals, by `GameFormat` enum name.
+  /// Defaults to 'holdem' for saves taken before this field existed — their
+  /// tournaments only ever played Hold'em anyway.
+  final String gameFormat;
+
   /// Seat ids whose personality was an anonymous auto-filled field entrant
   /// rather than one the owner actually chose. [profileIds] alone isn't
   /// enough to tell the two apart on restore — a generated seat and a
@@ -145,9 +152,14 @@ class TournamentSave {
     // withLevelMinutes both switches the mode and stamps every level with
     // the same duration — reapplying it is how the lobby's setting was
     // actually produced live, so this is the faithful way back to it.
-    return mode == LevelClockMode.minutes && levelMinutes != null
+    final paced = mode == LevelClockMode.minutes && levelMinutes != null
         ? rebuilt.withLevelMinutes(levelMinutes!)
         : rebuilt;
+    final format = GameFormat.values.firstWhere(
+      (f) => f.name == gameFormat,
+      orElse: () => GameFormat.holdem,
+    );
+    return paced.withGameFormat(format);
   }
 
   PayoutStructure get payouts => PayoutStructure(payoutFractions);
@@ -176,6 +188,7 @@ class TournamentSave {
         'levelMinutes': levelMinutes,
         'generatedSeatIds': generatedSeatIds.toList(),
         'tournamentId': tournamentId,
+        'gameFormat': gameFormat,
       };
 
   static TournamentSave fromJson(Map<String, dynamic> j) => TournamentSave(
@@ -220,6 +233,7 @@ class TournamentSave {
             v as String,
         },
         tournamentId: j['tournamentId'] as String? ?? '',
+        gameFormat: j['gameFormat'] as String? ?? 'holdem',
       );
 
   /// Captures [state] under [name].
@@ -267,6 +281,7 @@ class TournamentSave {
             : null,
         generatedSeatIds: generatedSeatIds,
         tournamentId: tournamentId,
+        gameFormat: state.structure.gameFormat.name,
       );
 }
 

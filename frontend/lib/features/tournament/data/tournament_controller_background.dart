@@ -100,12 +100,14 @@ extension TournamentControllerBackground on TournamentController {
     final level = state.currentLevel;
     final seatIds = List<String>.of(table.playerIds);
     final enginePlayers = [for (final id in seatIds) _synced(id)];
+    final schedule = _scheduleFor(table.id);
     final game = PokerGame(
       players: enginePlayers,
       smallBlind: level.smallBlind,
       bigBlind: level.bigBlind,
       ante: level.ante,
       chipUnit: _chipUnitFor(level),
+      gameType: schedule.current,
       deck: Deck(
         random: Random(seed * 131071 + table.id * 8191 + _handCounter),
       ),
@@ -113,6 +115,9 @@ extension TournamentControllerBackground on TournamentController {
 
     final pre = {for (final p in enginePlayers) p.id: p.stack};
     game.startHand();
+    schedule.recordHandDealt(
+      enginePlayers.where((p) => p.hole.isNotEmpty).length,
+    );
     if (game.isHandOver) return const {}; // not enough funded (defensive)
     // Capture the action list (only when a human's watching → recaps are on) so
     // the level's biggest pot can be replayed street by street.
