@@ -623,7 +623,11 @@ class _PlayerSeatState extends State<PlayerSeat> {
     // while the front one — the higher-ranked of the pair, after
     // [_groupedForDisplay]'s descending sort within each suit group — stays
     // fully visible.
-    const peek = 0.3; // fraction of a card's height the back card peeks above
+    // The top-left index (rank stacked over suit, see PlayingCardWidget._index)
+    // runs from about 0.08x down to 0.58x of a card's height, so the peek has
+    // to clear that whole span — anything less and the front card's top edge
+    // slices through the suit glyph, leaving only the rank visible.
+    const peek = 0.5; // fraction of a card's height the back card peeks above
     final height = _cardWidth * 1.4;
     Widget column(int front, int back) => SizedBox(
       width: _cardWidth,
