@@ -312,6 +312,18 @@ class PokerGame {
       return;
     }
 
+    // A busted player who hasn't been removed from the seat (cash tables
+    // never remove a busted seat outright — see `StandUpTracker`) still gets
+    // `resetForHand`'s `hasFolded = false` above, so without this they'd
+    // read as `inHand` all hand despite never being dealt into it — a ghost
+    // contender with an empty hole that `_showdown` would try to evaluate.
+    // Hold'em's `HandEvaluator.evaluate` tolerated an empty hole (it just
+    // scored the board), so this was a silent latent bug; Omaha's
+    // `evaluateOmaha` asserts at least 2 hole cards and crashes on it.
+    for (final p in players) {
+      if (p.stack <= 0) p.hasFolded = true;
+    }
+
     // Deal each active player their game's hole-card count (2 for Hold'em,
     // 4 for Omaha).
     for (var i = 0; i < gameType.holeCards; i++) {
