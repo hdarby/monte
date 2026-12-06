@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:monte/core/domain/ai/player_read.dart';
+import 'package:monte/core/domain/engine/card.dart' as poker;
 import 'package:monte/core/presentation/player_kind_color.dart';
 import 'package:monte/core/presentation/widgets/chip_stack_view.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
@@ -571,30 +572,89 @@ class _PlayerSeatState extends State<PlayerSeat> {
         ],
       );
 
+  /// Orders a 4-card Omaha hand so suited cards sit together, ready to be
+  /// paired into the same stacked column by [_cards] — e.g. a double-suited
+  /// AhAcKhKc reads as its two flush draws, not an arbitrary deal order.
+  ///
+  /// Suits are ordered by group size (a suited pair before two lone offsuit
+  /// cards), ties and within-group order broken by rank descending, so the
+  /// strongest/most connected pair lands in the first column and a rainbow
+  /// hand still reads high-to-low.
+  static List<poker.Card> _groupedForDisplay(List<poker.Card> cards) {
+    if (cards.length != 4) return cards;
+    final bySuit = <poker.Suit, List<poker.Card>>{};
+    for (final c in cards) {
+      (bySuit[c.suit] ??= []).add(c);
+    }
+    final groups = bySuit.values.toList()
+      ..forEach((g) => g.sort((a, b) => b.rank.value - a.rank.value))
+      ..sort((a, b) {
+        final bySize = b.length.compareTo(a.length);
+        return bySize != 0 ? bySize : b.first.rank.value - a.first.rank.value;
+      });
+    return [for (final g in groups) ...g];
+  }
+
   Widget _cards() {
     final faceDown = seat.holeCards == null;
-    final cards = seat.holeCards ?? const [];
-    // Hold'em is 2 cards at the seat's normal width, sized into its layout
-    // budget (`_contentWidth` and everything keyed off it). Omaha's 4 don't
-    // get their own wider seat — they're scaled down to roughly the same
-    // total footprint instead, so a PLO table doesn't need a second,
-    // differently-sized seat layout throughout the rest of this widget.
+    final rawCards = seat.holeCards ?? const [];
+    final cards = faceDown ? rawCards : _groupedForDisplay(rawCards);
     final count = cards.isEmpty ? 2 : cards.length;
-    final width = count <= 2 ? _cardWidth : _cardWidth * 2 / count;
-    final cardsWidget = Row(
+    if (count <= 2) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            PlayingCardWidget(
+              card: faceDown ? null : (i < cards.length ? cards[i] : null),
+              faceDown: faceDown,
+              width: _cardWidth,
+            ),
+            if (i < count - 1) const SizedBox(width: 4),
+          ],
+        ],
+      );
+    }
+    // Omaha's 4 cards: two columns of two, each a vertical stack rather than
+    // 4 cards shrunk down side by side — the earlier layout scaled cards to
+    // roughly half width to fit, which made every index too small to read at
+    // a glance. Stacking keeps cards at the seat's normal (Hold'em) size; the
+    // back card of each column peeks out just enough to show it exists,
+    // while the front one — the higher-ranked of the pair, after
+    // [_groupedForDisplay]'s descending sort within each suit group — stays
+    // fully visible.
+    const peek = 0.3; // fraction of a card's height the back card peeks above
+    final height = _cardWidth * 1.4;
+    Widget column(int front, int back) => SizedBox(
+      width: _cardWidth,
+      height: height * (1 + peek),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PlayingCardWidget(
+            card: back < cards.length ? cards[back] : null,
+            faceDown: faceDown,
+            width: _cardWidth,
+          ),
+          Positioned(
+            top: height * peek,
+            child: PlayingCardWidget(
+              card: front < cards.length ? cards[front] : null,
+              faceDown: faceDown,
+              width: _cardWidth,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < count; i++) ...[
-          PlayingCardWidget(
-            card: faceDown ? null : (i < cards.length ? cards[i] : null),
-            faceDown: faceDown,
-            width: width,
-          ),
-          if (i < count - 1) SizedBox(width: count <= 2 ? 4 : 2),
-        ],
+        column(0, 1),
+        const SizedBox(width: 4),
+        column(2, 3),
       ],
     );
-    return cardsWidget;
   }
 
   /// A small muted badge naming the bot's behavior model (brain + style),
