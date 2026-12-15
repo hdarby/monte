@@ -513,7 +513,16 @@ class TournamentChronicle {
   ) {
     final names = <String>[];
     final cashes = <String>[];
-    for (final id in eliminated) {
+    // Best finish (1st) first; anyone without a recorded place goes last.
+    // Stable on ties, so equal places keep their original order.
+    final ordered = [
+      for (var i = 0; i < eliminated.length; i++) (i, eliminated[i]),
+    ]..sort((a, b) {
+        final pa = finishPlaces[a.$2] ?? (1 << 30);
+        final pb = finishPlaces[b.$2] ?? (1 << 30);
+        return pa != pb ? pa.compareTo(pb) : a.$1.compareTo(b.$1);
+      });
+    for (final (_, id) in ordered) {
       final m = _meta[id];
       if (m == null || !m.isPersonality) continue;
       final prize = prizes[id] ?? 0;

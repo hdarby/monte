@@ -142,6 +142,39 @@ void main() {
         isTrue);
   });
 
+  test('cashing bust-outs are listed from best finish to worst', () {
+    final c = fresh();
+    // Bo (2nd) finishes ahead of Al (3rd) even though Al sorts first by
+    // name and id, so only a place-based ordering can pass.
+    final recap = recapOf(c,
+        level: 5,
+        playersLeft: 2,
+        paidPlaces: 3,
+        inMoney: true,
+        currentChips: {'gen': 150, 'you': 150},
+        finishPlaces: {'a': 3, 'b': 2},
+        prizes: {'a': 1000, 'b': 2500});
+    final lines = recap.eliminations;
+    final bo = lines.indexWhere((l) => l.contains('Bo Reg'));
+    final al = lines.indexWhere((l) => l.contains('Al Pro'));
+    expect(bo, isNonNegative);
+    expect(al, isNonNegative);
+    expect(bo, lessThan(al));
+  });
+
+  test('non-cashing names are listed from best finish to worst', () {
+    final c = fresh();
+    final recap = recapOf(c,
+        level: 1,
+        playersLeft: 2,
+        currentChips: {'gen': 150, 'you': 150},
+        finishPlaces: {'a': 4, 'b': 3});
+    final joined = recap.eliminations.join(' ');
+    expect(joined, contains('Bo Reg'));
+    expect(joined, contains('Al Pro'));
+    expect(joined.indexOf('Bo Reg'), lessThan(joined.indexOf('Al Pro')));
+  });
+
   test('deep-running personalities are hyped with full names', () {
     final c = fresh();
     final recap = recapOf(c,
