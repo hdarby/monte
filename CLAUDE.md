@@ -439,7 +439,7 @@ dart run tool/fidelity_sweep.dart [--hands=N --tables=N --seed=N --only=NAME --o
 
 - Engine stays pure (no Flutter imports); cross-cutting display formatting goes
   through `MoneyScope`.
-- Flutter 3.44 / Dart 3.12 — this SDK uses `dependOnInheritedWidgetOfExactType`.
+- Flutter 3.50 / Dart 3.14 — this SDK uses `dependOnInheritedWidgetOfExactType`.
 - macOS terminal lacks Screen Recording / Accessibility perms: I can't screenshot
   or foreground the running app — owner Cmd-Tabs to it.
 - `cd X && cmd` in one Bash call does not persist the working dir to later calls.
