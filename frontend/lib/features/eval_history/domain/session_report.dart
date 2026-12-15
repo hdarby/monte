@@ -215,7 +215,9 @@ class SessionReport {
   /// A tournament that starts nine-handed and finishes heads-up otherwise
   /// reports one figure for each statistic that is true of neither stretch.
   static List<(String, SessionReport)> byTableSize(
-      List<EvalHand> hands, String playerId) {
+    List<EvalHand> hands,
+    String playerId,
+  ) {
     final groups = <String, List<EvalHand>>{};
     for (final h in hands) {
       groups.putIfAbsent(bandOf(h.players.length), () => []).add(h);
@@ -293,8 +295,9 @@ class SessionReport {
       if (mine.any((a) => _isRaise(a.type))) pfr++;
 
       // Postflop participation.
-      if (h.actions.any((a) =>
-          a.playerId == playerId && a.street != BettingRound.preflop)) {
+      if (h.actions.any(
+        (a) => a.playerId == playerId && a.street != BettingRound.preflop,
+      )) {
         sawFlop++;
         if (net > 0) wwsf++;
       }
@@ -308,7 +311,9 @@ class SessionReport {
           if (!actedYet) {
             actedYet = true;
             final seat = me.position;
-            if (raisesBefore == 0 && callersBefore == 0 && stealSeats.contains(seat)) {
+            if (raisesBefore == 0 &&
+                callersBefore == 0 &&
+                stealSeats.contains(seat)) {
               // A steal is an unopened pot in a late seat, and it succeeds when
               // the blinds give it up rather than when the hand later wins.
               stealChance++;
@@ -329,8 +334,11 @@ class SessionReport {
                 seat != 'SB') {
               firstIn++;
               final cur = rfi[seat] ?? (0, 0, 0);
-              rfi[seat] =
-                  (cur.$1, cur.$2 + 1, cur.$3 + (_isRaise(a.type) ? 1 : 0));
+              rfi[seat] = (
+                cur.$1,
+                cur.$2 + 1,
+                cur.$3 + (_isRaise(a.type) ? 1 : 0),
+              );
               if (a.type == ActionType.call) {
                 limped++;
                 if (mine.skip(1).any((x) => x.type == ActionType.fold)) {
@@ -359,8 +367,7 @@ class SessionReport {
             }
             if (raisesBefore == 2 && _isRaise(a.type)) fourBet++;
             if (raisesBefore >= 3 && _isRaise(a.type)) fiveBet++;
-          } else if (raisesBefore >= 2 &&
-              mine.any((x) => _isRaise(x.type))) {
+          } else if (raisesBefore >= 2 && mine.any((x) => _isRaise(x.type))) {
             // Re-raised over my own raise: did I continue?
           }
           continue;
@@ -373,13 +380,16 @@ class SessionReport {
       }
 
       // Did my raise get re-raised, and what did I do about it?
-      final myRaise = h.actions.indexWhere((a) =>
-          a.playerId == playerId &&
-          a.street == BettingRound.preflop &&
-          _isRaise(a.type));
+      final myRaise = h.actions.indexWhere(
+        (a) =>
+            a.playerId == playerId &&
+            a.street == BettingRound.preflop &&
+            _isRaise(a.type),
+      );
       if (myRaise >= 0) {
-        final after = h.actions.skip(myRaise + 1).where(
-            (a) => a.street == BettingRound.preflop);
+        final after = h.actions
+            .skip(myRaise + 1)
+            .where((a) => a.street == BettingRound.preflop);
         final rr = after.where((a) => _isRaise(a.type)).firstOrNull;
         if (rr != null) {
           faced3++;
@@ -457,22 +467,30 @@ class SessionReport {
 
   /// Records each river bet [playerId] faced into a size bucket.
   static void _riverFacings(
-      EvalHand h, String playerId, Map<String, (int, int)> out) {
-    final river = h.actions.where((a) => a.street == BettingRound.river).toList();
+    EvalHand h,
+    String playerId,
+    Map<String, (int, int)> out,
+  ) {
+    final river = h.actions
+        .where((a) => a.street == BettingRound.river)
+        .toList();
     for (var i = 0; i < river.length; i++) {
       final a = river[i];
       if (a.playerId == playerId || !_isRaise(a.type)) continue;
-      final resp = river.skip(i + 1).where((x) => x.playerId == playerId).firstOrNull;
+      final resp = river
+          .skip(i + 1)
+          .where((x) => x.playerId == playerId)
+          .firstOrNull;
       if (resp == null) continue;
       final pot = a.potAfter - a.amount;
       final frac = pot <= 0 ? 1.0 : a.amount / pot;
       final key = frac < 1 / 3
           ? '<1/3'
           : frac < 2 / 3
-              ? '1/3-2/3'
-              : frac <= 1.0
-                  ? '2/3-pot'
-                  : 'overbet';
+          ? '1/3-2/3'
+          : frac <= 1.0
+          ? '2/3-pot'
+          : 'overbet';
       final cur = out[key] ?? (0, 0);
       out[key] = (cur.$1 + 1, cur.$2 + (resp.type == ActionType.fold ? 1 : 0));
       break;
@@ -489,8 +507,10 @@ class SessionReport {
     final me = h.players.where((p) => p.id == playerId).firstOrNull;
     if (me == null) return 0;
     final actual = me.net / bb;
-    if (me.finalStack > 0 && !h.actions.any((a) =>
-        a.playerId == playerId && a.type == ActionType.allIn)) {
+    if (me.finalStack > 0 &&
+        !h.actions.any(
+          (a) => a.playerId == playerId && a.type == ActionType.allIn,
+        )) {
       return actual;
     }
     // Live opponents at the end, with known cards.
@@ -515,7 +535,7 @@ class SessionReport {
     if (board.length < known) return actual;
     final hero = [for (final c in me.holeCards) Card.fromCode(c)];
     final opps = [
-      for (final p in live) [for (final c in p.holeCards) Card.fromCode(c)]
+      for (final p in live) [for (final c in p.holeCards) Card.fromCode(c)],
     ];
     final share = _equityShare(hero, opps, board.take(known).toList());
     // The pot this hand played for, from everyone's contribution.
@@ -528,7 +548,10 @@ class SessionReport {
 
   /// Hero's share of the pot against known opponent hands, running the board out.
   static double _equityShare(
-      List<Card> hero, List<List<Card>> opps, List<Card> board) {
+    List<Card> hero,
+    List<List<Card>> opps,
+    List<Card> board,
+  ) {
     final rng = Random(20240822);
     final dead = <Card>{...hero, ...board, for (final o in opps) ...o};
     final deck = [
@@ -556,7 +579,10 @@ class SessionReport {
   }
 
   static double _showdownShare(
-      List<Card> hero, List<List<Card>> opps, List<Card> board) {
+    List<Card> hero,
+    List<List<Card>> opps,
+    List<Card> board,
+  ) {
     final mine = HandEvaluator.evaluate([...hero, ...board]);
     var tied = 0;
     for (final o in opps) {

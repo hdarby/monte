@@ -40,8 +40,11 @@ class AutoTuner {
 
       var vpip = _step(effNow.vpipTarget, intended.vpipTarget, m.vpip / 100);
       var pfr = _step(effNow.pfrTarget, intended.pfrTarget, m.pfr / 100);
-      var threeBet =
-          _step(effNow.threeBetFrequency, intended.threeBetFrequency, m.threeBet / 100);
+      var threeBet = _step(
+        effNow.threeBetFrequency,
+        intended.threeBetFrequency,
+        m.threeBet / 100,
+      );
 
       // Keep the bands nested: 3-bet ⊆ open ⊆ VPIP.
       pfr = min(pfr, vpip);

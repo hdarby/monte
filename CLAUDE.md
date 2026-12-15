@@ -400,6 +400,8 @@ flutter test               # full suite
 tool/test.sh new           # only recent-feature tests
 tool/test.sh old           # everything except the new tests
 tool/test.sh all|list      # all / show which files each group resolves to
+dart run tool/fidelity_sweep.dart [--hands=N --tables=N --seed=N --only=NAME --out=PATH]
+                           # do the named profiles play their authored VPIP/PFR? (~16 min full roster)
 ```
 
 > `tool/test.sh` splits the suite into **new** (recent feature work, listed in

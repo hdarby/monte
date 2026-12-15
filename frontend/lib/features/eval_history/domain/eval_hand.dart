@@ -77,8 +77,8 @@ class EvalHand {
     ante: (j['ante'] as int?) ?? 0,
     playersRemaining: j['playersRemaining'] as int?,
     decisions: [
-      for (final d in (j['decisions'] as List? ?? const [])
-          .cast<Map<String, dynamic>>())
+      for (final d
+          in (j['decisions'] as List? ?? const []).cast<Map<String, dynamic>>())
         EvalDecision.fromJson(d),
     ],
   );
@@ -152,36 +152,36 @@ class EvalDecision {
   bool get followedCoach => chosenLabel == bestLabel;
 
   factory EvalDecision.fromJson(Map<String, dynamic> j) => EvalDecision(
-        playerId: j['playerId'] as String,
-        street: j['street'] as String,
-        actualType: j['actualType'] as String,
-        actualAmount: (j['actualAmount'] as num?)?.toInt() ?? 0,
-        potBb: (j['potBb'] as num).toDouble(),
-        toCallBb: (j['toCallBb'] as num).toDouble(),
-        spr: (j['spr'] as num).toDouble(),
-        equity: (j['equity'] as num).toDouble(),
-        potOdds: (j['potOdds'] as num?)?.toDouble(),
-        chosenLabel: j['chosenLabel'] as String,
-        chosenEv: (j['chosenEv'] as num).toDouble(),
-        bestLabel: j['bestLabel'] as String,
-        bestEv: (j['bestEv'] as num).toDouble(),
-      );
+    playerId: j['playerId'] as String,
+    street: j['street'] as String,
+    actualType: j['actualType'] as String,
+    actualAmount: (j['actualAmount'] as num?)?.toInt() ?? 0,
+    potBb: (j['potBb'] as num).toDouble(),
+    toCallBb: (j['toCallBb'] as num).toDouble(),
+    spr: (j['spr'] as num).toDouble(),
+    equity: (j['equity'] as num).toDouble(),
+    potOdds: (j['potOdds'] as num?)?.toDouble(),
+    chosenLabel: j['chosenLabel'] as String,
+    chosenEv: (j['chosenEv'] as num).toDouble(),
+    bestLabel: j['bestLabel'] as String,
+    bestEv: (j['bestEv'] as num).toDouble(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'playerId': playerId,
-        'street': street,
-        'actualType': actualType,
-        'actualAmount': actualAmount,
-        'potBb': potBb,
-        'toCallBb': toCallBb,
-        'spr': spr,
-        'equity': equity,
-        if (potOdds != null) 'potOdds': potOdds,
-        'chosenLabel': chosenLabel,
-        'chosenEv': chosenEv,
-        'bestLabel': bestLabel,
-        'bestEv': bestEv,
-      };
+    'playerId': playerId,
+    'street': street,
+    'actualType': actualType,
+    'actualAmount': actualAmount,
+    'potBb': potBb,
+    'toCallBb': toCallBb,
+    'spr': spr,
+    'equity': equity,
+    if (potOdds != null) 'potOdds': potOdds,
+    'chosenLabel': chosenLabel,
+    'chosenEv': chosenEv,
+    'bestLabel': bestLabel,
+    'bestEv': bestEv,
+  };
 }
 
 /// One player in an [EvalHand] — always with full hole cards, tagged with the

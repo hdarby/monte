@@ -64,9 +64,11 @@ class SessionVerdict {
       sample: r.firstInSpots,
       minSample: 12,
       weight: 1.0,
-      tooHigh: 'First in, it is raise or fold. Limping forfeits the chance to '
+      tooHigh:
+          'First in, it is raise or fold. Limping forfeits the chance to '
           'win it there, invites the field in behind you, and caps your range.',
-      praise: 'First in, you raised or folded. This is the discipline the rest '
+      praise:
+          'First in, you raised or folded. This is the discipline the rest '
           'of the game is built on.',
     );
     judge(
@@ -77,7 +79,8 @@ class SessionVerdict {
       sample: r.hands,
       minSample: 40,
       weight: 0.9,
-      tooLow: 'You are entering pots without the initiative, which is the '
+      tooLow:
+          'You are entering pots without the initiative, which is the '
           'expensive way to play a good hand.',
       tooHigh: 'Raising more than you can defend against a 3-bet.',
       praise: 'Entering pots with the initiative.',
@@ -90,7 +93,8 @@ class SessionVerdict {
       sample: r.sawFlop,
       minSample: 25,
       weight: 0.9,
-      tooLow: 'You are only winning pots when you make a hand. Half of poker '
+      tooLow:
+          'You are only winning pots when you make a hand. Half of poker '
           'is taking the ones nobody wants.',
       praise: 'Winning your share of the pots you contest.',
     );
@@ -142,16 +146,20 @@ class SessionVerdict {
 
     // The non-showdown line, which is the passivity leak in one number.
     if (r.sawFlop >= 20) {
-      out.add(r.nonShowdownBb < 0
-          ? Finding(
-              Severity.ugly,
-              'Non-showdown ${r.nonShowdownBb.toStringAsFixed(0)} bb',
-              'You are not taking pots away. Every profit has to come from '
-                  'holding the best hand, which is half a strategy.')
-          : Finding(
-              Severity.good,
-              'Non-showdown +${r.nonShowdownBb.toStringAsFixed(0)} bb',
-              'You are winning pots uncontested. That is aggression paying.'));
+      out.add(
+        r.nonShowdownBb < 0
+            ? Finding(
+                Severity.ugly,
+                'Non-showdown ${r.nonShowdownBb.toStringAsFixed(0)} bb',
+                'You are not taking pots away. Every profit has to come from '
+                    'holding the best hand, which is half a strategy.',
+              )
+            : Finding(
+                Severity.good,
+                'Non-showdown +${r.nonShowdownBb.toStringAsFixed(0)} bb',
+                'You are winning pots uncontested. That is aggression paying.',
+              ),
+      );
     }
 
     const order = {Severity.ugly: 0, Severity.bad: 1, Severity.good: 2};

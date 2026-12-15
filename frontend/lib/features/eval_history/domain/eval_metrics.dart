@@ -32,6 +32,20 @@ class ModelMetrics {
   int riverFacingBet = 0;
   int riverFolds = 0;
 
+  /// Continuation bet: the preflop aggressor acting first-to-bet on the flop.
+  int cbetOpportunities = 0;
+  int cbets = 0;
+  int facedCbet = 0;
+  int foldedToCbet = 0;
+
+  /// Check-raise: checked a postflop street, then faced a bet on it.
+  int checkRaiseOpportunities = 0;
+  int checkRaises = 0;
+
+  /// Fold to 3-bet: the preflop opener's first response to a re-raise.
+  int facedThreeBet = 0;
+  int foldedToThreeBet = 0;
+
   int netChips = 0;
   double _netBb = 0;
 
@@ -49,7 +63,8 @@ class ModelMetrics {
 
   /// Postflop aggression factor: (bets+raises)/calls.
   double get aggressionFactor {
-    if (postflopCalls == 0) return postflopAggressive == 0 ? 0 : double.infinity;
+    if (postflopCalls == 0)
+      return postflopAggressive == 0 ? 0 : double.infinity;
     return postflopAggressive / postflopCalls;
   }
 
@@ -59,6 +74,10 @@ class ModelMetrics {
   double get wonAtShowdown => _pct(showdownWins, showdowns);
   double get riverBetPct => _pct(riverBets, riverSeen);
   double get foldToRiverBet => _pct(riverFolds, riverFacingBet);
+  double get cbetPct => _pct(cbets, cbetOpportunities);
+  double get foldToCbet => _pct(foldedToCbet, facedCbet);
+  double get checkRaisePct => _pct(checkRaises, checkRaiseOpportunities);
+  double get foldToThreeBet => _pct(foldedToThreeBet, facedThreeBet);
   double get bbPer100 => hands == 0 ? 0 : _netBb / hands * 100;
 
   /// Averaged expected targets (present only for profile-based models).
@@ -134,6 +153,8 @@ class EvalMetrics {
         if (hand.board.isEmpty && winners.contains(id)) id,
     };
 
+    final spots = _Spots.of(hand);
+
     // --- Postflop + river + net, per player. ---
     for (final p in hand.players) {
       final m = out.putIfAbsent(
@@ -149,6 +170,15 @@ class EvalMetrics {
       if (stealAttempt.contains(p.id)) m.stealAttempts++;
       if (stealSuccess.contains(p.id)) m.stealSuccesses++;
 
+      m.cbetOpportunities += spots.cbetOpp[p.id] ?? 0;
+      m.cbets += spots.cbet[p.id] ?? 0;
+      m.facedCbet += spots.facedCbet[p.id] ?? 0;
+      m.foldedToCbet += spots.foldedToCbet[p.id] ?? 0;
+      m.checkRaiseOpportunities += spots.crOpp[p.id] ?? 0;
+      m.checkRaises += spots.cr[p.id] ?? 0;
+      m.facedThreeBet += spots.facedThreeBet[p.id] ?? 0;
+      m.foldedToThreeBet += spots.foldedToThreeBet[p.id] ?? 0;
+
       m.netChips += p.net;
       if (bb != 0) m._netBb += p.net / bb;
 
@@ -160,7 +190,8 @@ class EvalMetrics {
       }
 
       // Reached flop / showdown (WTSD / W$SD).
-      final reachedFlop = hand.board.length >= 3 &&
+      final reachedFlop =
+          hand.board.length >= 3 &&
           (p.foldStreet == null || p.foldStreet != 'preflop');
       if (reachedFlop) m.sawFlop++;
       final atShowdown =
@@ -182,7 +213,8 @@ class EvalMetrics {
 
       // River: was the player at the river, did they bet, did they fold to a bet?
       final atRiver =
-          hand.board.length >= 5 && (p.foldStreet == null || p.foldStreet == 'river');
+          hand.board.length >= 5 &&
+          (p.foldStreet == null || p.foldStreet == 'river');
       if (atRiver) {
         m.riverSeen++;
         var facedBet = false, folded = false, bet = false;
@@ -210,4 +242,104 @@ class EvalMetrics {
 
   static bool _isRaise(ActionType t) =>
       t == ActionType.bet || t == ActionType.raise || t == ActionType.allIn;
+}
+
+/// Conditional spots in one hand — the ones a plain frequency can't see because
+/// they only exist after somebody else acted first. Counts are per player id.
+class _Spots {
+  final cbetOpp = <String, int>{};
+  final cbet = <String, int>{};
+  final facedCbet = <String, int>{};
+  final foldedToCbet = <String, int>{};
+  final crOpp = <String, int>{};
+  final cr = <String, int>{};
+  final facedThreeBet = <String, int>{};
+  final foldedToThreeBet = <String, int>{};
+
+  static void _inc(Map<String, int> m, String id) => m[id] = (m[id] ?? 0) + 1;
+
+  static _Spots of(EvalHand hand) {
+    final s = _Spots();
+    s._threeBet(hand);
+    s._cbet(hand);
+    s._checkRaise(hand);
+    return s;
+  }
+
+  bool _raise(ActionType t) => EvalMetrics._isRaise(t);
+
+  /// The opener's first response after another player re-raises.
+  void _threeBet(EvalHand hand) {
+    String? opener;
+    var threeBetSeen = false;
+    var responded = false;
+    for (final a in hand.actions) {
+      if (a.street != BettingRound.preflop) continue;
+      if (threeBetSeen && !responded && a.playerId == opener) {
+        _inc(facedThreeBet, opener!);
+        if (a.type == ActionType.fold) _inc(foldedToThreeBet, opener);
+        responded = true;
+      }
+      if (!_raise(a.type)) continue;
+      if (opener == null) {
+        opener = a.playerId;
+      } else if (a.playerId != opener) {
+        threeBetSeen = true;
+      }
+    }
+  }
+
+  /// C-bet: the last preflop raiser, first to bet on the flop. Everyone else's
+  /// first action after that bet is their response.
+  void _cbet(EvalHand hand) {
+    String? aggressor;
+    for (final a in hand.actions) {
+      if (a.street == BettingRound.preflop && _raise(a.type)) {
+        aggressor = a.playerId;
+      }
+    }
+    if (aggressor == null) return;
+
+    var betSeen = false;
+    var aggressorActed = false;
+    var cbetMade = false;
+    final responded = <String>{};
+    for (final a in hand.actions) {
+      if (a.street != BettingRound.flop) continue;
+      if (!betSeen && a.playerId == aggressor && !aggressorActed) {
+        aggressorActed = true;
+        _inc(cbetOpp, aggressor);
+        if (_raise(a.type)) {
+          _inc(cbet, aggressor);
+          cbetMade = true;
+        }
+      } else if (cbetMade &&
+          a.playerId != aggressor &&
+          responded.add(a.playerId)) {
+        _inc(facedCbet, a.playerId);
+        if (a.type == ActionType.fold) _inc(foldedToCbet, a.playerId);
+      }
+      if (_raise(a.type)) betSeen = true;
+    }
+  }
+
+  /// Check-raise: a check followed, on the same street, by a response to a bet.
+  void _checkRaise(EvalHand hand) {
+    for (final street in const [
+      BettingRound.flop,
+      BettingRound.turn,
+      BettingRound.river,
+    ]) {
+      final checked = <String>{};
+      for (final a in hand.actions) {
+        if (a.street != street) continue;
+        if (a.type == ActionType.check) {
+          checked.add(a.playerId);
+        } else if (checked.remove(a.playerId)) {
+          _inc(crOpp, a.playerId);
+          if (_raise(a.type)) _inc(cr, a.playerId);
+        }
+      }
+    }
+  }
 }
