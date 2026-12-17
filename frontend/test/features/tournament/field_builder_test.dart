@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_preset.dart';
@@ -104,6 +105,14 @@ void main() {
       expect(names, hasLength(field.length));
     });
 
+    test('the largest lobby field (10,000) is full-size with unique names', () {
+      final b = builderFor('You');
+      final field = b.build(selectedIds: const {}, entrants: 10000);
+      expect(field, hasLength(9999));
+      expect(field.map((p) => p.name).toSet(), hasLength(9999));
+      expect(b.tableSizeFor(10000), 9);
+    });
+
     test("never hands a bot the human's name", () {
       final b = builderFor('You');
       final field = b.build(selectedIds: const {}, entrants: 500);
@@ -111,14 +120,14 @@ void main() {
     });
 
     test('is reproducible for a given seed', () {
-      final a = builderFor('You', seed: 42)
-          .build(selectedIds: const {}, entrants: 60)
-          .map((p) => p.name)
-          .toList();
-      final c = builderFor('You', seed: 42)
-          .build(selectedIds: const {}, entrants: 60)
-          .map((p) => p.name)
-          .toList();
+      final a = builderFor(
+        'You',
+        seed: 42,
+      ).build(selectedIds: const {}, entrants: 60).map((p) => p.name).toList();
+      final c = builderFor(
+        'You',
+        seed: 42,
+      ).build(selectedIds: const {}, entrants: 60).map((p) => p.name).toList();
       expect(a, c);
     });
 
@@ -130,6 +139,332 @@ void main() {
       final proIds = b.pros.map((p) => p.id).toSet();
       expect(ids.intersection(recIds), isNotEmpty);
       expect(ids.intersection(proIds), isNotEmpty);
+    });
+  });
+
+  group('amateur share', () {
+    int amateursIn(FieldBuilder b, List field) {
+      final rec = b.recreational.map((p) => p.id).toSet();
+      return field.where((p) => rec.contains(p.id)).length;
+    }
+
+    test(
+      'Auto keeps the previous buy-in curve: 75% at \$100, 52% at the Main',
+      () {
+        expect(FieldBuilder.autoAmateurShare(100), closeTo(0.75, 1e-9));
+        expect(FieldBuilder.autoAmateurShare(10000), closeTo(0.52, 1e-9));
+        // Re-entry draws the casual crowd: 8 points more amateurs...
+        expect(
+          FieldBuilder.autoAmateurShare(10000, allowsRebuys: true),
+          closeTo(0.60, 1e-9),
+        );
+        // ...but pros never fall below their 20% floor, so \$100 stops at 80%.
+        expect(
+          FieldBuilder.autoAmateurShare(100, allowsRebuys: true),
+          closeTo(0.80, 1e-9),
+        );
+      },
+    );
+
+    test('Auto thins amateurs as the price climbs, never the other way', () {
+      var last = 1.0;
+      for (final buyIn in [11, 100, 1000, 10000, 25000, 100000]) {
+        final s = FieldBuilder.autoAmateurShare(buyIn);
+        expect(s, lessThanOrEqualTo(last), reason: '\$$buyIn');
+        last = s;
+      }
+    });
+
+    test('buy-ins below \$100 default to no pros at all', () {
+      for (final buyIn in [1, 11, 55, 99]) {
+        expect(FieldBuilder.autoAmateurShare(buyIn), 1.0, reason: '\$$buyIn');
+        // Re-entry can't push past an already-total share.
+        expect(
+          FieldBuilder.autoAmateurShare(buyIn, allowsRebuys: true),
+          1.0,
+          reason: '\$$buyIn with re-entry',
+        );
+      }
+      // \$100 is the first priced event with pros in it.
+      expect(FieldBuilder.autoAmateurShare(100), lessThan(1.0));
+    });
+
+    test('a sub-\$100 field built on Auto contains no pros', () {
+      final b = builderFor('You');
+      final proIds = b.pros.map((p) => p.id).toSet();
+      for (final buyIn in [11, 55]) {
+        final field = b.build(
+          selectedIds: const {},
+          entrants: 301,
+          buyIn: buyIn,
+        );
+        expect(field, hasLength(300));
+        expect(
+          field.where((p) => proIds.contains(p.id)),
+          isEmpty,
+          reason: '\$$buyIn',
+        );
+      }
+    });
+
+    test('an explicit share still overrides the sub-\$100 default', () {
+      final b = builderFor('You');
+      final recIds = b.recreational.map((p) => p.id).toSet();
+      final field = b.build(
+        selectedIds: const {},
+        entrants: 101,
+        buyIn: 11,
+        amateurShare: 0.5,
+      );
+      expect(field.where((p) => recIds.contains(p.id)), hasLength(50));
+    });
+
+    test(
+      'with no buy-in given (0), the ordinary curve applies, not 0% pros',
+      () {
+        expect(FieldBuilder.autoAmateurShare(0), closeTo(0.75, 1e-9));
+      },
+    );
+
+    test('with no choice, the built field lands on the Auto share exactly', () {
+      final b = builderFor('You');
+      final field = b.build(selectedIds: const {}, entrants: 401, buyIn: 100);
+      expect(amateursIn(b, field), (0.75 * 400).round());
+    });
+
+    test('0% amateurs is all pros; 100% is all amateurs', () {
+      final b = builderFor('You');
+      final none = b.build(
+        selectedIds: const {},
+        entrants: 201,
+        buyIn: 100,
+        amateurShare: 0,
+      );
+      final all = b.build(
+        selectedIds: const {},
+        entrants: 201,
+        buyIn: 100,
+        amateurShare: 1,
+      );
+      expect(amateursIn(b, none), 0);
+      expect(amateursIn(b, all), 200);
+    });
+
+    test(
+      'an explicit share is honoured exactly, whatever the buy-in implies',
+      () {
+        final b = builderFor('You');
+        for (final buyIn in [100, 10000]) {
+          final field = b.build(
+            selectedIds: const {},
+            entrants: 101,
+            buyIn: buyIn,
+            amateurShare: 0.5,
+          );
+          expect(amateursIn(b, field), 50, reason: '\$$buyIn');
+          expect(field, hasLength(100));
+        }
+      },
+    );
+
+    test('selected recreationals count toward the share', () {
+      final b = builderFor('You');
+      final picked = b.recreational.take(10).map((p) => p.id).toSet();
+      final field = b.build(
+        selectedIds: picked,
+        entrants: 101,
+        buyIn: 100,
+        amateurShare: 0.5,
+      );
+      // 10 chosen + 40 drawn = 50, not 10 + 50.
+      expect(amateursIn(b, field), 50);
+    });
+
+    group('a selection the mix cannot support', () {
+      List<String> keptNames(List<PlayerProfile> field) => [
+        for (final p in field)
+          if (!p.generated) p.name,
+      ];
+
+      test('too many amateurs: random ones are dropped down to the share', () {
+        final b = builderFor('You');
+        final picked = b.recreational.take(20).toList();
+        final field = b.build(
+          selectedIds: {for (final p in picked) p.id},
+          entrants: 101,
+          buyIn: 100,
+          amateurShare: 0.1,
+        );
+        expect(amateursIn(b, field), 10);
+        expect(field, hasLength(100));
+        // The survivors are real picks, not renamed replacements.
+        final kept = keptNames(field);
+        expect(kept, hasLength(10));
+        expect(
+          kept.toSet().difference({for (final p in picked) p.name}),
+          isEmpty,
+        );
+      });
+
+      test('too many pros: random ones are dropped down to the share', () {
+        final b = builderFor('You');
+        final picked = b.pros.take(60).toList();
+        // 75% amateurs of 100 bots leaves room for 25 pros.
+        final field = b.build(
+          selectedIds: {for (final p in picked) p.id},
+          entrants: 101,
+          buyIn: 100,
+          amateurShare: 0.75,
+        );
+        expect(amateursIn(b, field), 75);
+        expect(field.length - amateursIn(b, field), 25);
+        final kept = keptNames(field);
+        expect(kept, hasLength(25));
+        expect(
+          kept.toSet().difference({for (final p in picked) p.name}),
+          isEmpty,
+        );
+      });
+
+      test('only the side that is over is trimmed', () {
+        final b = builderFor('You');
+        final recs = b.recreational.take(5).toList();
+        final pros = b.pros.take(60).toList();
+        final field = b.build(
+          selectedIds: {
+            for (final p in [...recs, ...pros]) p.id,
+          },
+          entrants: 101,
+          buyIn: 100,
+          amateurShare: 0.75,
+        );
+        // All 5 chosen amateurs survive; only the pros were over their 25.
+        final kept = keptNames(field).toSet();
+        expect(kept.containsAll(recs.map((p) => p.name)), isTrue);
+        expect(kept, hasLength(5 + 25));
+      });
+
+      test('the drop is random: different seeds keep different players', () {
+        final survivors = <String>{};
+        for (var seed = 1; seed <= 6; seed++) {
+          final b = builderFor('You', seed: seed);
+          final picked = b.recreational.take(20).map((p) => p.id).toSet();
+          final field = b.build(
+            selectedIds: picked,
+            entrants: 101,
+            buyIn: 100,
+            amateurShare: 0.1,
+          );
+          survivors.add((keptNames(field)..sort()).join(','));
+        }
+        expect(survivors.length, greaterThan(1));
+      });
+
+      test('the same seed drops the same players', () {
+        List<String> run() {
+          final b = builderFor('You', seed: 9);
+          final picked = b.recreational.take(20).map((p) => p.id).toSet();
+          return keptNames(
+            b.build(
+              selectedIds: picked,
+              entrants: 101,
+              buyIn: 100,
+              amateurShare: 0.1,
+            ),
+          );
+        }
+
+        expect(run(), run());
+      });
+
+      test('selecting everyone still lands the field on the share', () {
+        // The lobby's default: every personality ticked, field grown to fit.
+        final b = builderFor('You');
+        final all = {for (final p in b.all) p.id};
+        final entrants = b.entrantsFor(fieldSize: 9, selectedCount: all.length);
+        final field = b.build(selectedIds: all, entrants: entrants, buyIn: 100);
+        expect(field, hasLength(entrants - 1));
+        expect(amateursIn(b, field), ((entrants - 1) * 0.75).round());
+      });
+
+      test('nothing is dropped when the other pool is empty', () {
+        final b = FieldBuilder(
+          humanName: 'You',
+          recreational: const [],
+          rng: Random(3),
+        );
+        final picked = b.pros.take(30).map((p) => p.id).toSet();
+        final field = b.build(selectedIds: picked, entrants: 31, buyIn: 100);
+        expect(field.where((p) => !p.generated), hasLength(30));
+      });
+    });
+
+    group('WSOP Super High Roller', () {
+      const shr = FieldBuilder.superHighRollerBuyIn;
+
+      test('is capped at 10% amateurs by default', () {
+        final b = builderFor('You');
+        final field = b.build(selectedIds: const {}, entrants: 201, buyIn: shr);
+        expect(amateursIn(b, field), lessThanOrEqualTo(20));
+        expect(amateursIn(b, field), greaterThan(0));
+      });
+
+      test('the cap holds even when 100% amateurs is requested', () {
+        final b = builderFor('You');
+        final field = b.build(
+          selectedIds: const {},
+          entrants: 201,
+          buyIn: shr,
+          amateurShare: 1,
+        );
+        expect(amateursIn(b, field), lessThanOrEqualTo(20));
+      });
+
+      test('the cap holds with re-entry, which otherwise adds amateurs', () {
+        final b = builderFor('You');
+        final field = b.build(
+          selectedIds: const {},
+          entrants: 201,
+          buyIn: shr,
+          allowsRebuys: true,
+        );
+        expect(amateursIn(b, field), lessThanOrEqualTo(20));
+      });
+
+      test('a short-handed table rounds the cap down, never up', () {
+        // 8 bots at 10% is 0.8 seats: zero amateurs, not one (12.5%).
+        final b = builderFor('You');
+        final field = b.build(selectedIds: const {}, entrants: 9, buyIn: shr);
+        expect(amateursIn(b, field), 0);
+      });
+
+      test('a lower explicit share is respected', () {
+        final b = builderFor('You');
+        final field = b.build(
+          selectedIds: const {},
+          entrants: 201,
+          buyIn: shr,
+          amateurShare: 0,
+        );
+        expect(amateursIn(b, field), 0);
+      });
+
+      test(
+        'only the Super High Roller is capped, not the buy-ins below it',
+        () {
+          expect(FieldBuilder.maxAmateurShare(shr), 0.10);
+          expect(FieldBuilder.maxAmateurShare(shr - 1), 1.0);
+          expect(FieldBuilder.maxAmateurShare(10000), 1.0);
+        },
+      );
+    });
+
+    test('is reproducible for a given seed and share', () {
+      List<String> names(int seed) => builderFor('You', seed: seed)
+          .build(selectedIds: const {}, entrants: 60, amateurShare: 0.3)
+          .map((p) => p.name)
+          .toList();
+      expect(names(5), names(5));
     });
   });
 

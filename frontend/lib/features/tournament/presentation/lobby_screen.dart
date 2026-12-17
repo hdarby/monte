@@ -32,9 +32,27 @@ class LobbyScreen extends ConsumerStatefulWidget {
 }
 
 class _LobbyScreenState extends ConsumerState<LobbyScreen> {
-  static const _fieldSizes = [6, 9, 18, 27, 64, 100, 150, 180, 500, 1000, 8000];
+  static const _fieldSizes = [
+    6,
+    9,
+    18,
+    27,
+    64,
+    100,
+    150,
+    180,
+    500,
+    1000,
+    8000,
+    10000,
+  ];
   // 1,700 is the current WSOP Circuit Main Event buy-in.
-  static const _buyIns = [11, 55, 100, 500, 1000, 1700, 10000];
+  static const _buyIns = FieldBuilder.lobbyBuyIns;
+
+  /// Share of the field that is recreational, in percent. `null` is Auto: the
+  /// mix the buy-in implies, and the default. Anything else is the owner's
+  /// choice, still capped by the event (see [FieldBuilder.maxAmateurShare]).
+  static const _amateurChoices = <int?>[null, 0, 10, 25, 50, 75, 90, 100];
 
   /// Seats per table. 0 means "let the field decide" — the previous behaviour,
   /// and still the right default for a large event. The rest are the formats
@@ -57,10 +75,12 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   static const _kTableSizeChoice = 'lobby_table_size_choice';
   static const _kLevelMinutes = 'lobby_level_minutes';
   static const _kGameFormat = 'lobby_game_format';
+  static const _kAmateurPct = 'lobby_amateur_pct'; // -1 (or unset) = Auto
 
   TournamentPreset _preset = TournamentPreset.turbo;
   int _fieldSize = 9;
   int _buyIn = 100;
+  int? _amateurPct; // null = Auto (scaled to the buy-in)
   int _tableSizeChoice = 0; // 0 = auto
   int _levelMinutes = 15;
   GameFormat _gameFormat = GameFormat.holdem;
@@ -91,6 +111,8 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       if (!_fieldSizes.contains(_fieldSize)) _fieldSize = 9;
       _buyIn = prefs.getInt(_kBuyIn) ?? _buyIn;
       if (!_buyIns.contains(_buyIn)) _buyIn = 100;
+      final savedPct = prefs.getInt(_kAmateurPct);
+      _amateurPct = _amateurChoices.contains(savedPct) ? savedPct : null;
       _tableSizeChoice = prefs.getInt(_kTableSizeChoice) ?? _tableSizeChoice;
       if (!_tableSizes.contains(_tableSizeChoice)) _tableSizeChoice = 0;
       _levelMinutes = prefs.getInt(_kLevelMinutes) ?? _levelMinutes;
@@ -108,6 +130,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     await prefs.setString(_kPreset, _preset.name);
     await prefs.setInt(_kFieldSize, _fieldSize);
     await prefs.setInt(_kBuyIn, _buyIn);
+    await prefs.setInt(_kAmateurPct, _amateurPct ?? -1);
     await prefs.setInt(_kTableSizeChoice, _tableSizeChoice);
     await prefs.setInt(_kLevelMinutes, _levelMinutes);
     await prefs.setString(_kGameFormat, _gameFormat.name);
@@ -210,8 +233,9 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     if (chosen.tournamentId.isNotEmpty) {
       final results = await ref.read(tournamentResultStoreProvider).loadAll();
       if (!mounted) return;
-      final alreadyFinished =
-          results.any((r) => r.tournamentId == chosen.tournamentId);
+      final alreadyFinished = results.any(
+        (r) => r.tournamentId == chosen.tournamentId,
+      );
       if (alreadyFinished) {
         await ref.read(tournamentSaveStoreProvider).delete(chosen.id);
         if (!mounted) return;
@@ -257,6 +281,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             // and everyone in it plays tighter and harder than for $100.
             buyIn: _buyIn,
             allowsRebuys: _preset.structure.allowsRebuys,
+            amateurShare: _amateurPct == null ? null : _amateurPct! / 100,
           ),
           structure: _preset.structure
               .withLevelMinutes(_levelMinutes)
@@ -325,9 +350,22 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               title: 'Buy-in',
               options: _buyIns,
               selected: _buyIn,
-              labelOf: (b) => '\$${formatChips(b)}',
+              labelOf: (b) => b == FieldBuilder.superHighRollerBuyIn
+                  ? '\$${formatChips(b)} · WSOP Super High Roller'
+                  : '\$${formatChips(b)}',
               onSelect: (v) {
                 setState(() => _buyIn = v);
+                _persistChoices();
+              },
+            ),
+            const SizedBox(height: 12),
+            LobbyChoiceRow<int?>(
+              title: 'Amateurs in the field',
+              options: _amateurChoices,
+              selected: _amateurPct,
+              labelOf: (pct) => pct == null ? 'Auto' : '$pct%',
+              onSelect: (v) {
+                setState(() => _amateurPct = v);
                 _persistChoices();
               },
             ),
@@ -435,6 +473,13 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     onChanged: (on) => _setSelected(profile.id, on),
   );
 
+  /// What the field will actually be, after Auto and the event's cap.
+  double get _effectiveAmateurShare => FieldBuilder.amateurShareFor(
+    buyIn: _buyIn,
+    allowsRebuys: _preset.structure.allowsRebuys,
+    requested: _amateurPct == null ? null : _amateurPct! / 100,
+  );
+
   Widget _summary(BuildContext context) {
     final s = _preset.structure;
     final startingBb = (s.startingStack / s.levels.first.bigBlind).round();
@@ -443,7 +488,8 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       '${_preset.label} · $_entrants runners · '
       '${_tableSize == 2 ? "2-handed" : "$_tableSize-max"} · '
       'start ${s.startingStack} ($startingBb BB) · '
-      'pool \$${_buyIn * _entrants} · top ~$paidApprox paid',
+      'pool \$${_buyIn * _entrants} · top ~$paidApprox paid · '
+      '~${(_effectiveAmateurShare * 100).round()}% amateurs',
       style: Theme.of(context).textTheme.bodySmall,
     );
   }

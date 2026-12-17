@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:monte/core/domain/ai/baked_stakes_calibration.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/ai/preflop_ranges.dart';
 import 'package:monte/core/domain/ai/profile_policy.dart';
@@ -47,6 +48,8 @@ class ProfileCalibrator {
   /// changes; `test/ai/profile_calibration_test.dart` guards that calibrated
   /// profiles still hit their targets.
   static final Map<String, PreflopRanges> _cache = {
+    // The same pros after `atStakes`, for each lobby buy-in's pressure level.
+    ...bakedStakesCalibration,
     '0.27_0.21_0.1_6': const PreflopRanges(
       vpip: 0.2709,
       pfr: 0.5650999999999999,
@@ -469,13 +472,22 @@ class ProfileCalibrator {
     ), // Jean-Robert Bellande
   };
 
-  /// Calibrated ranges for [profile], cached by its targets + table size.
-  PreflopRanges rangesFor(PlayerProfile profile) {
+  /// The cache key: the targets plus table size, so any two profiles sharing
+  /// preflop targets share an entry.
+  static String cacheKey(PlayerProfile profile, int playerCount) {
     final b = profile.strategicBaseline;
-    final key =
-        '${b.vpipTarget}_${b.pfrTarget}_${b.threeBetFrequency}_$playerCount';
-    return _cache[key] ??= calibrate(profile);
+    return '${b.vpipTarget}_${b.pfrTarget}_${b.threeBetFrequency}_$playerCount';
   }
+
+  /// Whether [profile]'s calibration is already known (baked in, or computed
+  /// earlier this run), i.e. seating it costs nothing. A miss costs ~1.5 s of
+  /// synchronous simulation.
+  static bool isCached(PlayerProfile profile, {int playerCount = 6}) =>
+      _cache.containsKey(cacheKey(profile, playerCount));
+
+  /// Calibrated ranges for [profile], cached by its targets + table size.
+  PreflopRanges rangesFor(PlayerProfile profile) =>
+      _cache[cacheKey(profile, playerCount)] ??= calibrate(profile);
 
   /// Runs the calibration loop and returns the tuned ranges.
   PreflopRanges calibrate(PlayerProfile profile) {

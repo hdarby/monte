@@ -57,8 +57,6 @@ class FieldBuilder {
   /// Seats per table: short-handed only when the whole field fits on one table.
   int tableSizeFor(int entrants) => entrants <= 9 ? entrants.clamp(2, 9) : 9;
 
-  /// Builds the `entrants - 1` bot profiles, shuffled so the selected players
-  /// aren't clustered at one table.
   /// Maps a [buyIn] to a 0–1 "stakes pressure": how much this event's price
   /// tightens the players and thins out the recreationals.
   ///
@@ -117,11 +115,118 @@ class FieldBuilder {
     return (0.02 + s * s * s) * loose;
   }
 
+  /// The buy-in of the WSOP Super High Roller — the tier where the price itself
+  /// is the filter. Real $100k-and-up fields are professionals, backers and a
+  /// few wealthy amateurs, never a cross-section of the public.
+  static const superHighRollerBuyIn = 100000;
+
+  /// Hard ceiling on the amateur share at the Super High Roller, applied even
+  /// over an explicit lobby choice: "no more than 10% amateurs" is a property of
+  /// the event, not a default.
+  static const superHighRollerMaxAmateurShare = 0.10;
+
+  /// Below this buy-in the default field has no professionals at all.
+  static const proFreeBuyInBelow = 100;
+
+  /// The buy-ins the lobby offers. Lives here, not in the lobby widget, because
+  /// `tool/bake_stakes_calibration.dart` pre-computes one calibration per
+  /// distinct [stakesPressure] these produce — a buy-in outside this list still
+  /// works, it just calibrates live (tens of seconds for a large field).
+  static const lobbyBuyIns = [
+    11,
+    55,
+    100,
+    500,
+    1000,
+    1700,
+    10000,
+    superHighRollerBuyIn,
+  ];
+
+  /// The amateur share (0–1) an event of this price draws when the player has
+  /// not chosen one — the lobby's "Auto".
+  ///
+  /// Roughly 75% amateurs at $100, 52% at the $10k Main, thinning only above
+  /// the Main, and 8 points fewer pros where re-entry is available (a cheap
+  /// second shot draws the casual crowd; pros take the extra bullets, they
+  /// don't show up in greater numbers for them).
+  ///
+  /// The shape is deliberate. A $100 tournament is almost entirely
+  /// recreational; even the Main Event is overwhelmingly satellite winners,
+  /// amateurs and businessmen — pros are a large minority at most, and only
+  /// dominate in the high rollers, where the buy-in is itself the filter.
+  ///
+  /// The 25% pro floor is higher than the ~12% a real cheap field has, because
+  /// the recreational pool is not a cross-section of amateurs but 29 specific
+  /// people, several deliberate caricatures (50/8, 75/35, 44/14) built to be
+  /// identifiable at one nine-handed table. A few among nine players is
+  /// realistic; four-fifths of a thousand-runner field drawn from them is
+  /// bingo (measured: a level-1 feature hand went seven ways).
+  ///
+  /// This was inline in [build] as a *pro* share; restated here from the
+  /// amateur side now that the mix is a dial. The numbers are unchanged —
+  /// except below [proFreeBuyInBelow], where Auto is **all amateurs**: no pro
+  /// plays an $11 or $55 event, so the 25% pro floor above (which exists to
+  /// keep the caricatures from dominating) does not apply there. That is only
+  /// the default; the lobby's explicit share still overrides it.
+  ///
+  /// A buy-in of 0 means "none given" (tests, callers that don't price the
+  /// event), not a free event, and keeps the ordinary curve.
+  static double autoAmateurShare(int buyIn, {bool allowsRebuys = false}) {
+    if (buyIn > 0 && buyIn < proFreeBuyInBelow) return 1.0;
+    final pressure = buyIn > 0 ? stakesPressure(buyIn) : 0.0;
+    final beyondMain = buyIn > 10000
+        ? (log(buyIn / 10000) / log(10)).clamp(0.0, 1.0)
+        : 0.0;
+    final proShare =
+        (0.25 +
+                0.23 * pressure +
+                0.40 * beyondMain -
+                (allowsRebuys ? 0.08 : 0.0))
+            .clamp(0.20, 0.85);
+    return 1.0 - proShare;
+  }
+
+  /// The most amateurs an event of this price may have.
+  static double maxAmateurShare(int buyIn) =>
+      buyIn >= superHighRollerBuyIn ? superHighRollerMaxAmateurShare : 1.0;
+
+  /// The amateur share actually used: the player's [requested] choice (or
+  /// [autoAmateurShare] when null), never above [maxAmateurShare].
+  static double amateurShareFor({
+    required int buyIn,
+    bool allowsRebuys = false,
+    double? requested,
+  }) => min(
+    (requested ?? autoAmateurShare(buyIn, allowsRebuys: allowsRebuys)).clamp(
+      0.0,
+      1.0,
+    ),
+    maxAmateurShare(buyIn),
+  );
+
+  /// Builds the `entrants - 1` bot profiles, shuffled so the selected players
+  /// aren't clustered at one table.
+  ///
+  /// [amateurShare] is the fraction of the bot field that should be
+  /// recreationals, 0–1; null means [autoAmateurShare] for [buyIn]. Selected
+  /// players count toward it — picking three recreationals leaves three fewer
+  /// to draw — so the *whole* field lands on the share, not just the filler.
+  ///
+  /// When the selection alone is more than the mix supports — 40 pros chosen
+  /// for a field that should hold 12 — the surplus on that side is dropped *at
+  /// random* until the field is balanced; the mix wins over the pick list. Only
+  /// the side that is over is trimmed, and nothing is dropped if either pool is
+  /// empty (there is nothing to balance against).
+  ///
+  /// Seat counts are exact, not dithered: a dither can put the first amateur at
+  /// seat two of eight, which is 12.5% against a 10% cap.
   List<PlayerProfile> build({
     required Set<String> selectedIds,
     required int entrants,
     int buyIn = 0,
     bool allowsRebuys = false,
+    double? amateurShare,
   }) {
     // Both halves of the buy-in effect: a tougher *mix* (fewer recreationals as
     // the price climbs), and every player sharpening up (`atStakes`).
@@ -131,61 +236,65 @@ class FieldBuilder {
     ].whereType<PlayerProfile>().toList();
 
     final botsNeeded = entrants - 1;
-    final used = <String>{humanName, for (final p in field) p.name};
 
-    var i = 0;
-    while (field.length < botsNeeded) {
-      // Alternate the pools so the field stays a believable mix.
-      //
-      // This used to run 0.5 + 0.25 * pressure — half pros at a $100 event and
-      // three-quarters at the Main. Both are badly wrong, and wrong in the
-      // direction that makes the game feel unfair. A $100 tournament is almost
-      // entirely recreational; even the Main Event, the most prestigious field
-      // in poker, is overwhelmingly satellite winners, amateurs and businessmen
-      // taking their annual shot — professionals are a large minority at most.
-      // Pros only actually dominate a field above the Main, in the high rollers
-      // where the buy-in itself is the filter.
-      //
-      // So: ~25% pros at $100, ~48% at the $10k Main, climbing past that only
-      // above it. [stakesPressure] saturates at $10k, hence the separate term.
-      //
-      // The floor is 25% rather than the 12% a real cheap field would have,
-      // because the recreational pool is not a cross-section of amateurs — it is
-      // twenty-nine specific people, several of them deliberate caricatures
-      // (50/8, 75/35, 44/14), built to be identifiable at one nine-handed table.
-      // A few of those among nine players is realistic. Four-fifths of a
-      // thousand-runner field drawn from them is bingo: measured live, a level-1
-      // feature hand went seven ways. Real fields are soft; they are not that.
-      final beyondMain = buyIn > 10000
-          ? (log(buyIn / 10000) / log(10)).clamp(0.0, 1.0)
-          : 0.0;
-      // A re-entry structure skews the field further toward recreationals,
-      // not just pros: the whole point of the format is a cheap second (or
-      // third) shot after a bad beat, which is exactly the kind of appeal
-      // that draws the casual/annual-trip crowd rather than the grinders —
-      // pros take the extra bullets available to them (see
-      // `TournamentContext.reentryAvailable`), they don't show up in greater
-      // numbers because of them.
-      final proShare =
-          (0.25 + 0.23 * pressure + 0.40 * beyondMain - (allowsRebuys ? 0.08 : 0.0))
-              .clamp(0.20, 0.85);
-      final preferred = ((i * proShare) % 1.0) >= proShare
-          ? recreational
-          : pros;
-      i++;
-      final src = preferred.isNotEmpty
-          ? preferred
-          : (recreational.isNotEmpty ? recreational : pros);
-      if (src.isEmpty) break;
-      final profile =
-          (identical(src, recreational)
-                  ? _drawRec(src)
-                  : src[_rng.nextInt(src.length)])
-              .atStakes(pressure)
-              .renamed(uniqueName(used), generated: true);
-      field.add(profile);
+    final share = amateurShareFor(
+      buyIn: buyIn,
+      allowsRebuys: allowsRebuys,
+      requested: amateurShare,
+    );
+    // Rounded for the target, but never past the event's hard cap — flooring
+    // the cap is what keeps 8 seats at 10% to zero amateurs, not one.
+    final wanted = min(
+      (share * botsNeeded).round(),
+      (maxAmateurShare(buyIn) * botsNeeded).floor(),
+    );
+    final recIds = {for (final p in recreational) p.id};
+    if (recreational.isNotEmpty && pros.isNotEmpty) {
+      _dropSurplus(field, (p) => recIds.contains(p.id), keep: wanted);
+      _dropSurplus(
+        field,
+        (p) => !recIds.contains(p.id),
+        keep: botsNeeded - wanted,
+      );
+    }
+    final used = <String>{humanName, for (final p in field) p.name};
+    final selectedAmateurs = field.where((p) => recIds.contains(p.id)).length;
+    final seatsToFill = max(0, botsNeeded - field.length);
+    var amateurSeats = min(max(0, wanted - selectedAmateurs), seatsToFill);
+    var proSeats = seatsToFill - amateurSeats;
+    // An empty pool can't supply its seats; the other one covers them.
+    if (recreational.isEmpty) {
+      proSeats += amateurSeats;
+      amateurSeats = 0;
+    }
+    if (pros.isEmpty) {
+      amateurSeats += proSeats;
+      proSeats = 0;
+    }
+
+    PlayerProfile fresh(PlayerProfile base) =>
+        base.atStakes(pressure).renamed(uniqueName(used), generated: true);
+    for (var k = 0; k < amateurSeats; k++) {
+      field.add(fresh(_drawRec(recreational)));
+    }
+    for (var k = 0; k < proSeats; k++) {
+      field.add(fresh(pros[_rng.nextInt(pros.length)]));
     }
     return field.take(botsNeeded).toList()..shuffle(_rng);
+  }
+
+  /// Removes random members of [field] matching [inGroup] until at most [keep]
+  /// of them remain.
+  void _dropSurplus(
+    List<PlayerProfile> field,
+    bool Function(PlayerProfile) inGroup, {
+    required int keep,
+  }) {
+    final group = field.where(inGroup).toList();
+    if (group.length <= max(0, keep)) return;
+    group.shuffle(_rng);
+    final doomed = group.skip(max(0, keep)).toSet();
+    field.removeWhere(doomed.contains);
   }
 
   /// Draws a "First Last" name not already in [used], adding it to the set.
