@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 
 /// Small building blocks shared by the tournament lobby's option rows.
@@ -79,11 +80,18 @@ class LobbyPlayerTile extends StatelessWidget {
     required this.profile,
     required this.selected,
     required this.onChanged,
+    this.favorite = false,
+    this.onFavoriteChanged,
   });
 
   final PlayerProfile profile;
   final bool selected;
   final ValueChanged<bool> onChanged;
+
+  /// Whether the player has starred this personality, and how to change it.
+  /// Null [onFavoriteChanged] hides the favorite checkbox.
+  final bool favorite;
+  final ValueChanged<bool>? onFavoriteChanged;
 
   @override
   Widget build(BuildContext context) => CheckboxListTile(
@@ -96,5 +104,28 @@ class LobbyPlayerTile extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     ),
+    // The favorite checkbox is its own control, separate from "add to the
+    // field" — tapping it must not toggle the row.
+    secondary: onFavoriteChanged == null
+        ? null
+        : Tooltip(
+            message: favorite ? 'Remove from favorites' : 'Add to favorites',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  favorite ? Icons.star : Icons.star_border,
+                  size: 18,
+                  color: favorite ? AppTheme.gold : Colors.white38,
+                ),
+                Checkbox(
+                  key: ValueKey('favorite-${profile.id}'),
+                  value: favorite,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: (v) => onFavoriteChanged!(v ?? false),
+                ),
+              ],
+            ),
+          ),
   );
 }

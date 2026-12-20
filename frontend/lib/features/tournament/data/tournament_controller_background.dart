@@ -486,6 +486,7 @@ extension TournamentControllerBackground on TournamentController {
           : bgDeltas.reduce((a, b) => a + b) / bgDeltas.length,
       debugHumanHands: _humanHandsPlayed - _humanHandsAtLevelStart,
       rebuysUsed: rebuysUsed,
+      favoriteSeatIds: {for (final p in _favoriteSeats()) p.id},
     );
     _reentriesThisLevel = 0;
     _humanHandsAtLevelStart = _humanHandsPlayed;
@@ -545,7 +546,8 @@ extension TournamentControllerBackground on TournamentController {
     for (final table in state.tables) {
       final tableStacks = {
         for (final id in table.playerIds)
-          if (state.players[id]?.isActive ?? false) id: state.players[id]!.chips,
+          if (state.players[id]?.isActive ?? false)
+            id: state.players[id]!.chips,
       };
       if (tableStacks.isEmpty) continue;
       final result = chips.colorUpAtTable(tableStacks, newUnit);

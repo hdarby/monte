@@ -192,8 +192,7 @@ class ReplaySeat {
   bool get reachedShowdown => foldedOn == null;
 
   /// Starting stack in big blinds, given the level's [bigBlind].
-  double stackBb(int bigBlind) =>
-      bigBlind <= 0 ? 0 : startingStack / bigBlind;
+  double stackBb(int bigBlind) => bigBlind <= 0 ? 0 : startingStack / bigBlind;
 }
 
 /// Bart's closing verdict on one player's performance in the hand.
@@ -215,14 +214,7 @@ class PlayerVerdict {
 }
 
 /// How well a player handled the hand, for colour-coding the summary.
-enum VerdictGrade {
-  excellent,
-  good,
-  standard,
-  questionable,
-  poor,
-  unlucky,
-}
+enum VerdictGrade { excellent, good, standard, questionable, poor, unlucky }
 
 /// A full, factual replay of one hand for the recap.
 class HandReplay {

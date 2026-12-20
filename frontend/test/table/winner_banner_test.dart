@@ -40,6 +40,14 @@ void main() {
     expect(text, 'A wins +\$100 with Flush');
   });
 
+  test('an uncontested pot says the pot was won, with no hand named', () {
+    final text = winnerBannerText(
+      [_seat('A', wonAmount: 100, wonNet: 60)],
+      fmt,
+    );
+    expect(text, 'A won the pot +\$60');
+  });
+
   test('a true equal-share chop is worded as a chop', () {
     final text = winnerBannerText(
       [

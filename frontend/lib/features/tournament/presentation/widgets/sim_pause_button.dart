@@ -71,8 +71,8 @@ class _LevelClockBadgeState extends State<LevelClockBadge> {
     final liveRemaining = asOfPublish == null
         ? null
         : widget.paused
-            ? asOfPublish
-            : asOfPublish - DateTime.now().difference(_receivedAt);
+        ? asOfPublish
+        : asOfPublish - DateTime.now().difference(_receivedAt);
     final remaining = liveRemaining == null
         ? null
         : (liveRemaining.isNegative ? Duration.zero : liveRemaining);
@@ -80,9 +80,9 @@ class _LevelClockBadgeState extends State<LevelClockBadge> {
     final text = tour.clockMode == LevelClockMode.hands
         ? 'hand ${tour.handsThisLevel + 1}/${tour.handsPerLevel}'
         : remaining != null
-            ? '${remaining.inMinutes.toString().padLeft(2, '0')}:'
-                '${(remaining.inSeconds % 60).toString().padLeft(2, '0')}'
-            : 'L${tour.level}';
+        ? '${remaining.inMinutes.toString().padLeft(2, '0')}:'
+              '${(remaining.inSeconds % 60).toString().padLeft(2, '0')}'
+        : 'L${tour.level}';
 
     return Material(
       color: lowTime

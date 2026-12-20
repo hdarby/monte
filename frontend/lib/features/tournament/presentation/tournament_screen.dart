@@ -7,7 +7,11 @@ import 'package:monte/core/presentation/widgets/table_loading_view.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/table/presentation/table_screen.dart';
+import 'package:monte/features/tournament/domain/pre_tournament.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
+import 'package:monte/features/tournament/presentation/favorites_controller.dart';
+import 'package:monte/features/tournament/presentation/widgets/pre_tournament_briefing.dart';
+import 'package:monte/features/tournament/presentation/widgets/table_seating_reveal.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
 import 'package:monte/features/tournament/presentation/tournament_view_model.dart';
 import 'package:monte/features/tournament/presentation/widgets/chrome_button.dart';
@@ -35,6 +39,11 @@ import 'package:monte/features/eval_history/presentation/session_review_screen.d
 
 /// The player's choice from [_TournamentScreenState._confirmLeave]'s dialog.
 enum _LeaveChoice { save, abandon }
+
+/// The run of screens a fresh tournament opens with, in order. A restored save
+/// skips straight to [done]: the field has already been dealt in for however
+/// many levels.
+enum _Intro { briefing, seating, shuffleUp, done }
 
 /// The interactive tournament: the human plays their table live (via the reused
 /// [TableScreen]) with a tournament HUD overlaid; other tables simulate between
@@ -71,10 +80,27 @@ class TournamentScreen extends ConsumerStatefulWidget {
 }
 
 class _TournamentScreenState extends ConsumerState<TournamentScreen> {
-  /// Whether the player has dismissed the "Shuffle Up and Deal!" banner
-  /// shown at the start of a fresh tournament. Irrelevant (and never shown)
-  /// for a restored save — see the banner's placement in [build].
-  bool _started = false;
+  /// Which of the opening screens is showing: the briefing popup (buy-in,
+  /// prize pool, favorites), then the table-seating reveal, then the
+  /// "Shuffle Up and Deal!" banner. Never shown for a restored save.
+  late _Intro _intro = widget.restore == null ? _Intro.briefing : _Intro.done;
+
+  /// The personalities the player has starred, read once when the tournament
+  /// is created — the lobby is where they are changed.
+  late final Set<String> _favoriteIds =
+      ref.read(favoritesControllerProvider).value ?? const {};
+
+  /// Career results, loaded once for the seating reveal. A failure to read the
+  /// ledger must never keep the player out of their own tournament, so it falls
+  /// back to an empty one (everyone "no results yet").
+  late final Future<CareerLedger> _ledger = ref
+      .read(tournamentResultStoreProvider)
+      .loadAll()
+      .then(CareerLedger.from)
+      .catchError((Object _) => CareerLedger.empty);
+
+  /// The human's table in reveal order, built when the seating screen opens.
+  List<SeatingEntry> _seating = const [];
 
   /// Scoped to this screen: created once, torn down (with the underlying
   /// controller) when the screen is disposed.
@@ -85,6 +111,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
       buyIn: widget.buyIn,
       tableSize: widget.tableSize,
       humanName: widget.humanName,
+      favoriteIds: _favoriteIds,
     ),
     createController: widget.restore == null
         ? null
@@ -97,6 +124,58 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
             yieldToFrame: () => SchedulerBinding.instance.endOfFrame,
           ),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    // Hold the background field (and the level clock) while the opening
+    // screens are up: the seating reveal alone takes ~3 s a player.
+    if (widget.restore == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _intro != _Intro.done) {
+          ref.read(_vm.notifier).pauseForDialog();
+        }
+      });
+    }
+  }
+
+  /// Briefing → seating: rank the human's table by career net.
+  Future<void> _showSeating() async {
+    final vm = ref.read(_vm.notifier);
+    final ledger = await _ledger;
+    if (!mounted) return;
+    setState(() {
+      _seating = SeatingBoard.build(
+        roster: vm.controller.humanTableRoster(),
+        ledger: ledger,
+        favoriteIds: _favoriteIds,
+      );
+      _intro = _Intro.seating;
+    });
+  }
+
+  /// The overlay for the current opening screen.
+  Widget _introOverlay() => switch (_intro) {
+    _Intro.briefing => PreTournamentBriefing(
+      structureName: widget.structure.name,
+      buyIn: widget.buyIn,
+      entrants: widget.field.length + 1,
+      favoritesInField: favoritesInField(widget.field, _favoriteIds),
+      onContinue: _showSeating,
+    ),
+    _Intro.seating => TableSeatingReveal(
+      entries: _seating,
+      onContinue: () => setState(() => _intro = _Intro.shuffleUp),
+    ),
+    _Intro.shuffleUp || _Intro.done => ShuffleUpBanner(
+      onOk: () {
+        setState(() => _intro = _Intro.done);
+        final vm = ref.read(_vm.notifier);
+        vm.resumeAfterDialog();
+        vm.confirmReady();
+      },
+    ),
+  };
 
   /// Saves the tournament as it stands, prompting for a name.
   Future<void> _save() async {
@@ -473,9 +552,21 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                   // consolidation doesn't redraw. Empty seats appear as
                   // players are eliminated.
                   playerCount: 9,
-                  sidePanel: StandingsPanel(
-                    rows: state.standings,
-                    total: tour.entrants,
+                  // Standings fill the height; the favorites box sits under
+                  // it at its own (capped) height.
+                  sidePanel: SizedBox(
+                    width: StandingsPanel.width + 16,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: StandingsPanel(
+                            rows: state.standings,
+                            total: tour.entrants,
+                          ),
+                        ),
+                        FavoritesPanel(rows: state.favorites),
+                      ],
+                    ),
                   ),
                   readForSeat: controller.readForSeat,
                   onAction: controller.submitLiveAction,
@@ -575,15 +666,8 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                 // first hand is already dealt underneath and awaiting the
                 // human's action same as any other hand; this just keeps it
                 // out of view until dismissed.
-                if (widget.restore == null && !_started)
-                  Positioned.fill(
-                    child: ShuffleUpBanner(
-                      onOk: () {
-                        setState(() => _started = true);
-                        ref.read(_vm.notifier).confirmReady();
-                      },
-                    ),
-                  ),
+                if (widget.restore == null && _intro != _Intro.done)
+                  Positioned.fill(child: _introOverlay()),
               ],
             ),
           ),

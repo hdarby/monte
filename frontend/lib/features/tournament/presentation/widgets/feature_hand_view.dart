@@ -226,9 +226,7 @@ class _StreetBlock extends StatelessWidget {
   /// big blinds: "Ann raises to 2.5bb, Chen calls, Bob folds".
   static String? _actionLine(ReplayStreet street, int bigBlind) {
     if (street.actions.isEmpty) return null;
-    final parts = [
-      for (final a in street.actions) _describe(a, bigBlind),
-    ];
+    final parts = [for (final a in street.actions) _describe(a, bigBlind)];
     return parts.join(', ');
   }
 

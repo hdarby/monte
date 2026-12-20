@@ -68,6 +68,7 @@ class TournamentChronicle {
       m.bigLossesL = 0;
       m.biggestPotL = 0;
       m.biggestPotHandL = null;
+      m.biggestPotUncontestedL = false;
       m.handsDealtL = 0;
       m.vpipL = 0;
       m.rfiL = 0;
@@ -122,6 +123,14 @@ class TournamentChronicle {
       if (self != null && self.net > m.biggestPotL) {
         m.biggestPotL = self.net;
         m.biggestPotHandL = self.rank?.label;
+        m.biggestPotUncontestedL = false;
+      } else if (d.showdown.isEmpty &&
+          winners.length == 1 &&
+          d.pot > m.biggestPotL) {
+        // Taken on a fold: still a pot won, just with nothing to show.
+        m.biggestPotL = d.pot;
+        m.biggestPotHandL = null;
+        m.biggestPotUncontestedL = true;
       }
     }
 
@@ -142,8 +151,12 @@ class TournamentChronicle {
     }
 
     // Keep the level's biggest contested pots (with the two headline hands).
-    if (big && d.showdown.length >= 2) {
-      _potsThisLevel.add(_toNotablePot(d));
+    final uncontested =
+        d.showdown.isEmpty &&
+        d.winners.length == 1 &&
+        _meta[d.winners[0]] != null;
+    if (big && (d.showdown.length >= 2 || uncontested)) {
+      _potsThisLevel.add(uncontested ? _toUncontestedPot(d) : _toNotablePot(d));
       _potsThisLevel.sort((a, b) => b.pot.compareTo(a.pot));
       if (_potsThisLevel.length > 4) _potsThisLevel.removeLast();
     }
@@ -176,6 +189,7 @@ class TournamentChronicle {
     double debugAvgHandsPerTable = 0,
     int debugHumanHands = 0,
     Map<String, int> rebuysUsed = const {},
+    Set<String> favoriteSeatIds = const {},
   }) {
     final salt =
         levelJustFinished; // deterministic per-level template rotation.
@@ -335,7 +349,55 @@ class TournamentChronicle {
       notables: notables,
       yourStory: yourStory,
       yourPlayStyle: yourPlayStyle,
+      favorites: _favoriteLines(
+        favoriteSeatIds,
+        eliminated,
+        currentChips,
+        rankOf,
+        finishPlaces,
+        prizes,
+      ),
     );
+  }
+
+  /// The favorites still in, best stack first, then those who busted *this*
+  /// level by finish. A favorite who went out in an earlier level is not news
+  /// any more, so they are left out.
+  List<FavoriteLine> _favoriteLines(
+    Set<String> favoriteSeatIds,
+    List<String> eliminated,
+    Map<String, int> currentChips,
+    Map<String, int> rankOf,
+    Map<String, int> finishPlaces,
+    Map<String, int> prizes,
+  ) {
+    if (favoriteSeatIds.isEmpty) return const [];
+    final alive = [
+      for (final id in favoriteSeatIds)
+        if (currentChips.containsKey(id))
+          FavoriteLine(
+            name: _meta[id]?.name ?? id,
+            place: rankOf[id] ?? 0,
+            chips: currentChips[id]!,
+            delta:
+                currentChips[id]! -
+                (_meta[id]?.levelStartChips ?? currentChips[id]!),
+            busted: false,
+          ),
+    ]..sort((a, b) => a.place.compareTo(b.place));
+    final out = [
+      for (final id in eliminated)
+        if (favoriteSeatIds.contains(id))
+          FavoriteLine(
+            name: _meta[id]?.name ?? id,
+            place: finishPlaces[id] ?? 0,
+            chips: 0,
+            delta: 0,
+            busted: true,
+            prize: prizes[id] ?? 0,
+          ),
+    ]..sort((a, b) => a.place.compareTo(b.place));
+    return [...alive, ...out];
   }
 
   /// A big-stack "bully": the chip leader who's well above average and racking
@@ -515,13 +577,13 @@ class TournamentChronicle {
     final cashes = <String>[];
     // Best finish (1st) first; anyone without a recorded place goes last.
     // Stable on ties, so equal places keep their original order.
-    final ordered = [
-      for (var i = 0; i < eliminated.length; i++) (i, eliminated[i]),
-    ]..sort((a, b) {
-        final pa = finishPlaces[a.$2] ?? (1 << 30);
-        final pb = finishPlaces[b.$2] ?? (1 << 30);
-        return pa != pb ? pa.compareTo(pb) : a.$1.compareTo(b.$1);
-      });
+    final ordered =
+        [for (var i = 0; i < eliminated.length; i++) (i, eliminated[i])]
+          ..sort((a, b) {
+            final pa = finishPlaces[a.$2] ?? (1 << 30);
+            final pb = finishPlaces[b.$2] ?? (1 << 30);
+            return pa != pb ? pa.compareTo(pb) : a.$1.compareTo(b.$1);
+          });
     for (final (_, id) in ordered) {
       final m = _meta[id];
       if (m == null || !m.isPersonality) continue;
@@ -725,7 +787,11 @@ class TournamentChronicle {
     final buf = StringBuffer(
       'You sit ${ChronicleGrammar.amt(currentChips[humanId]!, _bb)} ($swing).',
     );
-    if (you.biggestPotHandL != null && you.biggestPotL > 0) {
+    if (you.biggestPotUncontestedL && you.biggestPotL > 0) {
+      buf.write(
+        ' Your best pot: ${formatChips(you.biggestPotL)}, taken without a showdown.',
+      );
+    } else if (you.biggestPotHandL != null && you.biggestPotL > 0) {
       buf.write(
         ' Your best pot: ${formatChips(you.biggestPotL)} with ${ChronicleGrammar.phrase(you.biggestPotHandL!)}.',
       );
@@ -796,6 +862,20 @@ class TournamentChronicle {
 
   static bool _isStrong(HandRank? r) =>
       r != null && r.index >= HandRank.threeOfAKind.index;
+
+  NotablePot _toUncontestedPot(HandDigest d) => NotablePot(
+    levelIndex: d.levelIndex,
+    tableId: d.tableId,
+    pot: d.pot,
+    winnerName: _meta[d.winners[0]]!.name,
+    winnerHand: '',
+    loserName: '',
+    loserHand: '',
+    allIn: false,
+    suckout: false,
+    humanTable: d.humanTable,
+    uncontested: true,
+  );
 
   NotablePot _toNotablePot(HandDigest d) {
     final winners = d.winners.toSet();

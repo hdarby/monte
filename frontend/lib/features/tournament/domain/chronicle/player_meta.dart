@@ -43,6 +43,8 @@ class PlayerMeta {
   int bigLossesL = 0; // lost a big pot at showdown holding a strong hand
   int biggestPotL = 0;
   String? biggestPotHandL; // hero's hand in their biggest won pot this level
+  // The biggest pot was taken without a showdown (no hand to name).
+  bool biggestPotUncontestedL = false;
 
   // Preflop play-style, human only (see `HandDigest`'s `*Human` fields) — how
   // the level went, not just what it cost or won.

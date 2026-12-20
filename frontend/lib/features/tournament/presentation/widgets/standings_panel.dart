@@ -20,6 +20,64 @@ class StandingsPanel extends StatelessWidget {
   static const double width = 260;
 
   @override
+  Widget build(BuildContext context) => _PanelFrame(
+    title: 'STANDINGS · $total',
+    margin: const EdgeInsets.only(right: 16, top: 16, bottom: 16),
+    // Only the main tournament-page panel gets the flip-clock cascade — see
+    // StandingsList's `animated` doc.
+    body: Padding(
+      padding: const EdgeInsets.all(16),
+      child: StandingsList(rows: rows, animated: true),
+    ),
+    expand: true,
+  );
+}
+
+/// The player's favorites who are in this tournament, in a box under the
+/// standings box. Shows [maxVisibleRows] rows at most and scrolls past that, so
+/// a long favorites list can't push the standings off the screen.
+class FavoritesPanel extends StatelessWidget {
+  const FavoritesPanel({super.key, required this.rows});
+  final List<StandingRow> rows;
+
+  /// Rows shown before the list starts to scroll.
+  static const maxVisibleRows = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final visible = rows.length < maxVisibleRows ? rows.length : maxVisibleRows;
+    return _PanelFrame(
+      title: 'FAVORITES · ${rows.length}',
+      margin: const EdgeInsets.only(right: 16, bottom: 16),
+      body: Padding(
+        padding: const EdgeInsets.all(12),
+        child: SizedBox(
+          height: visible * StandingsList.rowExtent,
+          child: StandingsList(rows: rows),
+        ),
+      ),
+    );
+  }
+}
+
+/// The chrome both side boxes share: a dark panel, a beveled outline and a
+/// solid gold nameplate band. [expand] makes the body fill the remaining height
+/// (the standings); otherwise the box is as tall as its body (the favorites).
+class _PanelFrame extends StatelessWidget {
+  const _PanelFrame({
+    required this.title,
+    required this.margin,
+    required this.body,
+    this.expand = false,
+  });
+
+  final String title;
+  final EdgeInsets margin;
+  final Widget body;
+  final bool expand;
+
+  @override
   Widget build(BuildContext context) {
     // A beveled border and a solid nameplate band, not a gradient "picture
     // frame" — a thick beveled *gradient fill* reads correctly on the rail
@@ -33,8 +91,8 @@ class StandingsPanel extends StatelessWidget {
     // which, with a rounded corner, only supports a single uniform colour;
     // a different colour per side there throws at paint time.
     return Container(
-      width: width,
-      margin: const EdgeInsets.only(right: 16, top: 16, bottom: 16),
+      width: StandingsPanel.width,
+      margin: margin,
       decoration: BoxDecoration(
         color: const Color(0xFF0a0a0a),
         borderRadius: BorderRadius.circular(8),
@@ -49,6 +107,7 @@ class StandingsPanel extends StatelessWidget {
       child: CustomPaint(
         foregroundPainter: _BeveledBorderPainter(),
         child: Column(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // The nameplate: a solid band, not a hairline-divided label —
@@ -62,7 +121,7 @@ class StandingsPanel extends StatelessWidget {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
               ),
               child: Text(
-                'STANDINGS · $total',
+                title,
                 style: const TextStyle(
                   color: Colors.black,
                   fontSize: 11,
@@ -71,14 +130,7 @@ class StandingsPanel extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                // Only the main tournament-page panel gets the flip-clock
-                // cascade — see StandingsList's `animated` doc.
-                child: StandingsList(rows: rows, animated: true),
-              ),
-            ),
+            if (expand) Expanded(child: body) else body,
           ],
         ),
       ),
@@ -123,6 +175,9 @@ class StandingsList extends StatefulWidget {
   const StandingsList({super.key, required this.rows, this.animated = false});
   final List<StandingRow> rows;
 
+  /// The height of one row — public so a box sized to N rows can be exact.
+  static const double rowExtent = 28;
+
   /// Whether rows flip like a mechanical clock display on every refresh.
   /// Defaults to **off** — a compact popup (e.g. `YourStandingDialog`) may
   /// not have enough width/height for the 3D perspective transform to render
@@ -138,7 +193,7 @@ class _StandingsListState extends State<StandingsList> {
   // Must match _StandingsRow's actual rendered height exactly (card height +
   // bottom margin) — a mismatch here clips every row to less than its content,
   // which is what was cutting names/chips off mid-row.
-  static const double _itemExtent = 28;
+  static const double _itemExtent = StandingsList.rowExtent;
   late final ScrollController _controller;
   int _lastCenteredIndex = -1;
 

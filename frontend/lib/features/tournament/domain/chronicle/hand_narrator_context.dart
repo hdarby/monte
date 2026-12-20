@@ -88,10 +88,10 @@ class _HandContext {
   /// hand, in the order they fired — the fact `_moveTag`/`entryVerdict` ground
   /// a personality callout in, instead of a blind archetype-label splice.
   List<String> movesFiredBy(String playerId) => [
-        for (final s in replay.streets)
-          for (final t in s.triggers)
-            if (t.playerId == playerId) t.triggerId,
-      ];
+    for (final s in replay.streets)
+      for (final t in s.triggers)
+        if (t.playerId == playerId) t.triggerId,
+  ];
 
   ReplaySeat? seatByName(String name) =>
       replay.seats.where((s) => s.name == name).firstOrNull;
@@ -110,11 +110,13 @@ class _HandContext {
 
   String holding(ReplaySeat seat) => seat.cards.map(_pretty).join('');
 
-  List<Card> cardsOf(ReplaySeat seat) =>
-      [for (final c in seat.cards) Card.fromCode(c)];
+  List<Card> cardsOf(ReplaySeat seat) => [
+    for (final c in seat.cards) Card.fromCode(c),
+  ];
 
-  List<Card> boardCards(ReplayStreet street) =>
-      [for (final c in street.boardAfter) Card.fromCode(c)];
+  List<Card> boardCards(ReplayStreet street) => [
+    for (final c in street.boardAfter) Card.fromCode(c),
+  ];
 
   HandRank? rankOn(ReplaySeat seat, ReplayStreet street) {
     final board = boardCards(street);
@@ -145,9 +147,7 @@ class _HandContext {
   /// The players still live on a street, in position order.
   List<ReplaySeat> liveOn(ReplayStreet street) => [
     for (final s in replay.seats)
-      if (s.foldedOn == null ||
-          s.foldedOn!.index >= street.round.index)
-        s,
+      if (s.foldedOn == null || s.foldedOn!.index >= street.round.index) s,
   ];
 
   /// The player with the best hand at this point in the hand.

@@ -292,6 +292,13 @@ per-policy and drifted:
     lobby list still works, it just calibrates live. Profiles sharing targets
     share one entry (as before), so a baked value is the first such profile's.
 
+- **Favorites & pre-tournament flow.** Lobby star/checkbox persists profile ids
+  (`FavoritesRepository`); `TournamentScreen` runs briefing → `TableSeatingReveal`
+  (3 s/player, ranked by `CareerLedger` net) → shuffle-up, with the background sim
+  paused. A favorites box sits under standings and the recap has a favorites
+  section (`FavoriteLine`). Recap "best pot"/"biggest pot" include uncontested
+  (fold-out) wins, which have no hand to name.
+
 - **`sizeScale` (personality) now reaches preflop.** `ProfilePostflopPolicy`
   already scaled its bet-size fraction by `riskPremiumCoefficient.clamp(0.6,
   1.6)` — postflop, an aggressive player genuinely bet bigger. `ProfilePolicy`/

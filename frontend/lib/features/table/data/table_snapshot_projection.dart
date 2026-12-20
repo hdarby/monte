@@ -53,8 +53,10 @@ TableSnapshot projectTableSnapshot(
     final p = game.players[i];
     final reveal = p.isHuman || revealAll || (showdownHappened && p.inHand);
     String? label;
+    // An uncontested pot is just won — never announce a hand nobody saw.
     if (reveal &&
         p.inHand &&
+        (showdownHappened || !game.isHandOver) &&
         game.board.length == 5 &&
         p.hole.length == game.gameType.holeCards) {
       label = game.evaluateHole(p.hole).description;

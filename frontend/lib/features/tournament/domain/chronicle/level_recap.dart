@@ -15,10 +15,15 @@ class NotablePot {
     required this.allIn,
     required this.suckout,
     required this.humanTable,
+    this.uncontested = false,
   });
   final int levelIndex;
   final int tableId;
   final int pot;
+
+  /// Won on a fold: nobody showed down, so there is no loser and no hand to
+  /// name — [winnerHand] / [loserName] are placeholders.
+  final bool uncontested;
   final String winnerName;
   final String winnerHand;
   final String loserName;
@@ -33,6 +38,10 @@ class NotablePot {
   /// Lives here rather than in the recap widget so *all* recap prose is
   /// generated in the domain and stays testable without Flutter.
   String describe(int bigBlind) {
+    if (uncontested) {
+      return '$winnerName took down ${formatChipsWithBb(pot, bigBlind)}'
+          '${humanTable ? ' at your table' : ''} without a showdown.';
+    }
     final buf = StringBuffer()
       ..write(
         '$winnerName\'s ${winnerHand.toLowerCase()} '
@@ -64,6 +73,48 @@ class ChipLeaderLine {
   final bool isHuman;
 }
 
+/// One of the player's favorites, as the level left them: still in with a stack
+/// (and how it moved), or busted this level with their finish and any payout.
+class FavoriteLine {
+  const FavoriteLine({
+    required this.name,
+    required this.place,
+    required this.chips,
+    required this.delta,
+    required this.busted,
+    this.prize = 0,
+  });
+
+  final String name;
+
+  /// Chip-count rank among those still in, or the finishing place if [busted].
+  final int place;
+
+  /// Zero once busted.
+  final int chips;
+
+  /// Chips gained or lost over the level (zero once busted).
+  final int delta;
+  final bool busted;
+
+  /// Payout, when busted inside the money.
+  final int prize;
+
+  /// "Daniel Negreanu — 12th, 85,400 (+20,000)" or "Dan Smith — out in 40th,
+  /// paid $900". Generated here, with the rest of the recap prose, so it is
+  /// testable without Flutter.
+  String describe() {
+    if (busted) {
+      final paid = prize > 0 ? ', paid \$${formatChips(prize)}' : '';
+      return '$name — out in ${ordinal(place)}$paid';
+    }
+    final move = delta == 0
+        ? 'no change'
+        : '${delta > 0 ? '+' : '-'}${formatChips(delta.abs())}';
+    return '$name — ${ordinal(place)}, ${formatChips(chips)} ($move)';
+  }
+}
+
 /// A generated recap for one completed level — everything the UI needs to draw
 /// the "level N in the books" card. All content is derived from real results.
 class LevelRecap {
@@ -86,6 +137,7 @@ class LevelRecap {
     required this.notables,
     required this.yourStory,
     this.yourPlayStyle = const [],
+    this.favorites = const [],
     this.debugAvgHandsPerTable = 0,
     this.debugHumanHands = 0,
   });
@@ -157,4 +209,8 @@ class LevelRecap {
   /// Concrete, numbers-included lines about how the human played this level
   /// (VPIP rate, steal rate, luck) — see `TournamentChronicle._yourPlayStyleLines`.
   final List<String> yourPlayStyle;
+
+  /// The player's favorites still in, plus any who busted this level: alive by
+  /// place first, then the busted by finish. Empty when none are entered.
+  final List<FavoriteLine> favorites;
 }

@@ -45,8 +45,9 @@ String? winnerBannerText(
 
   if (winners.length == 1) {
     final w = winners.first;
-    final withHand = w.handLabel == null ? '' : ' with ${w.handLabel}';
-    return '${w.name} wins ${net(w.wonNet)}$withHand';
+    // No hand label means nobody showed down: the pot was uncontested.
+    if (w.handLabel == null) return '${w.name} won the pot ${net(w.wonNet)}';
+    return '${w.name} wins ${net(w.wonNet)} with ${w.handLabel}';
   }
   if (winners.every((w) => w.wonIsChop)) {
     final parts = winners.map((w) => '${w.name} ${net(w.wonNet)}').join('  ·  ');

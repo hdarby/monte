@@ -144,8 +144,8 @@ class YourStandingDialog extends StatelessWidget {
               tour.nextPayoutAmount > 0
                   ? '${ordinal(tour.nextPayoutPlace)} — \$${tour.nextPayoutAmount}'
                   : '${ordinal(tour.nextPayoutPlace)} — nothing. No cash until '
-                      '${ordinal(tour.paidPlaces)} pays '
-                      '\$${tour.payouts.isEmpty ? 0 : tour.payouts.last}',
+                        '${ordinal(tour.paidPlaces)} pays '
+                        '\$${tour.payouts.isEmpty ? 0 : tour.payouts.last}',
             ),
           ]),
           const Divider(),

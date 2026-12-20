@@ -9,6 +9,7 @@ import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_preset.dart';
+import 'package:monte/features/tournament/presentation/favorites_controller.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
 import 'package:monte/features/tournament/presentation/career_screen.dart';
 import 'package:monte/features/tournament/presentation/tournament_screen.dart';
@@ -455,22 +456,31 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     ],
   );
 
-  Widget _playerList() => Card(
+  Widget _playerList() {
+    final favorites = ref.watch(favoritesControllerProvider).value ?? const {};
+    return _playerCard(favorites);
+  }
+
+  Widget _playerCard(Set<String> favorites) => Card(
     child: ListView(
       padding: const EdgeInsets.symmetric(vertical: 4),
       children: [
         LobbySectionHeader('Recreational (${_builder.recreational.length})'),
-        for (final p in _builder.recreational) _tile(p),
+        for (final p in _builder.recreational) _tile(p, favorites),
         LobbySectionHeader('Pros (${_builder.pros.length})'),
-        for (final p in _builder.pros) _tile(p),
+        for (final p in _builder.pros) _tile(p, favorites),
       ],
     ),
   );
 
-  Widget _tile(PlayerProfile profile) => LobbyPlayerTile(
+  Widget _tile(PlayerProfile profile, Set<String> favorites) => LobbyPlayerTile(
     profile: profile,
     selected: _selected.contains(profile.id),
     onChanged: (on) => _setSelected(profile.id, on),
+    favorite: favorites.contains(profile.id),
+    onFavoriteChanged: (on) => ref
+        .read(favoritesControllerProvider.notifier)
+        .setFavorite(profile.id, on),
   );
 
   /// What the field will actually be, after Auto and the event's cap.

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:monte/features/tournament/presentation/favorites_controller.dart';
 import 'package:monte/core/di/game_providers.dart';
 import 'package:monte/features/tournament/data/tournament_save_store.dart';
 import 'package:monte/core/domain/ai/bot_spec.dart';
@@ -78,6 +79,8 @@ Future<void> main() async {
   if (savedName != null && savedName.trim().isNotEmpty) {
     container.read(playerNameProvider.notifier).set(savedName);
   }
+  // Favorites load before the first screen so every read of them is synchronous.
+  await container.read(favoritesControllerProvider.future);
   container.read(autoTuneJobProvider.notifier).start();
   runApp(
     UncontrolledProviderScope(container: container, child: const MonteApp()),

@@ -78,7 +78,10 @@ class _Legend extends StatelessWidget {
     children: const [
       _LegendEntry(color: AppTheme.gold, label: 'This player', isLine: true),
       SizedBox(width: 18),
-      _LegendEntry(color: _StackHistoryPainter.barColor, label: 'Field average'),
+      _LegendEntry(
+        color: _StackHistoryPainter.barColor,
+        label: 'Field average',
+      ),
     ],
   );
 }
@@ -184,10 +187,7 @@ class _StackHistoryPainter extends CustomPainter {
         text: TextSpan(text: label, style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(
-        canvas,
-        Offset(leftAxisWidth - 6 - tp.width, y - tp.height / 2),
-      );
+      tp.paint(canvas, Offset(leftAxisWidth - 6 - tp.width, y - tp.height / 2));
     }
 
     // Bars: the field average, one per level, with a 2px surface gap between

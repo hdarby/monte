@@ -62,7 +62,9 @@ class TournamentHud extends StatelessWidget {
     // "when does my payout next step up" — previously only answerable by
     // scrolling the full Payouts dialog looking for where the dollar figure
     // changes.
-    final jump = tour.inMoney ? nextPayJump(tour.payouts, tour.playersLeft) : null;
+    final jump = tour.inMoney
+        ? nextPayJump(tour.payouts, tour.playersLeft)
+        : null;
 
     return Material(
       color: Colors.black.withValues(alpha: 0.72),

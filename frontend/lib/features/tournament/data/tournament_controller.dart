@@ -35,6 +35,7 @@ import 'package:monte/features/tournament/domain/chip_set.dart';
 import 'package:monte/features/tournament/domain/icm.dart';
 import 'package:monte/features/tournament/domain/payout_structure.dart';
 import 'package:monte/features/tournament/domain/seat_manager.dart';
+import 'package:monte/features/tournament/domain/pre_tournament.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/core/domain/ai/home_game_profiles.dart';
 import 'package:monte/core/domain/ai/mental_state.dart';
@@ -184,6 +185,11 @@ class TournamentController {
   /// (see `_maybeReenterBot`) — the same pools/weighting the initial field
   /// was built from, just reused one profile at a time instead of in bulk.
   final FieldBuilder _fieldBuilder;
+
+  /// Profile ids of the personalities the player has starred. Set by the view
+  /// model after construction (a restored tournament gets them the same way),
+  /// and read when a level recap is built so it can report on them.
+  Set<String> favoriteIds = const {};
 
   /// Every name in play this tournament (initial field + every replacement
   /// so far), so a fresh generated re-entrant never collides with a name

@@ -12,14 +12,14 @@ class ColorUpDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final movers = colorUp.rows.where((r) => r.delta != 0).toList();
     return AlertDialog(
-      title: Text('Color up: ${formatChips(colorUp.retiredUnit)} chips raced off'),
+      title: Text(
+        'Color up: ${formatChips(colorUp.retiredUnit)} chips raced off',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Smallest chip in play is now ${formatChips(colorUp.newUnit)}.',
-          ),
+          Text('Smallest chip in play is now ${formatChips(colorUp.newUnit)}.'),
           const SizedBox(height: 12),
           if (movers.isEmpty)
             const Text('Everyone had exact change — no chips changed hands.')

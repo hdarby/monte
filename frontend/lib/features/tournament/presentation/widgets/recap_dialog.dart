@@ -70,6 +70,10 @@ class RecapDialog extends StatelessWidget {
                 ),
                 for (final line in recap.yourPlayStyle) _RecapLine(line),
               ],
+              if (recap.favorites.isNotEmpty) ...[
+                _RecapHeading('YOUR FAVORITES', color: gold),
+                for (final f in recap.favorites) _RecapLine(f.describe()),
+              ],
               if (recap.chipLeaders.isNotEmpty) ...[
                 _RecapHeading('CHIP LEADERS', color: gold),
                 for (var i = 0; i < recap.chipLeaders.length; i++)

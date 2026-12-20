@@ -98,15 +98,15 @@ class _CareerTableState extends State<_CareerTable> {
   ];
 
   void _sort(int column) => setState(() {
-        if (_sortColumn == column) {
-          _sortAscending = !_sortAscending;
-        } else {
-          _sortColumn = column;
-          // Money/rate columns read naturally biggest-first; "Best" (a finish
-          // place) and the player name read naturally smallest/A-first.
-          _sortAscending = column == 0 || column == 8;
-        }
-      });
+    if (_sortColumn == column) {
+      _sortAscending = !_sortAscending;
+    } else {
+      _sortColumn = column;
+      // Money/rate columns read naturally biggest-first; "Best" (a finish
+      // place) and the player name read naturally smallest/A-first.
+      _sortAscending = column == 0 || column == 8;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -158,30 +158,36 @@ class _CareerTableState extends State<_CareerTable> {
     final netColor = c.net > 0
         ? Colors.greenAccent
         : c.net < 0
-            ? Colors.redAccent
-            : null;
+        ? Colors.redAccent
+        : null;
     return DataRow(
       color: isYou
           ? WidgetStateProperty.all(Colors.amber.withValues(alpha: 0.08))
           : null,
       cells: [
-        DataCell(Text(
-          isYou ? 'You' : c.name,
-          style: isYou ? const TextStyle(fontWeight: FontWeight.bold) : null,
-        )),
+        DataCell(
+          Text(
+            isYou ? 'You' : c.name,
+            style: isYou ? const TextStyle(fontWeight: FontWeight.bold) : null,
+          ),
+        ),
         DataCell(Text('${c.played}')),
         DataCell(Text('${c.cashes}')),
         DataCell(Text('${c.cashRate.toStringAsFixed(0)}%')),
         DataCell(Text('\$${c.buyIns}')),
         DataCell(Text('\$${c.won}')),
-        DataCell(Text(
-          '${c.net >= 0 ? '+' : '-'}\$${c.net.abs()}',
-          style: TextStyle(color: netColor, fontWeight: FontWeight.w600),
-        )),
-        DataCell(Text(
-          '${c.roi >= 0 ? '+' : ''}${c.roi.toStringAsFixed(0)}%',
-          style: TextStyle(color: netColor),
-        )),
+        DataCell(
+          Text(
+            '${c.net >= 0 ? '+' : '-'}\$${c.net.abs()}',
+            style: TextStyle(color: netColor, fontWeight: FontWeight.w600),
+          ),
+        ),
+        DataCell(
+          Text(
+            '${c.roi >= 0 ? '+' : ''}${c.roi.toStringAsFixed(0)}%',
+            style: TextStyle(color: netColor),
+          ),
+        ),
         DataCell(Text(c.bestPlace >= 1 << 29 ? '—' : '${c.bestPlace}')),
         DataCell(Text(isYou ? '—' : '${c.facedYou}')),
       ],

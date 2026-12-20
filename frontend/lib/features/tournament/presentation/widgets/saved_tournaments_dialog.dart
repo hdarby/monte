@@ -23,11 +23,10 @@ class SavedTournamentsDialog extends StatefulWidget {
   static Future<TournamentSave?> show(
     BuildContext context,
     TournamentSaveStore store,
-  ) =>
-      showDialog<TournamentSave>(
-        context: context,
-        builder: (_) => SavedTournamentsDialog(store: store),
-      );
+  ) => showDialog<TournamentSave>(
+    context: context,
+    builder: (_) => SavedTournamentsDialog(store: store),
+  );
 
   @override
   State<SavedTournamentsDialog> createState() => _SavedTournamentsDialogState();
@@ -76,18 +75,18 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
         child: saves == null
             ? const Center(child: CircularProgressIndicator())
             : saves.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No saved tournaments yet.\n'
-                      'Leaving a running tournament offers to save it.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: saves.length,
-                    itemBuilder: (context, i) => _row(saves[i]),
-                  ),
+            ? const Center(
+                child: Text(
+                  'No saved tournaments yet.\n'
+                  'Leaving a running tournament offers to save it.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54),
+                ),
+              )
+            : ListView.builder(
+                itemCount: saves.length,
+                itemBuilder: (context, i) => _row(saves[i]),
+              ),
       ),
       actions: [
         if ((saves ?? const []).isNotEmpty)
@@ -104,9 +103,7 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
         ),
         TextButton(
           onPressed: selected == null ? null : () => _confirmDelete(selected),
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFFEF5350),
-          ),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF5350)),
           child: const Text('Delete'),
         ),
         FilledButton(
@@ -114,8 +111,9 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
             backgroundColor: AppTheme.gold,
             foregroundColor: Colors.black,
           ),
-          onPressed:
-              selected == null ? null : () => Navigator.pop(context, selected),
+          onPressed: selected == null
+              ? null
+              : () => Navigator.pop(context, selected),
           child: const Text('Load'),
         ),
       ],
@@ -126,7 +124,9 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
     final active = s.players.where((p) => p.status == 'active').length;
     final selected = s.id == _selectedId;
     return Material(
-      color: selected ? AppTheme.gold.withValues(alpha: 0.16) : Colors.transparent,
+      color: selected
+          ? AppTheme.gold.withValues(alpha: 0.16)
+          : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
@@ -180,7 +180,8 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
   Future<void> _confirmDelete(TournamentSave s) async {
     final ok = await _confirm(
       title: 'Delete this save?',
-      body: '"${s.name}" from ${TournamentSave.formatStamp(s.savedAt)} will be '
+      body:
+          '"${s.name}" from ${TournamentSave.formatStamp(s.savedAt)} will be '
           'permanently deleted. This cannot be undone.',
       confirmLabel: 'Delete',
     );
@@ -193,7 +194,8 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
     final n = (_saves ?? const []).length;
     final ok = await _confirm(
       title: 'Delete all saved tournaments?',
-      body: 'All $n saved ${n == 1 ? 'tournament' : 'tournaments'} will be '
+      body:
+          'All $n saved ${n == 1 ? 'tournament' : 'tournaments'} will be '
           'permanently deleted. This cannot be undone.',
       confirmLabel: 'Delete all',
     );
@@ -206,29 +208,28 @@ class _SavedTournamentsDialogState extends State<SavedTournamentsDialog> {
     required String title,
     required String body,
     required String confirmLabel,
-  }) =>
-      showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.surface,
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFEF5350),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(confirmLabel),
-            ),
-          ],
+  }) => showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppTheme.surface,
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
         ),
-      );
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFEF5350),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Asks what to call a save, pre-filled with something sensible.

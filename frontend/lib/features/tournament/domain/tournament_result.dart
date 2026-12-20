@@ -142,6 +142,7 @@ class CareerRow {
     required this.won,
     required this.bestPlace,
     required this.facedYou,
+    this.wins = 0,
   });
 
   final String profileId;
@@ -152,6 +153,10 @@ class CareerRow {
   final int won;
   final int bestPlace;
   final int facedYou;
+
+  /// Tournaments won outright (finished 1st) — a different number from [won],
+  /// which is money.
+  final int wins;
 
   double get cashRate => played == 0 ? 0 : 100 * cashes / played;
 
@@ -175,7 +180,7 @@ class CareerRow {
         final key = f.isHuman ? 'human' : f.profileId;
         if (key.isEmpty || !seenThisEvent.add(key)) continue;
         final a = acc.putIfAbsent(
-            key, () => [f.name, 0, 0, 0, 0, 1 << 30, 0]);
+            key, () => [f.name, 0, 0, 0, 0, 1 << 30, 0, 0]);
         a[0] = f.name;
         a[1] = (a[1] as int) + 1;
         if (f.prize > 0) a[2] = (a[2] as int) + 1;
@@ -185,6 +190,7 @@ class CareerRow {
         a[4] = (a[4] as int) + f.prize;
         if (f.place < (a[5] as int)) a[5] = f.place;
         if (f.facedHuman) a[6] = (a[6] as int) + 1;
+        if (f.place == 1) a[7] = (a[7] as int) + 1;
       }
     }
     final rows = [
@@ -198,6 +204,7 @@ class CareerRow {
           won: e.value[4] as int,
           bestPlace: e.value[5] as int,
           facedYou: e.value[6] as int,
+          wins: e.value[7] as int,
         )
     ];
     rows.sort((a, b) {

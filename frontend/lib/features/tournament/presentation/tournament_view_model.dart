@@ -22,6 +22,7 @@ class TournamentUiState {
     this.sim,
     this.simPaused = false,
     this.standings = const [],
+    this.favorites = const [],
   });
 
   final TableSnapshot? table;
@@ -36,6 +37,10 @@ class TournamentUiState {
   /// the standings panel's stutter.
   final List<StandingRow> standings;
 
+  /// Standings for just the player's favorites who are in this field, best
+  /// place first. Recomputed with [standings]; empty when none are entered.
+  final List<StandingRow> favorites;
+
   /// True once both streams have produced a value and the table can be drawn.
   bool get isReady => table != null && tour != null;
 
@@ -46,12 +51,14 @@ class TournamentUiState {
     bool clearSim = false,
     bool? simPaused,
     List<StandingRow>? standings,
+    List<StandingRow>? favorites,
   }) => TournamentUiState(
     table: table ?? this.table,
     tour: tour ?? this.tour,
     sim: clearSim ? null : (sim ?? this.sim),
     simPaused: simPaused ?? this.simPaused,
     standings: standings ?? this.standings,
+    favorites: favorites ?? this.favorites,
   );
 }
 
@@ -63,6 +70,7 @@ class TournamentArgs {
     required this.buyIn,
     required this.tableSize,
     required this.humanName,
+    this.favoriteIds = const {},
   });
 
   final TournamentStructure structure;
@@ -72,6 +80,9 @@ class TournamentArgs {
   final int buyIn;
   final int tableSize;
   final String humanName;
+
+  /// Profile ids of the personalities the player has starred.
+  final Set<String> favoriteIds;
 
   /// Entrants including the human.
   int get entrants => field.length + 1;
@@ -108,6 +119,7 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
     _controller = createController?.call() ?? _defaultController();
     // A restored tournament never shows the shuffle-up-and-deal banner, so
     // only a fresh one holds the shot clock until [confirmReady] releases it.
+    _controller.favoriteIds = args.favoriteIds;
     if (isFresh) _controller.holdTurnClock();
 
     _subs.addAll([
@@ -116,6 +128,7 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
         (s) => state = state.copyWith(
           tour: s,
           standings: _controller.standings(),
+          favorites: _controller.favoriteStandings(args.favoriteIds),
           // Reflects every pause reason (manual, recap, hand-for-hand, away),
           // not just the manual toggle `toggleSimulationPause` itself flips —
           // otherwise a recap/away pause would leave `simPaused` reporting
@@ -224,7 +237,8 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
 /// Builds a provider scoped to a single tournament run. The screen creates one
 /// in `initState` and holds it for its lifetime, so the controller is torn down
 /// with the screen.
-NotifierProvider<TournamentViewModel, TournamentUiState> tournamentViewModelProvider(
+NotifierProvider<TournamentViewModel, TournamentUiState>
+tournamentViewModelProvider(
   TournamentArgs args, {
   TournamentController Function()? createController,
 }) => NotifierProvider<TournamentViewModel, TournamentUiState>(

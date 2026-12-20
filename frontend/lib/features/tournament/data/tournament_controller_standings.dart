@@ -160,7 +160,9 @@ extension TournamentControllerStandings on TournamentController {
       final count = t.playerIds
           .where((pid) => _profileBySeat[pid]?.generated == false)
           .length;
-      if (best == null || count > bestCount || (count == bestCount && id < best)) {
+      if (best == null ||
+          count > bestCount ||
+          (count == bestCount && id < best)) {
         best = id;
         bestCount = count;
       }
@@ -287,8 +289,8 @@ extension TournamentControllerStandings on TournamentController {
         tableBreak: _lastTableBreak,
         resolvingRestOfField: _resolvingHeadless,
         topChipLeaders: _resolvingHeadless ? _cachedTopChipLeaders : const [],
-        atFeatureTable: _humanTableId != null &&
-            _humanTableId == _nominatedFeatureTableId,
+        atFeatureTable:
+            _humanTableId != null && _humanTableId == _nominatedFeatureTableId,
       ),
     );
     lastColorUp = null; // one-shot: only the tick it happened carries it
@@ -342,8 +344,8 @@ extension TournamentControllerStandings on TournamentController {
       for (var i = start; i <= end; i++) {
         final p = itemAt(i);
         final isBusted = bustedAt(i);
-        final deco = _winDecorations[_identityOf(p.id) ??
-            (p.isHuman ? 'human' : p.id)];
+        final deco =
+            _winDecorations[_identityOf(p.id) ?? (p.isHuman ? 'human' : p.id)];
         rows.add(
           StandingRow(
             place: placeAt(i),
@@ -363,6 +365,100 @@ extension TournamentControllerStandings on TournamentController {
     } finally {
       _bgSimulator.resumeAfterRender();
     }
+  }
+
+  /// The career key a seat's results are filed under: `'human'`, a
+  /// personality's profile id, or an ephemeral `gen:<seat>` for field-filler.
+  String? seatIdentity(String seatId) => _identityOf(seatId);
+
+  /// Everyone at the human's table, for the pre-tournament seating screen.
+  /// Empty for an all-bots event or before the field has been seated.
+  List<RosterEntry> humanTableRoster() {
+    final hid = humanId;
+    if (hid == null) return const [];
+    final table = state.tables
+        .where((t) => t.playerIds.contains(hid))
+        .firstOrNull;
+    if (table == null) return const [];
+    return [
+      for (final id in table.playerIds)
+        if (state.players[id] case final p?)
+          RosterEntry(
+            seatId: id,
+            name: p.name,
+            identity: _identityOf(id) ?? (p.isHuman ? 'human' : id),
+            isHuman: p.isHuman,
+            generated: _generatedOf(p),
+            kind: _kindOf(p),
+          ),
+    ];
+  }
+
+  /// The seats held by real (not field-filler) personalities among
+  /// [profileIds] — defaulting to the player's own [favoriteIds].
+  ///
+  /// Matches on profile id and skips anonymous filler, since a generated seat
+  /// carries its template's id and is not the favorite it was modelled on.
+  List<TournamentPlayer> _favoriteSeats([Set<String>? profileIds]) {
+    final ids = profileIds ?? favoriteIds;
+    if (ids.isEmpty) return const [];
+    final mine = <TournamentPlayer>[];
+    for (final p in state.players.values) {
+      if (p.isHuman) continue;
+      final prof = _profileBySeat[p.id];
+      if (prof == null || prof.generated) continue;
+      if (ids.contains(prof.id)) mine.add(p);
+    }
+    return mine;
+  }
+
+  /// Standings for just the favorites ([profileIds]) who are in this field,
+  /// best place first — busted ones included, with their finish and prize.
+  ///
+  /// Matches on profile id and skips anonymous filler, since a generated seat
+  /// carries its template's id and is not the favorite it was modelled on.
+  List<StandingRow> favoriteStandings(Set<String> profileIds) {
+    if (profileIds.isEmpty) return const [];
+    final mine = _favoriteSeats(profileIds);
+    if (mine.isEmpty) return const [];
+
+    // Same order `standings()` uses, so a place here matches the main panel.
+    final active = state.activePlayers.toList()
+      ..sort((a, b) {
+        final byChips = b.chips.compareTo(a.chips);
+        return byChips != 0 ? byChips : compareByLastName(a.name, b.name);
+      });
+    final livePlace = {
+      for (var i = 0; i < active.length; i++) active[i].id: i + 1,
+    };
+
+    final rows =
+        <StandingRow>[
+          for (final p in mine)
+            () {
+              final busted = !p.isActive;
+              final deco = _winDecorations[_identityOf(p.id) ?? p.id];
+              return StandingRow(
+                place: busted
+                    ? (p.finishPlace ?? 1 << 30)
+                    : livePlace[p.id] ?? 1 << 30,
+                name: p.name,
+                isHuman: false,
+                chips: busted ? 0 : p.chips,
+                busted: busted,
+                prize: busted ? p.prizeWon : 0,
+                kind: _kindOf(p),
+                generated: false,
+                bracelets: deco?.bracelets ?? 0,
+                rings: deco?.rings ?? 0,
+              );
+            }(),
+        ]..sort((a, b) {
+          // Still-alive players first (by place), then the busted by finish.
+          if (a.busted != b.busted) return a.busted ? 1 : -1;
+          return a.place.compareTo(b.place);
+        });
+    return rows;
   }
 
   StandingKind _kindOf(TournamentPlayer p) {
