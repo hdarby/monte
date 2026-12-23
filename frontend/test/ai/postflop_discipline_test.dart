@@ -59,7 +59,9 @@ void main() {
             // Also bucket by how big the bet being faced was, as a share of the
             // pot before it went in.
             final frac = potBefore > 0 ? wager / potBefore : 0.0;
-            final bucket = frac <= 0.4 ? 'small' : (frac >= 0.7 ? 'big' : 'mid');
+            final bucket = frac <= 0.4
+                ? 'small'
+                : (frac >= 0.7 ? 'big' : 'mid');
             final b = facing[bucket] ??= {};
             b[t] = (b[t] ?? 0) + 1;
           }
@@ -88,22 +90,37 @@ void main() {
     // bet folds out far more than a small one — and that a big bet is genuinely
     // respected. Before the fix, fold-to-bet was 37.7 / 22.6 / 28.9% by street
     // *regardless* of size, which is the pathology.
-    expect(foldRate('big'), greaterThan(foldRate('small')) ,
-        reason: 'a big bet must fold out more than a small one');
-    expect(foldRate('big'), inInclusiveRange(0.45, 0.80),
-        reason: 'a big bet should be respected, but not auto-folded to');
-    expect(foldRate('small'), inInclusiveRange(0.15, 0.50),
-        reason: 'a cheap bet should be called fairly wide — but not always');
+    expect(
+      foldRate('big'),
+      greaterThan(foldRate('small')),
+      reason: 'a big bet must fold out more than a small one',
+    );
+    expect(
+      foldRate('big'),
+      inInclusiveRange(0.45, 0.80),
+      reason: 'a big bet should be respected, but not auto-folded to',
+    );
+    expect(
+      foldRate('small'),
+      inInclusiveRange(0.15, 0.50),
+      reason: 'a cheap bet should be called fairly wide — but not always',
+    );
 
     // Per street, continuing must still not be near-automatic the way it was.
     for (final street in const ['flop', 'turn', 'river']) {
-      expect(foldRate(street), greaterThan(0.28),
-          reason: '$street continues far too wide');
+      expect(
+        foldRate(street),
+        greaterThan(0.28),
+        reason: '$street continues far too wide',
+      );
     }
 
     // Bustouts were 14.5 per 100 hands; the gate keeps them near a normal rate.
     final bustPer100 = 100 * bustouts / hands.length;
-    expect(bustPer100, lessThan(9.0),
-        reason: 'stack-offs should be coolers, not routine');
+    expect(
+      bustPer100,
+      lessThan(9.0),
+      reason: 'stack-offs should be coolers, not routine',
+    );
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

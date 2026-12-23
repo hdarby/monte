@@ -31,9 +31,16 @@ class HandRange {
   /// i.e. a villain who continues with roughly the top `fraction` of hands.
   factory HandRange.top(double fraction, {Set<Card> dead = const {}}) {
     final all = _combos(dead)
-      ..sort((a, b) => HandStrength.playabilityOf(b.$1, b.$2)
-          .compareTo(HandStrength.playabilityOf(a.$1, a.$2)));
-    final n = (all.length * fraction.clamp(0.0, 1.0)).round().clamp(1, all.length);
+      ..sort(
+        (a, b) => HandStrength.playabilityOf(
+          b.$1,
+          b.$2,
+        ).compareTo(HandStrength.playabilityOf(a.$1, a.$2)),
+      );
+    final n = (all.length * fraction.clamp(0.0, 1.0)).round().clamp(
+      1,
+      all.length,
+    );
     return HandRange(all.sublist(0, n));
   }
 
@@ -99,10 +106,17 @@ class HandRange {
   /// Note the bottom slice is the right home for semibluffs too: on the flop and
   /// turn a flush draw evaluates as high-card, so it lands in the bluff tail
   /// naturally, without a separate draw model.
+  ///
+  /// [polarity] (1 = fully polarised, the default) is how the non-value part of
+  /// the range is composed. A small bet is a *merged* range — thin value and
+  /// protection, so its non-value hands sit just below the value slice — while
+  /// a big bet is polarised, its non-value hands the worst ones on the board.
+  /// Values between blend the two. See `VillainRanges.polarityOfBet`.
   HandRange polarisedOn(
     List<Card> board, {
     required double bluffFraction,
     double betRangeFraction = 0.85,
+    double polarity = 1.0,
   }) {
     if (board.isEmpty || combos.length < 4) return this;
     // Score once per combo, then sort — evaluating inside the comparator would
@@ -114,12 +128,52 @@ class HandRange {
     final keep = (scored.length * betRangeFraction.clamp(0.1, 1.0))
         .round()
         .clamp(2, scored.length);
-    final bluffs = (keep * bluffFraction.clamp(0.0, 1.0)).round().clamp(0, keep);
+    final bluffs = (keep * bluffFraction.clamp(0.0, 1.0)).round().clamp(
+      0,
+      keep,
+    );
     final value = keep - bluffs;
+    // The merged share of the non-value hands come from just under the value
+    // slice instead of the bottom of the range.
+    final merged = (bluffs * (1 - polarity.clamp(0.0, 1.0))).round();
+    final tail = bluffs - merged;
     return HandRange([
       for (final s in scored.take(value)) s.$1,
-      for (final s in scored.sublist(scored.length - bluffs)) s.$1,
+      for (final s in scored.skip(value).take(merged)) s.$1,
+      for (final s in scored.sublist(scored.length - tail)) s.$1,
     ]);
+  }
+
+  /// This range with its strongest [fraction] removed on [board]: what a
+  /// player who *checked* can hold, since most of their strong hands would
+  /// have bet. Deliberately small by default — some players slow-play.
+  HandRange cappedOn(List<Card> board, {double fraction = 0.15}) {
+    if (board.isEmpty || combos.length < 6) return this;
+    final scored = [
+      for (final c in combos)
+        (c, HandEvaluator.evaluate([c.$1, c.$2, ...board])),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final drop = (scored.length * fraction.clamp(0.0, 0.5)).round();
+    return HandRange([for (final s in scored.skip(drop)) s.$1]);
+  }
+
+  /// This range after *calling* a bet: the air that would have folded
+  /// ([dropBottom]) and the monsters that would have raised ([dropTop]) are
+  /// gone, leaving the middle — pairs, draws, medium strength.
+  HandRange callingOn(
+    List<Card> board, {
+    double dropBottom = 0.30,
+    double dropTop = 0.10,
+  }) {
+    if (board.isEmpty || combos.length < 6) return this;
+    final scored = [
+      for (final c in combos)
+        (c, HandEvaluator.evaluate([c.$1, c.$2, ...board])),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final top = (scored.length * dropTop.clamp(0.0, 0.4)).round();
+    final bottom = (scored.length * dropBottom.clamp(0.0, 0.6)).round();
+    final end = (scored.length - bottom).clamp(top + 1, scored.length);
+    return HandRange([for (final s in scored.sublist(top, end)) s.$1]);
   }
 
   static List<(Card, Card)> _combos(Set<Card> dead) {

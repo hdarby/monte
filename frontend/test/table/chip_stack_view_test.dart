@@ -38,8 +38,9 @@ void main() {
         .length;
   }
 
-  testWidgets('draws exactly the chips the breakdown says are held',
-      (tester) async {
+  testWidgets('draws exactly the chips the breakdown says are held', (
+    tester,
+  ) async {
     // The invariant that replaced height-scaling: what is drawn is what the
     // legend counts. Anything else and the two disagree in front of the user.
     const amount = 60000;
@@ -52,8 +53,9 @@ void main() {
     expect(await chipsDrawn(tester, amount: amount), expected.chipCount);
   });
 
-  testWidgets('draws every chip exactly, at every level of a Main Event',
-      (tester) async {
+  testWidgets('draws every chip exactly, at every level of a Main Event', (
+    tester,
+  ) async {
     // The point of seven columns: show 1x1,000 and 8x100 rather than round it
     // off to 2x1,000. Chips overlap so the density is there to do it.
     for (final (unit, amount) in const [
@@ -70,8 +72,11 @@ void main() {
         minDenomination: unit,
         maxColumns: ChipStackView.defaultMaxColumns,
       );
-      expect(expected.value, amount,
-          reason: 'the breakdown itself rounded $amount at unit $unit');
+      expect(
+        expected.value,
+        amount,
+        reason: 'the breakdown itself rounded $amount at unit $unit',
+      );
       expect(
         await chipsDrawn(tester, amount: amount, minDenomination: unit),
         expected.chipCount,
@@ -114,8 +119,9 @@ void main() {
     expect(await chipsDrawn(tester, amount: 0), 0);
   });
 
-  testWidgets('renders without overflowing its allotted height',
-      (tester) async {
+  testWidgets('renders without overflowing its allotted height', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -152,19 +158,27 @@ void main() {
       for (final d in [500, 1000, 5000, 25000, 100000, 250000, 500000]) {
         expect(chipColorFor(d).spot, isNotNull, reason: '$d has no spot');
       }
-      expect(chipColorFor(500).spot, const Color(0xFFF57C00)); // orange on purple
-      expect(chipColorFor(1000).spot, const Color(0xFF757575)); // gray on yellow
+      expect(
+        chipColorFor(500).spot,
+        const Color(0xFFF57C00),
+      ); // orange on purple
+      expect(
+        chipColorFor(1000).spot,
+        const Color(0xFF757575),
+      ); // gray on yellow
     });
 
-    test('black 100 and black 500k are told apart by the spots on one of them',
-        () {
-      // The bodies genuinely match. Spotting both blacks and relying on the
-      // spot *colour* asks too much of a 3px-tall slab seen edge-on, so the
-      // 100 is left solid: the cheapest chip on the table is the plain one.
-      expect(chipColorFor(500000).body, chipColorFor(100).body);
-      expect(chipColorFor(100).spot, isNull);
-      expect(chipColorFor(500000).spot, isNotNull);
-    });
+    test(
+      'black 100 and black 500k are told apart by the spots on one of them',
+      () {
+        // The bodies genuinely match. Spotting both blacks and relying on the
+        // spot *colour* asks too much of a 3px-tall slab seen edge-on, so the
+        // 100 is left solid: the cheapest chip on the table is the plain one.
+        expect(chipColorFor(500000).body, chipColorFor(100).body);
+        expect(chipColorFor(100).spot, isNull);
+        expect(chipColorFor(500000).spot, isNotNull);
+      },
+    );
 
     test('an unknown denomination falls back to the next one down', () {
       expect(chipColorFor(2000).body, chipColorFor(1000).body);
@@ -174,8 +188,7 @@ void main() {
     test('every denomination in play is visually distinct', () {
       // Body alone is not enough (two blacks), so identity is body + spot.
       final seen = {
-        for (final d in wsop)
-          '${chipColorFor(d).body}/${chipColorFor(d).spot}',
+        for (final d in wsop) '${chipColorFor(d).body}/${chipColorFor(d).spot}',
       };
       expect(seen.length, wsop.length);
     });
@@ -183,7 +196,10 @@ void main() {
     test('the rim is a darkened version of the body', () {
       for (final d in wsop) {
         final c = chipColorFor(d);
-        expect(c.edge.computeLuminance(), lessThan(c.body.computeLuminance() + 0.01));
+        expect(
+          c.edge.computeLuminance(),
+          lessThan(c.body.computeLuminance() + 0.01),
+        );
       }
     });
   });
@@ -215,13 +231,15 @@ void main() {
           .toList();
     }
 
-    testWidgets('a full stack spreads over many denominations, not one',
-        (tester) async {
+    testWidgets('a full stack spreads over many denominations, not one', (
+      tester,
+    ) async {
       expect((await columnDenoms(tester, 1275000)).length, greaterThan(4));
     });
 
-    testWidgets('never exceeds seven columns however mixed the stack',
-        (tester) async {
+    testWidgets('never exceeds seven columns however mixed the stack', (
+      tester,
+    ) async {
       for (final amount in [1275000, 60000, 987654, 5000000]) {
         expect(
           (await columnDenoms(tester, amount)).length,
@@ -231,8 +249,9 @@ void main() {
       }
     });
 
-    testWidgets('a stack worth less than one chip draws exactly one chip',
-        (tester) async {
+    testWidgets('a stack worth less than one chip draws exactly one chip', (
+      tester,
+    ) async {
       // The breakdown has to name *some* denomination for a stack below the
       // smallest chip on the table, and it must stay a single chip — scaling
       // that fallback is what let a 60,000 stack render as several columns of
@@ -243,7 +262,8 @@ void main() {
             body: Center(
               child: ChipStackView(
                 amount: 60000,
-                denominations: wsop, // chip leader, so the height scale is maximal
+                denominations:
+                    wsop, // chip leader, so the height scale is maximal
                 minDenomination: 500000,
                 maxHeight: 32,
               ),
@@ -261,8 +281,9 @@ void main() {
       expect(chips, 1, reason: 'less than one chip is one chip, not a tower');
     });
 
-    testWidgets('never draws a denomination bigger than the stack itself',
-        (tester) async {
+    testWidgets('never draws a denomination bigger than the stack itself', (
+      tester,
+    ) async {
       for (final amount in [3000, 60000, 275000, 1200000]) {
         await tester.pumpWidget(
           MaterialApp(
@@ -286,8 +307,11 @@ void main() {
             .evaluate()
             .map((e) => (e.widget as ChipColumnView).denomination);
         for (final d in drawn) {
-          expect(d, lessThanOrEqualTo(amount),
-              reason: 'a $amount stack cannot hold a $d chip');
+          expect(
+            d,
+            lessThanOrEqualTo(amount),
+            reason: 'a $amount stack cannot hold a $d chip',
+          );
         }
       }
     });
@@ -331,20 +355,24 @@ void main() {
             .evaluate()
             .toList();
         final byPosition = [...elements]
-          ..sort((a, b) => tester
-              .getTopLeft(find.byWidget(a.widget))
-              .dx
-              .compareTo(tester.getTopLeft(find.byWidget(b.widget)).dx));
-        final denomsByPosition =
-            byPosition.map((e) => (e.widget as ChipColumnView).denomination);
+          ..sort(
+            (a, b) => tester
+                .getTopLeft(find.byWidget(a.widget))
+                .dx
+                .compareTo(tester.getTopLeft(find.byWidget(b.widget)).dx),
+          );
+        final denomsByPosition = byPosition.map(
+          (e) => (e.widget as ChipColumnView).denomination,
+        );
         final sortedDesc = [...denomsByPosition]
           ..sort((a, b) => b.compareTo(a));
         expect(denomsByPosition, sortedDesc);
       },
     );
 
-    testWidgets('the drawn counts are the counts the legend prints',
-        (tester) async {
+    testWidgets('the drawn counts are the counts the legend prints', (
+      tester,
+    ) async {
       // This test used to assert a *re-allocation* of the chips — first by
       // count, then by value share — because the view scaled the stack to a
       // height rather than drawing it. Either way the picture was not the
@@ -365,12 +393,13 @@ void main() {
         ),
       );
       final perDenom = <int, int>{};
-      for (final e in find
-          .descendant(
-            of: find.byType(ChipStackView),
-            matching: find.byType(ChipColumnView),
-          )
-          .evaluate()) {
+      for (final e
+          in find
+              .descendant(
+                of: find.byType(ChipStackView),
+                matching: find.byType(ChipColumnView),
+              )
+              .evaluate()) {
         final c = e.widget as ChipColumnView;
         perDenom[c.denomination] =
             (perDenom[c.denomination] ?? 0) + c.column.count;
@@ -393,21 +422,26 @@ void main() {
   // widths the seat actually passes.
   group('seven columns fit the seat they are drawn in', () {
     // The seat derives its width from the hole cards: _cardWidth * 2 + 4.
-    Future<double> renderedWidth(WidgetTester tester,
-        {required double chipWidth, required double maxHeight}) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: ChipStackView(
-              amount: 1275000,
-              denominations: wsop,
-              minDenomination: 100,
-              maxHeight: maxHeight,
-              chipWidth: chipWidth,
+    Future<double> renderedWidth(
+      WidgetTester tester, {
+      required double chipWidth,
+      required double maxHeight,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ChipStackView(
+                amount: 1275000,
+                denominations: wsop,
+                minDenomination: 100,
+                maxHeight: maxHeight,
+                chipWidth: chipWidth,
+              ),
             ),
           ),
         ),
-      ));
+      );
       return tester.getSize(find.byType(ChipStackView)).width;
     }
 
@@ -444,8 +478,9 @@ void main() {
       expect(shadowed, isNotEmpty);
     });
 
-    testWidgets('the top chip of every column gets a specular highlight',
-        (tester) async {
+    testWidgets('the top chip of every column gets a specular highlight', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -469,8 +504,9 @@ void main() {
       }
     });
 
-    testWidgets('the same stack leans the same way every rebuild',
-        (tester) async {
+    testWidgets('the same stack leans the same way every rebuild', (
+      tester,
+    ) async {
       Future<List<Offset>> leans() async {
         await tester.pumpWidget(
           MaterialApp(
@@ -570,8 +606,9 @@ void main() {
       },
     );
 
-    testWidgets('never compresses so far a column disappears entirely',
-        (tester) async {
+    testWidgets('never compresses so far a column disappears entirely', (
+      tester,
+    ) async {
       // An absurdly tight cap still has to show every column — it just
       // overlaps harder, down to a floor, rather than erasing one.
       await tester.pumpWidget(

@@ -63,62 +63,90 @@ void main() {
       expect(chart.decide(gTrash, trash, _ctx()).type, ActionType.fold);
     });
 
-    test('the jam range tightens as the bubble factor rises', () {
-      final hands = [
-        'Ah 9c', 'Kd Ts', 'Qc Jd', 'Ts 9s', 'Ad 5c', 'Kh 8d',
-        'Jc Td', 'Qh 9h', 'As 4d', 'Kc 9s', 'Jh Ts', 'Qd 8d',
-      ].map(cards).toList();
-      int jams(double bubble) {
-        var n = 0;
-        for (final h in hands) {
-          final (g, hero) = _short(h);
-          if (chart.decide(g, hero, _ctx(bubble: bubble)).type == ActionType.raise) {
-            n++;
+    test(
+      'the jam range tightens as the bubble factor rises',
+      () {
+        final hands = [
+          'Ah 9c',
+          'Kd Ts',
+          'Qc Jd',
+          'Ts 9s',
+          'Ad 5c',
+          'Kh 8d',
+          'Jc Td',
+          'Qh 9h',
+          'As 4d',
+          'Kc 9s',
+          'Jh Ts',
+          'Qd 8d',
+        ].map(cards).toList();
+        int jams(double bubble) {
+          var n = 0;
+          for (final h in hands) {
+            final (g, hero) = _short(h);
+            if (chart.decide(g, hero, _ctx(bubble: bubble)).type ==
+                ActionType.raise) {
+              n++;
+            }
           }
+          return n;
         }
-        return n;
-      }
 
-      expect(jams(2.0), lessThan(jams(1.0)),
-          reason: 'ICM pressure narrows the shove range');
-    },
-        skip: 'flaky — fails intermittently independent of unrelated changes; '
-            'revisit rather than re-litigate each session (2026-09-27)');
+        expect(
+          jams(2.0),
+          lessThan(jams(1.0)),
+          reason: 'ICM pressure narrows the shove range',
+        );
+      },
+      skip:
+          'flaky — fails intermittently independent of unrelated changes; '
+          'revisit rather than re-litigate each session (2026-09-27)',
+    );
   });
 
   group('IcmAdjustedDecider', () {
-    test('near the bubble it folds a big call that it makes off the bubble', () {
-      GameAction wrapped(double bubble, List<Card> hand) {
-        final players = [
-          Player(id: 'p0', name: 'P0', stack: 1000),
-          Player(id: 'p1', name: 'P1', stack: 1000),
-        ];
-        final g = PokerGame(
-          players: players,
-          smallBlind: 10,
-          bigBlind: 20,
-          deck: Deck(random: Random(2)),
-        )
-          ..buttonIndex = 1
-          ..startHand();
-        g.applyAction(GameAction.raise(g.maxRaiseTo(g.currentPlayer!)));
-        final hero = g.currentPlayer!; // p0 (BB), ~50bb, facing an all-in
-        hero.hole
-          ..clear()
-          ..addAll(hand);
-        final decider = IcmAdjustedDecider(
-          const _Fixed(GameAction.call()),
-          (game, p) => _ctx(stackBb: 50, bubble: bubble),
-        );
-        return decider.decide(g, hero);
-      }
+    test(
+      'near the bubble it folds a big call that it makes off the bubble',
+      () {
+        GameAction wrapped(double bubble, List<Card> hand) {
+          final players = [
+            Player(id: 'p0', name: 'P0', stack: 1000),
+            Player(id: 'p1', name: 'P1', stack: 1000),
+          ];
+          final g =
+              PokerGame(
+                  players: players,
+                  smallBlind: 10,
+                  bigBlind: 20,
+                  deck: Deck(random: Random(2)),
+                )
+                ..buttonIndex = 1
+                ..startHand();
+          g.applyAction(GameAction.raise(g.maxRaiseTo(g.currentPlayer!)));
+          final hero = g.currentPlayer!; // p0 (BB), ~50bb, facing an all-in
+          hero.hole
+            ..clear()
+            ..addAll(hand);
+          final decider = IcmAdjustedDecider(
+            const _Fixed(GameAction.call()),
+            (game, p) => _ctx(stackBb: 50, bubble: bubble),
+          );
+          return decider.decide(g, hero);
+        }
 
-      const marginal = 'Kd Ts'; // not a premium — a coin-flip-ish bluff-catch
-      expect(wrapped(1.0, cards(marginal)).type, ActionType.call,
-          reason: 'off the bubble the inner call passes through');
-      expect(wrapped(1.8, cards(marginal)).type, ActionType.fold,
-          reason: 'on the bubble the big call is demoted to a fold');
-    });
+        const marginal = 'Kd Ts'; // not a premium — a coin-flip-ish bluff-catch
+        expect(
+          wrapped(1.0, cards(marginal)).type,
+          ActionType.call,
+          reason: 'off the bubble the inner call passes through',
+        );
+        expect(
+          wrapped(1.8, cards(marginal)).type,
+          ActionType.fold,
+          reason: 'on the bubble the big call is demoted to a fold',
+        );
+      },
+    );
 
     test('a short stack is put on push/fold regardless of the inner brain', () {
       // Inner would call, but at 5bb preflop the chart takes over and folds trash.
@@ -137,7 +165,8 @@ void main() {
     // trigger far short-stacked) and only the new damping logic can move it.
     (PokerGame, Player) deepStack() {
       final players = [
-        for (var i = 0; i < 6; i++) Player(id: 'p$i', name: 'P$i', stack: 20000),
+        for (var i = 0; i < 6; i++)
+          Player(id: 'p$i', name: 'P$i', stack: 20000),
       ];
       final g = PokerGame(
         players: players,
@@ -175,9 +204,13 @@ void main() {
       final rawTo = g.minRaiseTo(hero) + 600; // a healthy open, well above min
       final damped = dampedRaiseTo(g, hero, rawTo);
       expect(damped.type, ActionType.raise);
-      expect(damped.amount, lessThan(rawTo),
-          reason: 'the baseline survival pressure must fire on hand one, not '
-              'just near the bubble');
+      expect(
+        damped.amount,
+        lessThan(rawTo),
+        reason:
+            'the baseline survival pressure must fire on hand one, not '
+            'just near the bubble',
+      );
       expect(damped.amount, greaterThanOrEqualTo(g.minRaiseTo(hero)));
     });
 
@@ -195,17 +228,26 @@ void main() {
       final (g, hero) = deepStack();
       final rawTo = g.minRaiseTo(hero) + 600;
       final level1 = dampedRaiseTo(g, hero, rawTo).amount;
-      final nearBubble = dampedRaiseTo(g, hero, rawTo,
-              ladderPressure: 0.6, bubbleFactor: 1.5)
-          .amount;
+      final nearBubble = dampedRaiseTo(
+        g,
+        hero,
+        rawTo,
+        ladderPressure: 0.6,
+        bubbleFactor: 1.5,
+      ).amount;
       expect(nearBubble, lessThan(level1));
     });
 
     test('never shrinks a raise below the legal minimum', () {
       final (g, hero) = deepStack();
       final rawTo = g.minRaiseTo(hero) + 10; // barely above minimum already
-      final damped = dampedRaiseTo(g, hero, rawTo,
-          ladderPressure: 0.6, bubbleFactor: 1.5);
+      final damped = dampedRaiseTo(
+        g,
+        hero,
+        rawTo,
+        ladderPressure: 0.6,
+        bubbleFactor: 1.5,
+      );
       expect(damped.amount, greaterThanOrEqualTo(g.minRaiseTo(hero)));
     });
 
@@ -225,14 +267,15 @@ void main() {
         Player(id: 'h', name: 'H', stack: 20000),
         Player(id: 'v', name: 'V', stack: 20000),
       ];
-      final g = PokerGame(
-        players: players,
-        smallBlind: 100,
-        bigBlind: 200,
-        deck: Deck(random: Random(4)),
-      )
-        ..buttonIndex = 1
-        ..startHand();
+      final g =
+          PokerGame(
+              players: players,
+              smallBlind: 100,
+              bigBlind: 200,
+              deck: Deck(random: Random(4)),
+            )
+            ..buttonIndex = 1
+            ..startHand();
       g.applyAction(GameAction.raise(600));
       final h = g.currentPlayer!; // p0 (BB) facing the open
       h.hole
@@ -250,14 +293,15 @@ void main() {
         Player(id: 'p0', name: 'P0', stack: 1000),
         Player(id: 'p1', name: 'P1', stack: 1000),
       ];
-      final g = PokerGame(
-        players: players,
-        smallBlind: 10,
-        bigBlind: 20,
-        deck: Deck(random: Random(2)),
-      )
-        ..buttonIndex = 1
-        ..startHand();
+      final g =
+          PokerGame(
+              players: players,
+              smallBlind: 10,
+              bigBlind: 20,
+              deck: Deck(random: Random(2)),
+            )
+            ..buttonIndex = 1
+            ..startHand();
       g.applyAction(GameAction.raise(g.maxRaiseTo(g.currentPlayer!)));
       final h = g.currentPlayer!; // p0 (BB), ~50bb, facing an all-in
       h.hole
@@ -274,8 +318,11 @@ void main() {
         (game, p) => _ctx(stackBb: 50, bubble: 1.8),
         icmDiscipline: false,
       );
-      expect(decider.decide(g, hero).type, ActionType.call,
-          reason: 'bubble folding discipline is a skill amateurs do not get');
+      expect(
+        decider.decide(g, hero).type,
+        ActionType.call,
+        reason: 'bubble folding discipline is a skill amateurs do not get',
+      );
     });
 
     test('with icmDiscipline on, the same spot still folds', () {
@@ -286,6 +333,23 @@ void main() {
         icmDiscipline: true,
       );
       expect(decider.decide(g, hero).type, ActionType.fold);
+    });
+
+    test('heads-up for the title there is no bubble folding', () {
+      // The same marginal call that folds with four players left must be
+      // allowed with two: you cannot wait for anyone else to bust.
+      final (g, hero) = facingShove(cards('Kd Ts'));
+      final decider = IcmAdjustedDecider(
+        const _Fixed(GameAction.call()),
+        (game, p) => const TournamentContext(
+          stackInBb: 50,
+          bubbleFactor: 1.8,
+          playersLeft: 2,
+          paidPlaces: 2,
+          inMoney: true,
+        ),
+      );
+      expect(decider.decide(g, hero).type, ActionType.call);
     });
 
     test('the garbage-call trim fires regardless of icmDiscipline', () {
@@ -302,11 +366,18 @@ void main() {
         );
         if (decider.decide(g, hero).type == ActionType.fold) folds++;
       }
-      expect(folds, greaterThan(0),
-          reason: 'some garbage calls should be trimmed even without '
-              'icmDiscipline');
-      expect(folds, lessThan(trials),
-          reason: 'a chance, not a hard cutoff — some garbage calls survive');
+      expect(
+        folds,
+        greaterThan(0),
+        reason:
+            'some garbage calls should be trimmed even without '
+            'icmDiscipline',
+      );
+      expect(
+        folds,
+        lessThan(trials),
+        reason: 'a chance, not a hard cutoff — some garbage calls survive',
+      );
     });
 
     test('the trim never touches a defensible marginal call', () {

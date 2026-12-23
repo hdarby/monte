@@ -96,12 +96,28 @@ void main() {
       final r = HandNarrator.narrate(
         _replay(
           seats: [
-            _seat('a', 'Ann', ['Ah', 'Kh'], TablePosition.button,
-                won: true, finalRank: HandRank.pair),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind,
-                finalRank: HandRank.pair),
-            _seat('c', 'Chen', ['5d', '4s'], TablePosition.cutoff,
-                foldedOn: BettingRound.flop),
+            _seat(
+              'a',
+              'Ann',
+              ['Ah', 'Kh'],
+              TablePosition.button,
+              won: true,
+              finalRank: HandRank.pair,
+            ),
+            _seat(
+              'b',
+              'Bob',
+              ['Qd', 'Qs'],
+              TablePosition.bigBlind,
+              finalRank: HandRank.pair,
+            ),
+            _seat(
+              'c',
+              'Chen',
+              ['5d', '4s'],
+              TablePosition.cutoff,
+              foldedOn: BettingRound.flop,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -131,24 +147,48 @@ void main() {
             round: round,
             boardAfter: b,
             actions: [
-              _act('a', 'Ann', TablePosition.button, ActionType.bet, round,
-                  amount: 600, potBefore: 600),
+              _act(
+                'a',
+                'Ann',
+                TablePosition.button,
+                ActionType.bet,
+                round,
+                amount: 600,
+                potBefore: 600,
+              ),
             ],
             potAfter: 1800,
           );
       final r = HandNarrator.narrate(
         _replay(
           seats: [
-            _seat('a', 'Ann', ['Kh', 'Ks'], TablePosition.button,
-                won: true, net: 4000, finalRank: HandRank.threeOfAKind),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind,
-                finalRank: HandRank.pair),
+            _seat(
+              'a',
+              'Ann',
+              ['Kh', 'Ks'],
+              TablePosition.button,
+              won: true,
+              net: 4000,
+              finalRank: HandRank.threeOfAKind,
+            ),
+            _seat(
+              'b',
+              'Bob',
+              ['Qd', 'Qs'],
+              TablePosition.bigBlind,
+              finalRank: HandRank.pair,
+            ),
           ],
           streets: [
             betting('Flop', BettingRound.flop, const ['Kd', '7s', '2c']),
             betting('Turn', BettingRound.turn, const ['Kd', '7s', '2c', '9h']),
-            betting(
-                'River', BettingRound.river, const ['Kd', '7s', '2c', '9h', '3d']),
+            betting('River', BettingRound.river, const [
+              'Kd',
+              '7s',
+              '2c',
+              '9h',
+              '3d',
+            ]),
           ],
         ),
       );
@@ -162,11 +202,21 @@ void main() {
         _replay(
           board: const ['Ad', 'Kc', '4s', '9h', '2d'],
           seats: [
-            _seat('a', 'Bluffer', ['7c', '5d'], TablePosition.button,
-                won: true),
+            _seat(
+              'a',
+              'Bluffer',
+              ['7c', '5d'],
+              TablePosition.button,
+              won: true,
+            ),
             // Tens are ahead of seven-high but fold.
-            _seat('b', 'Folder', ['Th', 'Ts'], TablePosition.bigBlind,
-                foldedOn: BettingRound.turn),
+            _seat(
+              'b',
+              'Folder',
+              ['Th', 'Ts'],
+              TablePosition.bigBlind,
+              foldedOn: BettingRound.turn,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -174,11 +224,22 @@ void main() {
               round: BettingRound.turn,
               boardAfter: const ['Ad', 'Kc', '4s', '9h'],
               actions: [
-                _act('a', 'Bluffer', TablePosition.button, ActionType.bet,
-                    BettingRound.turn,
-                    amount: 1600, potBefore: 2000),
-                _act('b', 'Folder', TablePosition.bigBlind, ActionType.fold,
-                    BettingRound.turn),
+                _act(
+                  'a',
+                  'Bluffer',
+                  TablePosition.button,
+                  ActionType.bet,
+                  BettingRound.turn,
+                  amount: 1600,
+                  potBefore: 2000,
+                ),
+                _act(
+                  'b',
+                  'Folder',
+                  TablePosition.bigBlind,
+                  ActionType.fold,
+                  BettingRound.turn,
+                ),
               ],
               potAfter: 3600,
             ),
@@ -196,10 +257,21 @@ void main() {
           suckout: true,
           allIn: true,
           seats: [
-            _seat('a', 'Lucky', ['7c', '5d'], TablePosition.button,
-                won: true, finalRank: HandRank.straight),
-            _seat('b', 'Victim', ['Ah', 'As'], TablePosition.bigBlind,
-                finalRank: HandRank.threeOfAKind),
+            _seat(
+              'a',
+              'Lucky',
+              ['7c', '5d'],
+              TablePosition.button,
+              won: true,
+              finalRank: HandRank.straight,
+            ),
+            _seat(
+              'b',
+              'Victim',
+              ['Ah', 'As'],
+              TablePosition.bigBlind,
+              finalRank: HandRank.threeOfAKind,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -226,10 +298,21 @@ void main() {
         _replay(
           pot: 10000,
           seats: [
-            _seat('a', 'Ann', ['Kh', 'Ks'], TablePosition.button,
-                won: true, finalRank: HandRank.threeOfAKind),
-            _seat('b', 'Bob', ['Qd', 'Qs'], TablePosition.bigBlind,
-                finalRank: HandRank.pair),
+            _seat(
+              'a',
+              'Ann',
+              ['Kh', 'Ks'],
+              TablePosition.button,
+              won: true,
+              finalRank: HandRank.threeOfAKind,
+            ),
+            _seat(
+              'b',
+              'Bob',
+              ['Qd', 'Qs'],
+              TablePosition.bigBlind,
+              finalRank: HandRank.pair,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -252,18 +335,28 @@ void main() {
       expect(r.commentary.join(' '), contains('turned on the turn'));
     });
 
-    test('a winner who trailed and caught up is not called wire-to-wire',
-        () {
+    test('a winner who trailed and caught up is not called wire-to-wire', () {
       final r = HandNarrator.narrate(
         _replay(
           allIn: true,
           seats: [
             // Behind on the flop (a bare pocket pair vs top pair), then
             // makes trips on the turn to take the lead.
-            _seat('a', 'Ann', ['3h', '3d'], TablePosition.button,
-                won: true, finalRank: HandRank.threeOfAKind),
-            _seat('b', 'Bob', ['Ah', 'Kh'], TablePosition.bigBlind,
-                finalRank: HandRank.pair),
+            _seat(
+              'a',
+              'Ann',
+              ['3h', '3d'],
+              TablePosition.button,
+              won: true,
+              finalRank: HandRank.threeOfAKind,
+            ),
+            _seat(
+              'b',
+              'Bob',
+              ['Ah', 'Kh'],
+              TablePosition.bigBlind,
+              finalRank: HandRank.pair,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -298,8 +391,11 @@ void main() {
         ),
       );
       final text = _allText(r);
-      expect(text, isNot(contains('stays ahead')),
-          reason: 'Ann trailed on the flop; she did not stay ahead');
+      expect(
+        text,
+        isNot(contains('stays ahead')),
+        reason: 'Ann trailed on the flop; she did not stay ahead',
+      );
       expect(text, contains('was behind until catching up on the turn'));
     });
 
@@ -332,11 +428,24 @@ void main() {
         _replay(
           board: const ['Qh', '7h', '2d', '4h', '8s'],
           seats: [
-            _seat('c', 'Chen', ['Jh', 'Th'], TablePosition.cutoff,
-                won: true, net: 5400, finalRank: HandRank.flush),
+            _seat(
+              'c',
+              'Chen',
+              ['Jh', 'Th'],
+              TablePosition.cutoff,
+              won: true,
+              net: 5400,
+              finalRank: HandRank.flush,
+            ),
             // Ann bets the river with one pair and gets called.
-            _seat('a', 'Ann', ['Ah', 'Kd'], TablePosition.button,
-                net: -3600, finalRank: HandRank.pair),
+            _seat(
+              'a',
+              'Ann',
+              ['Ah', 'Kd'],
+              TablePosition.button,
+              net: -3600,
+              finalRank: HandRank.pair,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -344,11 +453,25 @@ void main() {
               round: BettingRound.river,
               boardAfter: const ['Qh', '7h', '2d', '4h', '8s'],
               actions: [
-                _act('a', 'Ann', TablePosition.button, ActionType.bet,
-                    BettingRound.river, amount: 2275, potBefore: 6250),
-                _act('c', 'Chen', TablePosition.cutoff, ActionType.call,
-                    BettingRound.river,
-                    amount: 2275, potBefore: 8525, toCall: 2275),
+                _act(
+                  'a',
+                  'Ann',
+                  TablePosition.button,
+                  ActionType.bet,
+                  BettingRound.river,
+                  amount: 2275,
+                  potBefore: 6250,
+                ),
+                _act(
+                  'c',
+                  'Chen',
+                  TablePosition.cutoff,
+                  ActionType.call,
+                  BettingRound.river,
+                  amount: 2275,
+                  potBefore: 8525,
+                  toCall: 2275,
+                ),
               ],
               potAfter: 10800,
             ),
@@ -366,10 +489,23 @@ void main() {
           pot: 10800,
           board: const ['Qh', '7h', '2d', '4h', '8s'],
           seats: [
-            _seat('c', 'Chen', ['Jh', 'Th'], TablePosition.cutoff,
-                won: true, net: 5400, finalRank: HandRank.flush),
-            _seat('a', 'Ann', ['Ah', 'Kd'], TablePosition.button,
-                net: -3600, finalRank: HandRank.pair),
+            _seat(
+              'c',
+              'Chen',
+              ['Jh', 'Th'],
+              TablePosition.cutoff,
+              won: true,
+              net: 5400,
+              finalRank: HandRank.flush,
+            ),
+            _seat(
+              'a',
+              'Ann',
+              ['Ah', 'Kd'],
+              TablePosition.button,
+              net: -3600,
+              finalRank: HandRank.pair,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -377,9 +513,16 @@ void main() {
               round: BettingRound.river,
               boardAfter: const ['Qh', '7h', '2d', '4h', '8s'],
               actions: [
-                _act('c', 'Chen', TablePosition.cutoff, ActionType.call,
-                    BettingRound.river,
-                    amount: 2275, potBefore: 8525, toCall: 2275),
+                _act(
+                  'c',
+                  'Chen',
+                  TablePosition.cutoff,
+                  ActionType.call,
+                  BettingRound.river,
+                  amount: 2275,
+                  potBefore: 8525,
+                  toCall: 2275,
+                ),
               ],
               potAfter: 10800,
             ),
@@ -404,12 +547,23 @@ void main() {
           allIn: true,
           board: board,
           seats: [
-            _seat('a', 'Ana', [aCards.substring(0, 2), aCards.substring(2)],
-                TablePosition.button,
-                won: true, net: 2000, finalRank: HandRank.pair),
-            _seat('b', 'Ben', [bCards.substring(0, 2), bCards.substring(2)],
-                TablePosition.bigBlind,
-                net: -2000, finalRank: HandRank.highCard),
+            _seat(
+              'a',
+              'Ana',
+              [aCards.substring(0, 2), aCards.substring(2)],
+              TablePosition.button,
+              won: true,
+              net: 2000,
+              finalRank: HandRank.pair,
+            ),
+            _seat(
+              'b',
+              'Ben',
+              [bCards.substring(0, 2), bCards.substring(2)],
+              TablePosition.bigBlind,
+              net: -2000,
+              finalRank: HandRank.highCard,
+            ),
           ],
           streets: [
             ReplayStreet(
@@ -417,10 +571,22 @@ void main() {
               round: BettingRound.preflop,
               boardAfter: const [],
               actions: [
-                _act('a', 'Ana', TablePosition.button, ActionType.raise,
-                    BettingRound.preflop, amount: 2000),
-                _act('b', 'Ben', TablePosition.bigBlind, ActionType.call,
-                    BettingRound.preflop, amount: 2000),
+                _act(
+                  'a',
+                  'Ana',
+                  TablePosition.button,
+                  ActionType.raise,
+                  BettingRound.preflop,
+                  amount: 2000,
+                ),
+                _act(
+                  'b',
+                  'Ben',
+                  TablePosition.bigBlind,
+                  ActionType.call,
+                  BettingRound.preflop,
+                  amount: 2000,
+                ),
               ],
               potAfter: 4000,
             ),
@@ -430,38 +596,50 @@ void main() {
               boardAfter: board.take(3).toList(),
               actions: const [],
               potAfter: 4000,
-              triggers: [FiredTrigger('Slow_Play_Trap', 'a', BettingRound.flop)],
+              triggers: [
+                FiredTrigger('Slow_Play_Trap', 'a', BettingRound.flop),
+              ],
             ),
           ],
         );
 
-    String flopLine(HandReplay r) => HandNarrator.narrate(r)
-        .streets
-        .firstWhere((s) => s.round == BettingRound.flop)
-        .commentary
-        .first;
+    String flopLine(HandReplay r) => HandNarrator.narrate(
+      r,
+    ).streets.firstWhere((s) => s.round == BettingRound.flop).commentary.first;
 
-    test('the phrasing seed is stable across processes, not just within one', () {
-      // Dart's String.hashCode is stable within a process but not guaranteed
-      // between runs, so seeding the voice from it produced a hand that read
-      // one way today and another way tomorrow -- which an in-process
-      // determinism check cannot detect. The seed is now derived from the
-      // hand's characters, so the phrasing choice is reproducible on any run.
-      final r = shoveWith(const ['Kd', '7s', '2c', '9h', '3d'], 'AcAd', 'KhQs');
-      expect(flopLine(r), contains('Ana'));
-      expect(
-        flopLine(shoveWith(const ['Qh', '8d', '4s', 'Jc', '5h'], 'AcAd', 'KhQs')),
-        isNot(flopLine(r)),
-        reason: 'different hands should still get different phrasing',
-      );
-    });
+    test(
+      'the phrasing seed is stable across processes, not just within one',
+      () {
+        // Dart's String.hashCode is stable within a process but not guaranteed
+        // between runs, so seeding the voice from it produced a hand that read
+        // one way today and another way tomorrow -- which an in-process
+        // determinism check cannot detect. The seed is now derived from the
+        // hand's characters, so the phrasing choice is reproducible on any run.
+        final r = shoveWith(
+          const ['Kd', '7s', '2c', '9h', '3d'],
+          'AcAd',
+          'KhQs',
+        );
+        expect(flopLine(r), contains('Ana'));
+        expect(
+          flopLine(
+            shoveWith(const ['Qh', '8d', '4s', 'Jc', '5h'], 'AcAd', 'KhQs'),
+          ),
+          isNot(flopLine(r)),
+          reason: 'different hands should still get different phrasing',
+        );
+      },
+    );
 
     test('the same hand always narrates identically', () {
       final r = shoveWith(const ['Kd', '7s', '2c', '9h', '3d'], 'AcAd', 'KhQs');
       expect(flopLine(r), flopLine(r));
       // And a second, independently built copy of the same hand.
-      final again =
-          shoveWith(const ['Kd', '7s', '2c', '9h', '3d'], 'AcAd', 'KhQs');
+      final again = shoveWith(
+        const ['Kd', '7s', '2c', '9h', '3d'],
+        'AcAd',
+        'KhQs',
+      );
       expect(flopLine(r), flopLine(again));
     });
 
@@ -477,8 +655,11 @@ void main() {
         ])
           flopLine(shoveWith(b, 'AcAd', 'KhQs')),
       };
-      expect(lines.length, greaterThan(1),
-          reason: 'every hand read the same way — the variation is not firing');
+      expect(
+        lines.length,
+        greaterThan(1),
+        reason: 'every hand read the same way — the variation is not firing',
+      );
     });
   });
 
@@ -487,50 +668,86 @@ void main() {
     /// commentary describes an anonymous check and the character authored into
     /// the profile is invisible to whoever is watching.
     HandReplay withTrigger(String id, BettingRound street) => _replay(
-          board: const ['Kd', '7s', '2c', '9h', '3d'],
-          seats: [
-            _seat('a', 'Ana', ['Ac', 'Ad'], TablePosition.button,
-                won: true, net: 2000, finalRank: HandRank.threeOfAKind),
-            _seat('b', 'Ben', ['Kh', 'Qs'], TablePosition.bigBlind,
-                net: -2000, finalRank: HandRank.pair),
-          ],
-          streets: [
-            ReplayStreet(
-              name: 'Preflop',
-              round: BettingRound.preflop,
-              boardAfter: const [],
-              actions: [
-                _act('a', 'Ana', TablePosition.button, ActionType.raise,
-                    BettingRound.preflop, amount: 300),
-                _act('b', 'Ben', TablePosition.bigBlind, ActionType.call,
-                    BettingRound.preflop, amount: 300),
-              ],
-              potAfter: 700,
-              triggers: street == BettingRound.preflop
-                  ? [FiredTrigger(id, 'a', street)]
-                  : const [],
+      board: const ['Kd', '7s', '2c', '9h', '3d'],
+      seats: [
+        _seat(
+          'a',
+          'Ana',
+          ['Ac', 'Ad'],
+          TablePosition.button,
+          won: true,
+          net: 2000,
+          finalRank: HandRank.threeOfAKind,
+        ),
+        _seat(
+          'b',
+          'Ben',
+          ['Kh', 'Qs'],
+          TablePosition.bigBlind,
+          net: -2000,
+          finalRank: HandRank.pair,
+        ),
+      ],
+      streets: [
+        ReplayStreet(
+          name: 'Preflop',
+          round: BettingRound.preflop,
+          boardAfter: const [],
+          actions: [
+            _act(
+              'a',
+              'Ana',
+              TablePosition.button,
+              ActionType.raise,
+              BettingRound.preflop,
+              amount: 300,
             ),
-            ReplayStreet(
-              name: 'Flop',
-              round: BettingRound.flop,
-              boardAfter: const ['Kd', '7s', '2c'],
-              actions: [
-                _act('a', 'Ana', TablePosition.button, ActionType.check,
-                    BettingRound.flop),
-                _act('b', 'Ben', TablePosition.bigBlind, ActionType.check,
-                    BettingRound.flop),
-              ],
-              potAfter: 700,
-              triggers: street == BettingRound.flop
-                  ? [FiredTrigger(id, 'a', street)]
-                  : const [],
+            _act(
+              'b',
+              'Ben',
+              TablePosition.bigBlind,
+              ActionType.call,
+              BettingRound.preflop,
+              amount: 300,
             ),
           ],
-        );
+          potAfter: 700,
+          triggers: street == BettingRound.preflop
+              ? [FiredTrigger(id, 'a', street)]
+              : const [],
+        ),
+        ReplayStreet(
+          name: 'Flop',
+          round: BettingRound.flop,
+          boardAfter: const ['Kd', '7s', '2c'],
+          actions: [
+            _act(
+              'a',
+              'Ana',
+              TablePosition.button,
+              ActionType.check,
+              BettingRound.flop,
+            ),
+            _act(
+              'b',
+              'Ben',
+              TablePosition.bigBlind,
+              ActionType.check,
+              BettingRound.flop,
+            ),
+          ],
+          potAfter: 700,
+          triggers: street == BettingRound.flop
+              ? [FiredTrigger(id, 'a', street)]
+              : const [],
+        ),
+      ],
+    );
 
     test('a trap is called out by name, on the street it happened', () {
-      final narrated =
-          HandNarrator.narrate(withTrigger('Slow_Play_Trap', BettingRound.flop));
+      final narrated = HandNarrator.narrate(
+        withTrigger('Slow_Play_Trap', BettingRound.flop),
+      );
       final flop = narrated.streets
           .firstWhere((s) => s.round == BettingRound.flop)
           .commentary
@@ -555,12 +772,17 @@ void main() {
         'Limp_Reraise',
         'Underbluff_Exploit',
       ]) {
-        final narrated = HandNarrator.narrate(withTrigger(id, BettingRound.flop));
+        final narrated = HandNarrator.narrate(
+          withTrigger(id, BettingRound.flop),
+        );
         final flop = narrated.streets
             .firstWhere((s) => s.round == BettingRound.flop)
             .commentary;
-        expect(flop.any((l) => l.contains('Ana')), isTrue,
-            reason: '$id produced no commentary — it fires silently');
+        expect(
+          flop.any((l) => l.contains('Ana')),
+          isTrue,
+          reason: '$id produced no commentary — it fires silently',
+        );
       }
     });
 
@@ -590,10 +812,21 @@ void main() {
           final r = _replay(
             board: b,
             seats: [
-              _seat('a', 'Ana', ['Ac', 'Ad'], TablePosition.button,
-                  won: true, finalRank: HandRank.threeOfAKind),
-              _seat('b', 'Ben', ['Kh', 'Qs'], TablePosition.bigBlind,
-                  finalRank: HandRank.pair),
+              _seat(
+                'a',
+                'Ana',
+                ['Ac', 'Ad'],
+                TablePosition.button,
+                won: true,
+                finalRank: HandRank.threeOfAKind,
+              ),
+              _seat(
+                'b',
+                'Ben',
+                ['Kh', 'Qs'],
+                TablePosition.bigBlind,
+                finalRank: HandRank.pair,
+              ),
             ],
             streets: [
               ReplayStreet(
@@ -601,39 +834,56 @@ void main() {
                 round: BettingRound.flop,
                 boardAfter: b.take(3).toList(),
                 actions: [
-                  _act('a', 'Ana', TablePosition.button, ActionType.check,
-                      BettingRound.flop),
+                  _act(
+                    'a',
+                    'Ana',
+                    TablePosition.button,
+                    ActionType.check,
+                    BettingRound.flop,
+                  ),
                 ],
                 potAfter: 700,
                 triggers: [FiredTrigger(entry.key, 'a', BettingRound.flop)],
               ),
             ],
           );
-          final line = HandNarrator.narrate(r)
-              .streets
-              .first
-              .commentary
-              .first
-              .toLowerCase();
-          expect(entry.value.any(line.contains), isTrue,
-              reason: '${entry.key} phrasing does not name the move: $line');
+          final line = HandNarrator.narrate(
+            r,
+          ).streets.first.commentary.first.toLowerCase();
+          expect(
+            entry.value.any(line.contains),
+            isTrue,
+            reason: '${entry.key} phrasing does not name the move: $line',
+          );
         }
       }
     });
 
     test('an unknown move id is ignored rather than crashing', () {
-      final narrated =
-          HandNarrator.narrate(withTrigger('Not_A_Real_Move', BettingRound.flop));
+      final narrated = HandNarrator.narrate(
+        withTrigger('Not_A_Real_Move', BettingRound.flop),
+      );
       expect(narrated.streets, isNotEmpty);
     });
 
     test('a hand with no signature moves is unchanged', () {
       final plain = _replay(
         seats: [
-          _seat('a', 'Ana', ['Ac', 'Ad'], TablePosition.button,
-              won: true, finalRank: HandRank.threeOfAKind),
-          _seat('b', 'Ben', ['Kh', 'Qs'], TablePosition.bigBlind,
-              finalRank: HandRank.pair),
+          _seat(
+            'a',
+            'Ana',
+            ['Ac', 'Ad'],
+            TablePosition.button,
+            won: true,
+            finalRank: HandRank.threeOfAKind,
+          ),
+          _seat(
+            'b',
+            'Ben',
+            ['Kh', 'Qs'],
+            TablePosition.bigBlind,
+            finalRank: HandRank.pair,
+          ),
         ],
         streets: [
           ReplayStreet(
@@ -641,8 +891,14 @@ void main() {
             round: BettingRound.flop,
             boardAfter: const ['Kd', '7s', '2c'],
             actions: [
-              _act('a', 'Ana', TablePosition.button, ActionType.bet,
-                  BettingRound.flop, amount: 300),
+              _act(
+                'a',
+                'Ana',
+                TablePosition.button,
+                ActionType.bet,
+                BettingRound.flop,
+                amount: 300,
+              ),
             ],
             potAfter: 1000,
           ),

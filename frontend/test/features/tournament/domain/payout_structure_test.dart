@@ -30,28 +30,39 @@ void main() {
       for (final n in [9, 27, 60]) {
         final f = PayoutStructure.forFieldSize(n).fractions;
         for (var i = 1; i < f.length; i++) {
-          expect(f[i], lessThan(f[i - 1]),
-              reason: 'field of $n should have no ties yet');
+          expect(
+            f[i],
+            lessThan(f[i - 1]),
+            reason: 'field of $n should have no ties yet',
+          );
         }
       }
     });
 
-    test('a large field pays real pay jumps: ties, not 1,500 distinct numbers',
-        () {
-      final f = PayoutStructure.forFieldSize(10000).fractions;
-      final distinct = f.toSet().length;
-      expect(distinct, lessThan(f.length ~/ 4),
-          reason: 'a real table has a few dozen lines, not one per place');
-      // The min-cash tier alone should collapse many places onto one number.
-      final minCashCount = f.where((v) => v == f.last).length;
-      expect(minCashCount, greaterThan(100));
-    });
+    test(
+      'a large field pays real pay jumps: ties, not 1,500 distinct numbers',
+      () {
+        final f = PayoutStructure.forFieldSize(10000).fractions;
+        final distinct = f.toSet().length;
+        expect(
+          distinct,
+          lessThan(f.length ~/ 4),
+          reason: 'a real table has a few dozen lines, not one per place',
+        );
+        // The min-cash tier alone should collapse many places onto one number.
+        final minCashCount = f.where((v) => v == f.last).length;
+        expect(minCashCount, greaterThan(100));
+      },
+    );
 
     test('payouts are whole chips that sum exactly to the pool', () {
       final p = PayoutStructure.forFieldSize(9);
       const pool = 9000;
       final payouts = p.payouts(pool);
-      expect(payouts.reduce((a, b) => a + b), pool); // remainder folded into 1st
+      expect(
+        payouts.reduce((a, b) => a + b),
+        pool,
+      ); // remainder folded into 1st
       expect(payouts.first, greaterThan(payouts[1]));
       expect(p.payoutForPlace(4, pool), 0); // unpaid place
       expect(p.payoutForPlace(0, pool), 0); // out of range
@@ -92,8 +103,11 @@ void main() {
       expect(payouts[8], greaterThan(900000)); // 9th: real table ~1.0M
       expect(payouts[99], greaterThan(80000)); // 100th: real table ~70k
       expect(payouts[499], greaterThan(30000)); // 500th: a real, distinct step
-      expect(payouts[29], greaterThan(2 * payouts.last),
-          reason: '30th place used to be worth the min cash');
+      expect(
+        payouts[29],
+        greaterThan(2 * payouts.last),
+        reason: '30th place used to be worth the min cash',
+      );
     });
 
     test('a large late-table share genuinely pays the flat min cash', () {
@@ -102,8 +116,11 @@ void main() {
       // declining number that happens to approach it.
       final minCashCount = payouts.where((v) => v == payouts.last).length;
       expect(minCashCount, greaterThan(p.paidPlaces ~/ 3));
-      expect(payouts[999], payouts.last, // 1000th: within the min-cash tier
-          reason: '1000th of 1500 is deep in a real min-cash tier');
+      expect(
+        payouts[999],
+        payouts.last, // 1000th: within the min-cash tier
+        reason: '1000th of 1500 is deep in a real min-cash tier',
+      );
     });
 
     test('still sums exactly to the pool', () {
@@ -130,8 +147,11 @@ void main() {
     test('the min cash is 1.5 buy-ins whatever the field', () {
       for (final n in [27, 100, 1000, 10000]) {
         final payouts = PayoutStructure.forFieldSize(n).payouts(n * 200);
-        expect(payouts.last, closeTo(300, 1),
-            reason: 'field of $n missed the 1.5 buy-in min cash');
+        expect(
+          payouts.last,
+          closeTo(300, 1),
+          reason: 'field of $n missed the 1.5 buy-in min cash',
+        );
       }
     });
   });

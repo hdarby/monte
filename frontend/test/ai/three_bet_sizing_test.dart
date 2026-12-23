@@ -78,8 +78,10 @@ void main() {
     test('is antisymmetric between two seats', () {
       final g = _game(heroSeat: 0, hole: cards('As Ks'));
       final a = g.players[2], b = g.players[4];
-      expect(OpenRanges.actsAfterPostflop(g, a, b),
-          isNot(OpenRanges.actsAfterPostflop(g, b, a)));
+      expect(
+        OpenRanges.actsAfterPostflop(g, a, b),
+        isNot(OpenRanges.actsAfterPostflop(g, b, a)),
+      );
     });
   });
 
@@ -124,37 +126,39 @@ void main() {
       expect(oopSize / openTo, closeTo(4.0, 0.6));
     });
 
-    test('an aggressive personality 3-bets bigger than a nitty one, same seat',
-        () {
-      int? threeBetFor(PlayerProfile profile) {
-        final g = _game(heroSeat: 4, hole: cards('As Ah'));
-        while (g.currentPlayer != null && g.currentPlayer!.id != 'p3') {
-          g.applyAction(const GameAction.fold());
+    test(
+      'an aggressive personality 3-bets bigger than a nitty one, same seat',
+      () {
+        int? threeBetFor(PlayerProfile profile) {
+          final g = _game(heroSeat: 4, hole: cards('As Ah'));
+          while (g.currentPlayer != null && g.currentPlayer!.id != 'p3') {
+            g.applyAction(const GameAction.fold());
+          }
+          g.applyAction(GameAction.raise(600));
+          final action = ProfilePolicy(profile).decide(g, g.currentPlayer!);
+          return action.type == ActionType.raise ? action.amount : null;
         }
-        g.applyAction(GameAction.raise(600));
-        final action = ProfilePolicy(profile).decide(g, g.currentPlayer!);
-        return action.type == ActionType.raise ? action.amount : null;
-      }
 
-      PlayerProfile withRisk(double r) => PlayerProfile(
-            id: _pro.id,
-            name: _pro.name,
-            archetype: _pro.archetype,
-            strategicBaseline: _pro.strategicBaseline,
-            behavioralModifiers: BehavioralModifiers(
-              tiltResistance: _pro.behavioralModifiers.tiltResistance,
-              exploitativeWeight: _pro.behavioralModifiers.exploitativeWeight,
-              riskPremiumCoefficient: r,
-              weightOnOpponentHistory:
-                  _pro.behavioralModifiers.weightOnOpponentHistory,
-            ),
-          );
+        PlayerProfile withRisk(double r) => PlayerProfile(
+          id: _pro.id,
+          name: _pro.name,
+          archetype: _pro.archetype,
+          strategicBaseline: _pro.strategicBaseline,
+          behavioralModifiers: BehavioralModifiers(
+            tiltResistance: _pro.behavioralModifiers.tiltResistance,
+            exploitativeWeight: _pro.behavioralModifiers.exploitativeWeight,
+            riskPremiumCoefficient: r,
+            weightOnOpponentHistory:
+                _pro.behavioralModifiers.weightOnOpponentHistory,
+          ),
+        );
 
-      final nit = threeBetFor(withRisk(0.6))!;
-      final base = threeBetFor(withRisk(1.0))!;
-      final maniac = threeBetFor(withRisk(1.6))!;
-      expect(nit, lessThan(base));
-      expect(base, lessThan(maniac));
-    });
+        final nit = threeBetFor(withRisk(0.6))!;
+        final base = threeBetFor(withRisk(1.0))!;
+        final maniac = threeBetFor(withRisk(1.6))!;
+        expect(nit, lessThan(base));
+        expect(base, lessThan(maniac));
+      },
+    );
   });
 }

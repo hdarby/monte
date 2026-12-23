@@ -22,8 +22,7 @@ import 'package:monte/core/domain/engine/player.dart';
 /// The opponent [p] is facing a bet from (the largest live committed
 /// opponent), or null facing no bet / with no live opponents.
 Player? currentBettor(PokerGame game, Player p, int toCall) {
-  final opps =
-      game.players.where((x) => x.inHand && !identical(x, p)).toList();
+  final opps = game.players.where((x) => x.inHand && !identical(x, p)).toList();
   if (opps.isEmpty) return null;
   if (toCall > 0) {
     opps.sort((a, b) => b.currentBet.compareTo(a.currentBet));
@@ -44,7 +43,9 @@ int barrelStreets(PokerGame game, Player? bettor) {
     BettingRound.flop => 1,
     BettingRound.turn => 2,
     BettingRound.river => 3,
-    BettingRound.preflop || BettingRound.showdown || BettingRound.handComplete => 0,
+    BettingRound.preflop ||
+    BettingRound.showdown ||
+    BettingRound.handComplete => 0,
   };
   var count = 0;
   for (var i = upTo - 1; i >= 0; i--) {

@@ -160,13 +160,17 @@ class HandHistory {
         final b = _boardUpTo(street);
         sb.writeln('  -- ${street.label}${b.isEmpty ? '' : ' [$b]'} --');
       }
-      sb.writeln('     ${names[a.playerId] ?? a.playerId} ${_describe(a)}'
-          '  (pot ${a.potAfter})');
+      sb.writeln(
+        '     ${names[a.playerId] ?? a.playerId} ${_describe(a)}'
+        '  (pot ${a.potAfter})',
+      );
     }
     for (final r in results) {
       final rank = r.handRank != null ? ' (${r.handRank})' : '';
-      sb.writeln('  => ${names[r.playerId] ?? r.playerId} '
-          'wins ${r.amountWon}$rank');
+      sb.writeln(
+        '  => ${names[r.playerId] ?? r.playerId} '
+        'wins ${r.amountWon}$rank',
+      );
     }
     return sb.toString();
   }

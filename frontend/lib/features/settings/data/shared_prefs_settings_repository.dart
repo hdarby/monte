@@ -65,9 +65,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
         prefs.getString(_kPlayPace),
         PlayPace.normal,
       ),
-      variants: GameVariantSettings.decode(
-        prefs.getString(_kVariants) ?? '',
-      ),
+      variants: GameVariantSettings.decode(prefs.getString(_kVariants) ?? ''),
       allowRabbitHunt: prefs.getBool(_kAllowRabbitHunt) ?? true,
       gameFormat: _enumByName(
         GameFormat.values,
@@ -89,10 +87,9 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
     await prefs.setInt(_kSmallBlind, settings.smallBlind);
     await prefs.setInt(_kBigBlind, settings.bigBlind);
     await prefs.setInt(_kStartingStack, settings.startingStack);
-    await prefs.setStringList(
-      _kSeatBots,
-      [for (final b in settings.seatBots) b.encode()],
-    );
+    await prefs.setStringList(_kSeatBots, [
+      for (final b in settings.seatBots) b.encode(),
+    ]);
     await prefs.setString(_kPlayPace, settings.playPace.name);
     await prefs.setString(_kVariants, settings.variants.encode());
     await prefs.setBool(_kAllowRabbitHunt, settings.allowRabbitHunt);

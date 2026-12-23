@@ -47,8 +47,11 @@ String titleCase(String s) =>
 
 /// Renders a player's name for display, appending `" (you)"` for the human.
 /// Centralised so the HUD, standings, recap and results all agree.
-String displayName(String name, {required bool isHuman, String suffix = ' (you)'}) =>
-    isHuman ? '$name$suffix' : name;
+String displayName(
+  String name, {
+  required bool isHuman,
+  String suffix = ' (you)',
+}) => isHuman ? '$name$suffix' : name;
 
 /// Abbreviates a full name to `"F. Lastname"`. Single-word names pass through.
 String abbreviateName(String name) {

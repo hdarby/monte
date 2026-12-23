@@ -56,8 +56,7 @@ class PreflopRanges {
   static double thresholdForFraction(
     double fraction, {
     GameType gameType = GameType.holdem,
-  }) =>
-      _thresholdFor(_distributionFor(gameType), fraction);
+  }) => _thresholdFor(_distributionFor(gameType), fraction);
 
   /// The inverse of [thresholdForFraction]: what share of starting hands clears
   /// [threshold].

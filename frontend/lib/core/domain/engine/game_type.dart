@@ -51,4 +51,3 @@ enum GameFormat {
   const GameFormat({required this.label});
   final String label;
 }
-

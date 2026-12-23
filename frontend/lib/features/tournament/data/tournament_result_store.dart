@@ -29,8 +29,11 @@ class FileTournamentResultStore implements TournamentResultStore {
   @override
   void record(TournamentResult result) {
     try {
-      _file.writeAsStringSync('${jsonEncode(result.toJson())}\n',
-          mode: FileMode.append, flush: true);
+      _file.writeAsStringSync(
+        '${jsonEncode(result.toJson())}\n',
+        mode: FileMode.append,
+        flush: true,
+      );
     } catch (_) {
       // Career bookkeeping must never break the end of a tournament.
     }
@@ -43,8 +46,9 @@ class FileTournamentResultStore implements TournamentResultStore {
     for (final line in await _file.readAsLines()) {
       if (line.trim().isEmpty) continue;
       try {
-        out.add(TournamentResult.fromJson(
-            jsonDecode(line) as Map<String, dynamic>));
+        out.add(
+          TournamentResult.fromJson(jsonDecode(line) as Map<String, dynamic>),
+        );
       } catch (_) {
         continue; // one bad line, not one bad career
       }

@@ -11,7 +11,9 @@ void main() {
   test('live tournament drives the human table to a finish', () async {
     final c = TournamentController.create(
       structure: TournamentStructure.turbo(
-          clockMode: LevelClockMode.hands, startingStack: 400),
+        clockMode: LevelClockMode.hands,
+        startingStack: 400,
+      ),
       entrants: 12,
       buyIn: 100,
       tableSize: 6,
@@ -34,7 +36,8 @@ void main() {
       if (snap.currentPlayerId == 'e0' && snap.actionContext != null) {
         final ctx = snap.actionContext!;
         c.submitLiveAction(
-            ctx.canCheck ? const GameAction.check() : const GameAction.fold());
+          ctx.canCheck ? const GameAction.check() : const GameAction.fold(),
+        );
       }
     });
 
@@ -45,7 +48,9 @@ void main() {
     // One champion, all places filled, whole pool paid.
     expect(c.state.players.values.where((p) => p.finishPlace == 1).length, 1);
     expect(
-        c.state.players.values.fold(0, (a, p) => a + p.prizeWon), c.state.prizePool);
+      c.state.players.values.fold(0, (a, p) => a + p.prizeWon),
+      c.state.prizePool,
+    );
     // The human got a finish place and we saw live updates for both streams.
     expect(c.state.players['e0']!.finishPlace, isNotNull);
     expect(tableSnaps.length, greaterThan(5));

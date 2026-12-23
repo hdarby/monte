@@ -47,20 +47,13 @@ const danielNegreanu = PlayerProfile(
     // "Switch to aggressive when warranted": armed in position from the flop on,
     // the read-based gear shift ramps postflop aggression.
     customMechanic: 'Soul_Read',
-    condition: TriggerCondition(
-      inPosition: true,
-      minStreet: BettingRound.flop,
-    ),
-    actionModifier: ActionModifier(
-      postflopAggressionMultiplierIp: 1.30,
-    ),
+    condition: TriggerCondition(inPosition: true, minStreet: BettingRound.flop),
+    actionModifier: ActionModifier(postflopAggressionMultiplierIp: 1.30),
   ),
   // Active representation of the trigger above (elite hand reader): drives the
   // ProfilePostflopPolicy soul-read mechanic — sharper ranging, deeper runouts,
   // in-position pressure.
-  characteristics: [
-    PlayerCharacteristic(id: 'Soul_Read', proficiency: 0.9),
-  ],
+  characteristics: [PlayerCharacteristic(id: 'Soul_Read', proficiency: 0.9)],
 );
 
 /// Profile B — The Geometric Overbet Maximizer.
@@ -151,17 +144,10 @@ const bradOwen = PlayerProfile(
     // "Switch to aggressive when warranted": armed in position from the flop on,
     // the read-based gear shift ramps postflop aggression.
     customMechanic: 'Soul_Read',
-    condition: TriggerCondition(
-      inPosition: true,
-      minStreet: BettingRound.flop,
-    ),
-    actionModifier: ActionModifier(
-      postflopAggressionMultiplierIp: 1.20,
-    ),
+    condition: TriggerCondition(inPosition: true, minStreet: BettingRound.flop),
+    actionModifier: ActionModifier(postflopAggressionMultiplierIp: 1.20),
   ),
   // Active representation of the trigger above (exploitative reads): drives the
   // soul-read mechanic at a notch below Negreanu.
-  characteristics: [
-    PlayerCharacteristic(id: 'Soul_Read', proficiency: 0.7),
-  ],
+  characteristics: [PlayerCharacteristic(id: 'Soul_Read', proficiency: 0.7)],
 );

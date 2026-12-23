@@ -50,12 +50,16 @@ String? winnerBannerText(
     return '${w.name} wins ${net(w.wonNet)} with ${w.handLabel}';
   }
   if (winners.every((w) => w.wonIsChop)) {
-    final parts = winners.map((w) => '${w.name} ${net(w.wonNet)}').join('  ·  ');
+    final parts = winners
+        .map((w) => '${w.name} ${net(w.wonNet)}')
+        .join('  ·  ');
     return 'Chop: $parts';
   }
   final sorted = [...winners]..sort((a, b) => b.wonNet.compareTo(a.wonNet));
   final primary = sorted.first;
-  final withHand = primary.handLabel == null ? '' : ' with ${primary.handLabel}';
+  final withHand = primary.handLabel == null
+      ? ''
+      : ' with ${primary.handLabel}';
   final returned = sorted
       .skip(1)
       .map((w) => '${net(w.wonNet)} returned to ${w.name}')
@@ -340,8 +344,7 @@ class _TableScreenState extends State<TableScreen> {
           ),
         if (snapshot.canDeclareStraddle && onDeclareStraddle != null)
           InkWell(
-            onTap: () =>
-                onDeclareStraddle!(!snapshot.straddleDeclaredNextHand),
+            onTap: () => onDeclareStraddle!(!snapshot.straddleDeclaredNextHand),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -358,8 +361,7 @@ class _TableScreenState extends State<TableScreen> {
           ),
         if (snapshot.canRabbitHunt && onSetRabbitHuntConsent != null)
           InkWell(
-            onTap: () =>
-                onSetRabbitHuntConsent!(!snapshot.rabbitHuntConsented),
+            onTap: () => onSetRabbitHuntConsent!(!snapshot.rabbitHuntConsented),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -447,7 +449,10 @@ class _TableScreenState extends State<TableScreen> {
   /// mid-hand or when there are no recorded winners.
   Widget? _winnerBanner(BuildContext context) {
     if (!snapshot.isHandOver) return null;
-    final text = winnerBannerText(snapshot.seats, MoneyScope.of(context).format);
+    final text = winnerBannerText(
+      snapshot.seats,
+      MoneyScope.of(context).format,
+    );
     if (text == null) return null;
     return Align(
       alignment: const Alignment(0, -0.62),

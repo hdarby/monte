@@ -28,8 +28,9 @@ List<Card> _deal() {
 }
 
 void main() {
-  testWidgets('renders the street-grouped action log for a played hand',
-      (tester) async {
+  testWidgets('renders the street-grouped action log for a played hand', (
+    tester,
+  ) async {
     final repo = LocalGameRepository(
       config: TableConfig(
         playerCount: 2,
@@ -43,7 +44,9 @@ void main() {
     // fake-async testWidgets zone won't advance on its own).
     await tester.runAsync(() async {
       await repo.newGame();
-      await repo.submitAction(const GameAction.allIn()); // human shoves, bot folds
+      await repo.submitAction(
+        const GameAction.allIn(),
+      ); // human shoves, bot folds
     });
 
     await tester.pumpWidget(

@@ -23,21 +23,29 @@ import 'package:monte/core/domain/engine/player.dart';
 /// baked in, which is why a `0.5` preflop produces 2.75 BB rather than 0.75 BB.
 int potRaiseTo(PokerGame game, Player p, double potFraction) {
   final raw = game.minRaiseTo(p) + (game.pot * potFraction).round();
-  return snapBet(raw, smallBlind: game.smallBlind, bigBlind: game.bigBlind)
-      .clamp(game.minRaiseTo(p), game.maxRaiseTo(p));
+  return snapBet(
+    raw,
+    smallBlind: game.smallBlind,
+    bigBlind: game.bigBlind,
+  ).clamp(game.minRaiseTo(p), game.maxRaiseTo(p));
 }
 
 /// Bet [potFraction] of the pot when there is nothing to call.
 int potBetTo(PokerGame game, Player p, double potFraction) {
   final raw = p.currentBet + (game.pot * potFraction).round();
-  return snapBet(raw, smallBlind: game.smallBlind, bigBlind: game.bigBlind)
-      .clamp(p.currentBet + game.bigBlind, p.currentBet + p.stack);
+  return snapBet(
+    raw,
+    smallBlind: game.smallBlind,
+    bigBlind: game.bigBlind,
+  ).clamp(p.currentBet + game.bigBlind, p.currentBet + p.stack);
 }
 
 /// Snap and clamp an already-decided total "to" amount for a raise.
 ///
 /// For callers that compute the size some other way than a pot fraction — an
 /// open-raise sized in big blinds, for one.
-int snapRaiseTo(PokerGame game, Player p, int rawTo) =>
-    snapBet(rawTo, smallBlind: game.smallBlind, bigBlind: game.bigBlind)
-        .clamp(game.minRaiseTo(p), game.maxRaiseTo(p));
+int snapRaiseTo(PokerGame game, Player p, int rawTo) => snapBet(
+  rawTo,
+  smallBlind: game.smallBlind,
+  bigBlind: game.bigBlind,
+).clamp(game.minRaiseTo(p), game.maxRaiseTo(p));

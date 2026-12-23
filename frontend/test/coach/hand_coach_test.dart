@@ -178,7 +178,9 @@ void main() {
       final jam = r.actions.firstWhere((a) => a.sizingTag == 'all-in');
       expect(jam.ev, lessThan(0));
       // EV should not increase with bet size here (bigger = tighter callers).
-      final raises = r.actions.where((a) => a.kind == CoachAction.raise).toList();
+      final raises = r.actions
+          .where((a) => a.kind == CoachAction.raise)
+          .toList();
       for (var k = 1; k < raises.length; k++) {
         expect(raises[k].ev, lessThanOrEqualTo(raises[k - 1].ev + 0.5));
       }
@@ -195,8 +197,7 @@ void main() {
         ),
         analysisAvailable: true,
       );
-      final bets =
-          r.actions.where((a) => a.toAmount != null).toList();
+      final bets = r.actions.where((a) => a.toAmount != null).toList();
       // No duplicate bet-to amounts survive.
       final tos = bets.map((a) => a.toAmount).toList();
       expect(tos.toSet().length, tos.length);
@@ -231,8 +232,9 @@ void main() {
       final g = r.handGrid!;
       expect(g.cells.any((c) => c.inRange), isTrue);
       expect(
-        g.cells.every((c) =>
-            c.status != CellStatus.ahead && c.status != CellStatus.behind),
+        g.cells.every(
+          (c) => c.status != CellStatus.ahead && c.status != CellStatus.behind,
+        ),
         isTrue,
       );
     });
@@ -345,38 +347,40 @@ void main() {
       expect(bets.any((a) => (a.note ?? '').contains('Fold equity')), isTrue);
     });
 
-    test('raises are scored vs the tighter continuing range, not the wide one',
-        () {
-      // Facing a 3-bet on the flop: the range that continues vs our raise is
-      // tighter than the current range, so the raise's "when called" equity
-      // must be no higher than our headline equity.
-      final r = HandCoach.analyze(
-        _input(
-          hole: 'Ah Qs',
-          board: 'Qd 8c 3h',
-          pot: 200,
-          toCall: 60,
-          currentBet: 60,
-          canCheck: false,
-          raiseCount: 2,
-          opponents: 1,
-          minRaiseTo: 180,
-          maxRaiseTo: 1000,
-        ),
-        analysisAvailable: true,
-      );
-      final raise = r.actions.firstWhere(
-        (a) => a.kind == CoachAction.raise,
-        orElse: () => r.actions.last,
-      );
-      // The note carries "when called, Y% of a ... pot" — parse Y.
-      final m = RegExp(r'when called, (\d+)%').firstMatch(raise.note ?? '');
-      expect(m, isNotNull);
-      final calledPct = int.parse(m!.group(1)!);
-      // Continuing-range equity must not exceed the wider current-range equity
-      // (allow a small Monte-Carlo margin).
-      expect(calledPct, lessThanOrEqualTo((r.equity * 100).round() + 3));
-    });
+    test(
+      'raises are scored vs the tighter continuing range, not the wide one',
+      () {
+        // Facing a 3-bet on the flop: the range that continues vs our raise is
+        // tighter than the current range, so the raise's "when called" equity
+        // must be no higher than our headline equity.
+        final r = HandCoach.analyze(
+          _input(
+            hole: 'Ah Qs',
+            board: 'Qd 8c 3h',
+            pot: 200,
+            toCall: 60,
+            currentBet: 60,
+            canCheck: false,
+            raiseCount: 2,
+            opponents: 1,
+            minRaiseTo: 180,
+            maxRaiseTo: 1000,
+          ),
+          analysisAvailable: true,
+        );
+        final raise = r.actions.firstWhere(
+          (a) => a.kind == CoachAction.raise,
+          orElse: () => r.actions.last,
+        );
+        // The note carries "when called, Y% of a ... pot" — parse Y.
+        final m = RegExp(r'when called, (\d+)%').firstMatch(raise.note ?? '');
+        expect(m, isNotNull);
+        final calledPct = int.parse(m!.group(1)!);
+        // Continuing-range equity must not exceed the wider current-range equity
+        // (allow a small Monte-Carlo margin).
+        expect(calledPct, lessThanOrEqualTo((r.equity * 100).round() + 3));
+      },
+    );
 
     test('stats-only when it is not the hero turn', () {
       final r = HandCoach.analyze(

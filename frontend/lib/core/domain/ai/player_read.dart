@@ -73,22 +73,22 @@ class PlayerRead {
   /// Builds the objective read from [s]. With a thin sample it says so rather
   /// than over-reading noise.
   static PlayerRead of(PlayerStats s) => _build(
-        vpip: s.vpipRate,
-        pfr: s.pfrRate,
-        threeBet: s.threeBetRate,
-        steal: s.stealRate,
-        cbet: s.cbetRate,
-        foldToCbet: s.foldToCbetRate,
-        foldBlindSteal: s.foldBlindStealRate,
-        af: s.aggressionFactor,
-        foldToBet: s.foldToBetRate,
-        foldTo3bet: s.foldTo3betRate,
-        squeeze: s.squeezeRate,
-        wsd: s.wonAtShowdownRate,
-        hands: s.hands.round(),
-        confidence: s.confidence,
-        established: s.established,
-      );
+    vpip: s.vpipRate,
+    pfr: s.pfrRate,
+    threeBet: s.threeBetRate,
+    steal: s.stealRate,
+    cbet: s.cbetRate,
+    foldToCbet: s.foldToCbetRate,
+    foldBlindSteal: s.foldBlindStealRate,
+    af: s.aggressionFactor,
+    foldToBet: s.foldToBetRate,
+    foldTo3bet: s.foldTo3betRate,
+    squeeze: s.squeezeRate,
+    wsd: s.wonAtShowdownRate,
+    hands: s.hands.round(),
+    confidence: s.confidence,
+    established: s.established,
+  );
 
   /// How [observer] would read a player with true stats [s] — a subjective read,
   /// warped by the observer's own style (a contrast effect: a nit thinks
@@ -154,25 +154,25 @@ class PlayerRead {
     final loose = vpip >= 0.42
         ? 'very loose'
         : vpip >= 0.30
-            ? 'loose'
-            : vpip >= 0.22
-                ? 'solid'
-                : vpip >= 0.15
-                    ? 'tight'
-                    : 'very tight';
+        ? 'loose'
+        : vpip >= 0.22
+        ? 'solid'
+        : vpip >= 0.15
+        ? 'tight'
+        : 'very tight';
     final gap = vpip - pfr;
     final preAgg = pfr >= 0.24
         ? 'aggressive'
         : gap >= 0.16
-            ? 'passive'
-            : 'standard';
+        ? 'passive'
+        : 'standard';
     final post = !af.isFinite || af >= 2.6
         ? 'very aggressive'
         : af >= 1.4
-            ? 'aggressive'
-            : af <= 0.7
-                ? 'passive'
-                : 'standard';
+        ? 'aggressive'
+        : af <= 0.7
+        ? 'passive'
+        : 'standard';
     final sticky = foldToCbet < 0.35;
 
     // Sub-baseline reads: a read firms up in stages. Nothing at all at first;

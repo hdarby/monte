@@ -40,8 +40,9 @@ class DecisionClock {
   /// grants), or null if the bank is empty and the turn should auto-act now.
   DateTime? extend() {
     if (_bankRemaining <= Duration.zero) return null;
-    final grant =
-        _bankRemaining < _bankGrantCap ? _bankRemaining : _bankGrantCap;
+    final grant = _bankRemaining < _bankGrantCap
+        ? _bankRemaining
+        : _bankGrantCap;
     _bankRemaining -= grant;
     return DateTime.now().add(grant);
   }

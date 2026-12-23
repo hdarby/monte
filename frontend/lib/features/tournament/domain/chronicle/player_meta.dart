@@ -46,6 +46,11 @@ class PlayerMeta {
   // The biggest pot was taken without a showdown (no hand to name).
   bool biggestPotUncontestedL = false;
 
+  // Win streaks: consecutive pots won among the hands this player was dealt
+  // into. [winStreak] carries across levels; the best of this level resets.
+  int winStreak = 0;
+  int bestWinStreakL = 0;
+
   // Preflop play-style, human only (see `HandDigest`'s `*Human` fields) — how
   // the level went, not just what it cost or won.
   int handsDealtL = 0;

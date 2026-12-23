@@ -32,13 +32,15 @@ void main() {
     final actions = <ActionRecord>[];
     void act(GameAction a) {
       final p = game.currentPlayer!;
-      actions.add(ActionRecord(
-        playerId: p.id,
-        street: game.round,
-        type: a.type,
-        amount: a.amount,
-        potAfter: game.pot,
-      ));
+      actions.add(
+        ActionRecord(
+          playerId: p.id,
+          street: game.round,
+          type: a.type,
+          amount: a.amount,
+          potAfter: game.pot,
+        ),
+      );
       game.applyAction(a);
     }
 
@@ -46,9 +48,9 @@ void main() {
     while (!game.isHandOver && guard++ < 60) {
       final p = game.currentPlayer;
       if (p == null) break;
-      act(game.canCheck(p)
-          ? const GameAction.check()
-          : const GameAction.call());
+      act(
+        game.canCheck(p) ? const GameAction.check() : const GameAction.call(),
+      );
     }
 
     final replay = ReplayBuilder.build(
@@ -63,8 +65,9 @@ void main() {
     expect(replay, isNotNull, reason: 'both players saw the flop');
 
     // Attached to the street it happened on, and nowhere else.
-    final flop =
-        replay!.streets.firstWhere((s) => s.round == BettingRound.flop);
+    final flop = replay!.streets.firstWhere(
+      (s) => s.round == BettingRound.flop,
+    );
     expect(flop.triggers, hasLength(1));
     for (final s in replay.streets.where((s) => s.round != BettingRound.flop)) {
       expect(s.triggers, isEmpty, reason: '${s.name} picked up a stray move');

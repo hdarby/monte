@@ -153,8 +153,7 @@ abstract final class SeatingBoard {
 List<String> favoritesInField(
   List<PlayerProfile> field,
   Set<String> favoriteIds,
-) =>
-    [
-      for (final p in field)
-        if (!p.generated && favoriteIds.contains(p.id)) p.name,
-    ]..sort(compareByLastName);
+) => [
+  for (final p in field)
+    if (!p.generated && favoriteIds.contains(p.id)) p.name,
+]..sort(compareByLastName);

@@ -60,17 +60,23 @@ void main() {
     final frank = frankDouglas.id;
     final intendedVpip = frankDouglas.strategicBaseline.vpipTarget;
 
-    test('lowers the effective VPIP when a model plays looser than its type', () {
-      // Measured 60% vs intended 50% → input should be nudged down.
-      final tuned = AutoTuner.tune(
-        const ProfileOverrides.empty(),
-        _sample(frank, vpipN: 60, foldN: 40),
-        minHands: 50,
-      );
-      final v = tuned.byModel[frank]!.vpipTarget;
-      expect(v, lessThan(intendedVpip),
-          reason: 'too loose → effective VPIP nudged below target');
-    });
+    test(
+      'lowers the effective VPIP when a model plays looser than its type',
+      () {
+        // Measured 60% vs intended 50% → input should be nudged down.
+        final tuned = AutoTuner.tune(
+          const ProfileOverrides.empty(),
+          _sample(frank, vpipN: 60, foldN: 40),
+          minHands: 50,
+        );
+        final v = tuned.byModel[frank]!.vpipTarget;
+        expect(
+          v,
+          lessThan(intendedVpip),
+          reason: 'too loose → effective VPIP nudged below target',
+        );
+      },
+    );
 
     test('leaves the input at target when measured already matches', () {
       // Measured exactly 50% → no VPIP change (starts at intended).
@@ -103,14 +109,10 @@ void main() {
     });
 
     test('skips pros and unknown models (only amateurs are tuned)', () {
-      final tuned = AutoTuner.tune(
-        const ProfileOverrides.empty(),
-        [
-          ..._sample(isaacHaxton.id, vpipN: 60, foldN: 40), // a pro
-          ..._sample('ZZZ', vpipN: 60, foldN: 40), // unknown
-        ],
-        minHands: 50,
-      );
+      final tuned = AutoTuner.tune(const ProfileOverrides.empty(), [
+        ..._sample(isaacHaxton.id, vpipN: 60, foldN: 40), // a pro
+        ..._sample('ZZZ', vpipN: 60, foldN: 40), // unknown
+      ], minHands: 50);
       expect(tuned.byModel.containsKey(isaacHaxton.id), isFalse);
       expect(tuned.byModel.containsKey('ZZZ'), isFalse);
       expect(tuned.isEmpty, isTrue);

@@ -53,9 +53,13 @@ List<Card> _stack({
   List<Card> turnRiver = const [],
 }) {
   final placed = <int, Card>{
-    0: p0[0], 2: p0[1],
-    1: p1[0], 3: p1[1],
-    5: flop[0], 6: flop[1], 7: flop[2],
+    0: p0[0],
+    2: p0[1],
+    1: p1[0],
+    3: p1[1],
+    5: flop[0],
+    6: flop[1],
+    7: flop[2],
     if (turnRiver.length == 2) ...{9: turnRiver[0], 11: turnRiver[1]},
   };
   final used = placed.values.toSet();
@@ -69,18 +73,19 @@ List<Card> _stack({
 }
 
 PokerGame _game(List<Card> order, {int stack = 1000}) => PokerGame(
-      players: [
-        Player(id: 'p0', name: 'P0', stack: stack, isHuman: true),
-        Player(id: 'p1', name: 'P1', stack: stack),
-      ],
-      deck: Deck.stacked(order),
-    )..startHand();
+  players: [
+    Player(id: 'p0', name: 'P0', stack: stack, isHuman: true),
+    Player(id: 'p1', name: 'P1', stack: stack),
+  ],
+  deck: Deck.stacked(order),
+)..startHand();
 
 void _toFlop(PokerGame g) {
   while (g.round == BettingRound.preflop) {
     final p = g.currentPlayer!;
     g.applyAction(
-        g.canCheck(p) ? const GameAction.check() : const GameAction.call());
+      g.canCheck(p) ? const GameAction.check() : const GameAction.call(),
+    );
   }
 }
 
@@ -119,10 +124,16 @@ void main() {
       final known = characteristicCatalog.map((c) => c.id).toSet();
       for (final p in [...builtInProfiles, ...homeGameProfiles]) {
         for (final c in p.characteristics) {
-          expect(known, contains(c.id),
-              reason: '${p.name} carries an unknown move "${c.id}"');
-          expect(c.proficiency, inInclusiveRange(0.0, 1.0),
-              reason: '${p.name}: ${c.id} proficiency out of range');
+          expect(
+            known,
+            contains(c.id),
+            reason: '${p.name} carries an unknown move "${c.id}"',
+          );
+          expect(
+            c.proficiency,
+            inInclusiveRange(0.0, 1.0),
+            reason: '${p.name}: ${c.id} proficiency out of range',
+          );
         }
       }
     });
@@ -146,11 +157,9 @@ void main() {
     // A set of eights on K-8-3 with nothing to call: the ordinary line is to
     // bet. A trapper checks it a meaningful share of the time.
     PokerGame spot() {
-      final g = _game(_stack(
-        p0: cards('Ah Qd'),
-        p1: cards('8c 8d'),
-        flop: cards('Kh 8s 3c'),
-      ));
+      final g = _game(
+        _stack(p0: cards('Ah Qd'), p1: cards('8c 8d'), flop: cards('Kh 8s 3c')),
+      );
       _toFlop(g);
       return g;
     }
@@ -170,15 +179,20 @@ void main() {
 
       final trapper = checkRate(_pro([_c('Slow_Play_Trap', 0.9)]), g1);
       final baseline = checkRate(_pro(const []), g2);
-      expect(trapper, greaterThan(baseline + 0.2),
-          reason: 'a trapper should check monsters far more often');
+      expect(
+        trapper,
+        greaterThan(baseline + 0.2),
+        reason: 'a trapper should check monsters far more often',
+      );
     });
 
     test('still bets it sometimes — a trap is a move, not a rule', () {
       final g = spot();
       final mix = _mix(
-        ProfilePostflopPolicy(_pro([_c('Slow_Play_Trap', 0.9)]),
-            random: Random(7)),
+        ProfilePostflopPolicy(
+          _pro([_c('Slow_Play_Trap', 0.9)]),
+          random: Random(7),
+        ),
         g,
         _p(g, 'p1'),
         trials,
@@ -188,15 +202,16 @@ void main() {
 
     test('does not slow-play a marginal hand', () {
       // Third pair is not a trapping hand; the move must not fire on it.
-      final g = _game(_stack(
-        p0: cards('Ah Qd'),
-        p1: cards('9c 9d'),
-        flop: cards('Kh 8s 3c'),
-      ));
+      final g = _game(
+        _stack(p0: cards('Ah Qd'), p1: cards('9c 9d'), flop: cards('Kh 8s 3c')),
+      );
       _toFlop(g);
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Slow_Play_Trap', 1.0)]),
-          random: Random(7), triggers: observer);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Slow_Play_Trap', 1.0)]),
+        random: Random(7),
+        triggers: observer,
+      );
       for (var i = 0; i < trials; i++) {
         pol.decide(g, _p(g, 'p1'));
       }
@@ -210,12 +225,14 @@ void main() {
     /// board top pair with a good kicker is genuinely strong and *everybody*
     /// calls, which is why the spot has to be chosen this carefully.)
     PokerGame spot(double potFraction) {
-      final g = _game(_stack(
-        p0: cards('7h 6s'),
-        p1: cards('Kc 2d'),
-        flop: cards('Kh Qs Jd'),
-        turnRiver: cards('9c 5h'),
-      ));
+      final g = _game(
+        _stack(
+          p0: cards('7h 6s'),
+          p1: cards('Kc 2d'),
+          flop: cards('Kh Qs Jd'),
+          turnRiver: cards('9c 5h'),
+        ),
+      );
       _toFlop(g);
       while (g.round != BettingRound.river) {
         g.applyAction(const GameAction.check());
@@ -224,7 +241,8 @@ void main() {
       g.applyAction(const GameAction.check());
       final villain = g.currentPlayer!;
       g.applyAction(
-          GameAction.bet(villain.currentBet + (g.pot * potFraction).round()));
+        GameAction.bet(villain.currentBet + (g.pot * potFraction).round()),
+      );
       return g;
     }
 
@@ -240,29 +258,43 @@ void main() {
     }
 
     test('pays off where a disciplined pro folds', () {
-      expect(foldRate(_pro(const []), 1.0), greaterThan(0.9),
-          reason: 'the baseline should release top pair with a 2 kicker here');
-      expect(foldRate(_pro([_c('Sticky_Showdown', 0.9)]), 1.0), lessThan(0.1),
-          reason: 'a sticky player looks it up');
+      expect(
+        foldRate(_pro(const []), 1.0),
+        greaterThan(0.9),
+        reason: 'the baseline should release top pair with a 2 kicker here',
+      );
+      expect(
+        foldRate(_pro([_c('Sticky_Showdown', 0.9)]), 1.0),
+        lessThan(0.1),
+        reason: 'a sticky player looks it up',
+      );
     });
 
     test('lowers the bar without removing it', () {
       // A 3x-pot overbet is still a fold even for a station: sticky means one
       // more crying call, not an inability to ever pass.
-      expect(foldRate(_pro([_c('Sticky_Showdown', 0.9)]), 3.0),
-          greaterThan(0.9));
+      expect(
+        foldRate(_pro([_c('Sticky_Showdown', 0.9)]), 3.0),
+        greaterThan(0.9),
+      );
     });
 
     test('records only when it changes the decision', () {
       final g = spot(1.0);
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Sticky_Showdown', 0.9)]),
-          random: Random(3), triggers: observer);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Sticky_Showdown', 0.9)]),
+        random: Random(3),
+        triggers: observer,
+      );
       for (var i = 0; i < trials; i++) {
         pol.decide(g, _p(g, 'p1'));
       }
-      expect(observer.count('Sticky_Showdown'), greaterThan(0),
-          reason: 'it flipped these calls, so it should be recorded');
+      expect(
+        observer.count('Sticky_Showdown'),
+        greaterThan(0),
+        reason: 'it flipped these calls, so it should be recorded',
+      );
       expect(observer.count('Sticky_Showdown'), lessThanOrEqualTo(trials));
     });
 
@@ -288,8 +320,10 @@ void main() {
       final hero = _p(g, 'p1');
       expect(g.callAmount(hero), greaterThan(hero.stack ~/ 2));
 
-      final pol = ProfilePostflopPolicy(_pro([_c('Sticky_Showdown', 1.0)]),
-          random: Random(3));
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Sticky_Showdown', 1.0)]),
+        random: Random(3),
+      );
       var stackOffs = 0;
       for (var i = 0; i < 50; i++) {
         if (pol.decide(g, hero).type != ActionType.fold) stackOffs++;
@@ -331,15 +365,20 @@ void main() {
         for (var i = 0; i < n; i++) {
           final g = nineHanded();
           final hero = g.currentPlayer!; // first to act = under the gun
-          final a = ProfilePolicy(prof, random: Random(100 + i)).decide(g, hero);
+          final a = ProfilePolicy(
+            prof,
+            random: Random(100 + i),
+          ).decide(g, hero);
           if (a.type == ActionType.call) limps++;
         }
         return limps / n;
       }
 
-      expect(limpRate(_pro([_c('Limp_Reraise', 0.9)])),
-          greaterThan(limpRate(_pro(const []))),
-          reason: 'the limp-trap should produce early-position limps');
+      expect(
+        limpRate(_pro([_c('Limp_Reraise', 0.9)])),
+        greaterThan(limpRate(_pro(const []))),
+        reason: 'the limp-trap should produce early-position limps',
+      );
     });
   });
 
@@ -399,8 +438,11 @@ void main() {
         'Sticky_Showdown',
         'Float_And_Take_Away',
       ]) {
-        expect(observer.count(id), greaterThan(0),
-            reason: '$id never fired in 1500 hands — it is dead weight');
+        expect(
+          observer.count(id),
+          greaterThan(0),
+          reason: '$id never fired in 1500 hands — it is dead weight',
+        );
       }
       // Underbluff_Exploit needs an established read on a recreational
       // opponent, which this all-pro table never produces; it is covered by the
@@ -414,45 +456,51 @@ void main() {
     /// `FiredTrigger` ever reached the narrator, no matter how often the
     /// behavior itself fired. This is the fix for that half of the bug: they
     /// must show up in the same diagnostic the other moves already do.
-    test('the newly-wired characteristics fire in an ordinary session',
-        () async {
-      final observer = CountingTriggerObserver();
-      final movers = <PlayerProfile>[
-        _pro([_c('Positional_Warfare', 0.9)]).renamed('Positional'),
-        _pro([_c('Leverage_Pressure', 0.9)]).renamed('Leverager'),
-        _pro([_c('Soul_Read', 0.9)]).renamed('Reader'),
-        _pro([_c('Geometric_Overbet_Execution', 0.9)]).renamed('Overbetter'),
-        _pro(const []).renamed('Baseline1'),
-        _pro(const []).renamed('Baseline2'),
-      ];
-      final repo = LocalGameRepository(
-        config: TableConfig(
-          allBots: true,
-          playerCount: movers.length,
-          smallBlind: 1,
-          bigBlind: 3,
-          startingStack: 300,
-          botThinkTime: Duration.zero,
-          deckBuilder: () => Deck(random: Random(13)),
-          deciderBuilder: (i) => deciderForProfile(
-            movers[i],
-            random: Random(700 + i),
-            triggers: observer,
+    test(
+      'the newly-wired characteristics fire in an ordinary session',
+      () async {
+        final observer = CountingTriggerObserver();
+        final movers = <PlayerProfile>[
+          _pro([_c('Positional_Warfare', 0.9)]).renamed('Positional'),
+          _pro([_c('Leverage_Pressure', 0.9)]).renamed('Leverager'),
+          _pro([_c('Soul_Read', 0.9)]).renamed('Reader'),
+          _pro([_c('Geometric_Overbet_Execution', 0.9)]).renamed('Overbetter'),
+          _pro(const []).renamed('Baseline1'),
+          _pro(const []).renamed('Baseline2'),
+        ];
+        final repo = LocalGameRepository(
+          config: TableConfig(
+            allBots: true,
+            playerCount: movers.length,
+            smallBlind: 1,
+            bigBlind: 3,
+            startingStack: 300,
+            botThinkTime: Duration.zero,
+            deckBuilder: () => Deck(random: Random(13)),
+            deciderBuilder: (i) => deciderForProfile(
+              movers[i],
+              random: Random(700 + i),
+              triggers: observer,
+            ),
           ),
-        ),
-      );
-      await repo.simulate(1500);
+        );
+        await repo.simulate(1500);
 
-      for (final id in const [
-        'Positional_Warfare',
-        'Leverage_Pressure',
-        'Soul_Read',
-        'Geometric_Overbet_Execution',
-      ]) {
-        expect(observer.count(id), greaterThan(0),
-            reason: '$id never fired in 1500 hands — it is dead weight');
-      }
-    }, timeout: const Timeout(Duration(minutes: 5)));
+        for (final id in const [
+          'Positional_Warfare',
+          'Leverage_Pressure',
+          'Soul_Read',
+          'Geometric_Overbet_Execution',
+        ]) {
+          expect(
+            observer.count(id),
+            greaterThan(0),
+            reason: '$id never fired in 1500 hands — it is dead weight',
+          );
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
 
     /// Tilt moves need real tilt pressure, which needs a shared [MentalTable]
     /// across the session — `deciderBuilder` bypasses `LocalGameRepository`'s
@@ -473,12 +521,14 @@ void main() {
     /// The same worst-kicker-top-pair river spot `Sticky_Showdown` uses:
     /// disciplined pros fold it, so it isolates the tilt shift cleanly.
     PokerGame spot() {
-      final g = _game(_stack(
-        p0: cards('7h 6s'),
-        p1: cards('Kc 2d'),
-        flop: cards('Kh Qs Jd'),
-        turnRiver: cards('9c 5h'),
-      ));
+      final g = _game(
+        _stack(
+          p0: cards('7h 6s'),
+          p1: cards('Kc 2d'),
+          flop: cards('Kh Qs Jd'),
+          turnRiver: cards('9c 5h'),
+        ),
+      );
       _toFlop(g);
       while (g.round != BettingRound.river) {
         g.applyAction(const GameAction.check());
@@ -493,23 +543,35 @@ void main() {
     test('Tilt_Chase pays off a hand a baseline pro folds, while tilted', () {
       final g = spot();
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Tilt_Chase', 0.9)]),
-          random: Random(3), triggers: observer, mental: tilted);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Tilt_Chase', 0.9)]),
+        random: Random(3),
+        triggers: observer,
+        mental: tilted,
+      );
       final mix = _mix(pol, g, _p(g, 'p1'), trials);
-      expect((mix[ActionType.fold] ?? 0) / trials, lessThan(0.5),
-          reason: 'a chaser calls this down to prove a point while tilted');
-      expect(observer.count('Tilt_Chase'), greaterThan(0),
-          reason: 'it flipped these calls, so it should be recorded');
+      expect(
+        (mix[ActionType.fold] ?? 0) / trials,
+        lessThan(0.5),
+        reason: 'a chaser calls this down to prove a point while tilted',
+      );
+      expect(
+        observer.count('Tilt_Chase'),
+        greaterThan(0),
+        reason: 'it flipped these calls, so it should be recorded',
+      );
     });
 
     test('Tilt_Shutdown folds more than baseline, while tilted', () {
       // A cheap enough river bet that a baseline pro still calls.
-      final g = _game(_stack(
-        p0: cards('7h 6s'),
-        p1: cards('Kc 2d'),
-        flop: cards('Kh Qs Jd'),
-        turnRiver: cards('9c 5h'),
-      ));
+      final g = _game(
+        _stack(
+          p0: cards('7h 6s'),
+          p1: cards('Kc 2d'),
+          flop: cards('Kh Qs Jd'),
+          turnRiver: cards('9c 5h'),
+        ),
+      );
       _toFlop(g);
       while (g.round != BettingRound.river) {
         g.applyAction(const GameAction.check());
@@ -520,47 +582,66 @@ void main() {
       g.applyAction(GameAction.bet(villain.currentBet + (g.pot * 0.4).round()));
 
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Tilt_Shutdown', 0.9)]),
-          random: Random(3), triggers: observer, mental: tilted);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Tilt_Shutdown', 0.9)]),
+        random: Random(3),
+        triggers: observer,
+        mental: tilted,
+      );
       final mix = _mix(pol, g, _p(g, 'p1'), trials);
       final baselineMix = _mix(
-          ProfilePostflopPolicy(_pro(const []), random: Random(3)),
-          g,
-          _p(g, 'p1'),
-          trials);
-      expect((mix[ActionType.fold] ?? 0) / trials,
-          greaterThan((baselineMix[ActionType.fold] ?? 0) / trials),
-          reason: 'a shut-down player folds more than baseline here');
-      expect(observer.count('Tilt_Shutdown'), greaterThan(0),
-          reason: 'it flipped these calls, so it should be recorded');
+        ProfilePostflopPolicy(_pro(const []), random: Random(3)),
+        g,
+        _p(g, 'p1'),
+        trials,
+      );
+      expect(
+        (mix[ActionType.fold] ?? 0) / trials,
+        greaterThan((baselineMix[ActionType.fold] ?? 0) / trials),
+        reason: 'a shut-down player folds more than baseline here',
+      );
+      expect(
+        observer.count('Tilt_Shutdown'),
+        greaterThan(0),
+        reason: 'it flipped these calls, so it should be recorded',
+      );
     });
 
     test('Tilt_Blowup bluffs more than baseline, while tilted', () {
       // A dry board, checked to the hero with nothing — a pure bluff-or-check
       // spot, so any extra betting frequency is the blow-up talking.
-      final g = _game(_stack(
-        p0: cards('7h 6s'),
-        p1: cards('2c 3d'),
-        flop: cards('Kh 8s 4d'),
-      ));
+      final g = _game(
+        _stack(p0: cards('7h 6s'), p1: cards('2c 3d'), flop: cards('Kh 8s 4d')),
+      );
       _toFlop(g);
       g.applyAction(const GameAction.check()); // p0 checks to p1
 
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Tilt_Blowup', 0.9)]),
-          random: Random(5), triggers: observer, mental: tilted);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Tilt_Blowup', 0.9)]),
+        random: Random(5),
+        triggers: observer,
+        mental: tilted,
+      );
       final mix = _mix(pol, g, _p(g, 'p1'), trials);
       final baselineMix = _mix(
-          ProfilePostflopPolicy(_pro(const []), random: Random(5)),
-          g,
-          _p(g, 'p1'),
-          trials);
+        ProfilePostflopPolicy(_pro(const []), random: Random(5)),
+        g,
+        _p(g, 'p1'),
+        trials,
+      );
       final betRate = (mix[ActionType.bet] ?? 0) / trials;
       final baselineBetRate = (baselineMix[ActionType.bet] ?? 0) / trials;
-      expect(betRate, greaterThan(baselineBetRate),
-          reason: 'a blow-up bluffs pots it has no business firing at');
-      expect(observer.count('Tilt_Blowup'), greaterThan(0),
-          reason: 'it produced extra bluffs, so it should be recorded');
+      expect(
+        betRate,
+        greaterThan(baselineBetRate),
+        reason: 'a blow-up bluffs pots it has no business firing at',
+      );
+      expect(
+        observer.count('Tilt_Blowup'),
+        greaterThan(0),
+        reason: 'it produced extra bluffs, so it should be recorded',
+      );
     });
   });
 }

@@ -50,19 +50,18 @@ Future<void> _pump(WidgetTester tester, List<TournamentResult> results) async {
 }
 
 void main() {
-  testWidgets('shows a message when no tournament has finished yet',
-      (tester) async {
+  testWidgets('shows a message when no tournament has finished yet', (
+    tester,
+  ) async {
     await _pump(tester, []);
     expect(find.textContaining('No tournaments finished'), findsOneWidget);
   });
 
-  testWidgets('lists the player and every personality who has played',
-      (tester) async {
+  testWidgets('lists the player and every personality who has played', (
+    tester,
+  ) async {
     await _pump(tester, [
-      _event([
-        ('human', 'You', 2, 300, true),
-        ('P1', 'Al Pro', 1, 900, false),
-      ]),
+      _event([('human', 'You', 2, 300, true), ('P1', 'Al Pro', 1, 900, false)]),
     ]);
     expect(find.text('You'), findsOneWidget);
     expect(find.text('Al Pro'), findsOneWidget);

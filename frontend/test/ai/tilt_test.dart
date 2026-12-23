@@ -19,31 +19,30 @@ PlayerProfile _profile({
   required double tiltResistance,
   List<PlayerCharacteristic> chars = const [],
   double skill = 1.0,
-}) =>
-    PlayerProfile(
-      id: 'T1',
-      name: 'Subject',
-      archetype: 'Test',
-      skill: skill,
-      strategicBaseline: const StrategicBaseline(
-        vpipTarget: 0.26,
-        pfrTarget: 0.20,
-        threeBetFrequency: 0.08,
-        gtoAdherenceWeight: 0.9,
-      ),
-      behavioralModifiers: BehavioralModifiers(
-        tiltResistance: tiltResistance,
-        exploitativeWeight: 0.3,
-        riskPremiumCoefficient: 1.0,
-        weightOnOpponentHistory: 0.5,
-      ),
-      generalTraits: const GeneralTraits(
-        positionAwareness: 0.9,
-        potOdds: 0.9,
-        impliedOdds: 0.85,
-      ),
-      characteristics: chars,
-    );
+}) => PlayerProfile(
+  id: 'T1',
+  name: 'Subject',
+  archetype: 'Test',
+  skill: skill,
+  strategicBaseline: const StrategicBaseline(
+    vpipTarget: 0.26,
+    pfrTarget: 0.20,
+    threeBetFrequency: 0.08,
+    gtoAdherenceWeight: 0.9,
+  ),
+  behavioralModifiers: BehavioralModifiers(
+    tiltResistance: tiltResistance,
+    exploitativeWeight: 0.3,
+    riskPremiumCoefficient: 1.0,
+    weightOnOpponentHistory: 0.5,
+  ),
+  generalTraits: const GeneralTraits(
+    positionAwareness: 0.9,
+    potOdds: 0.9,
+    impliedOdds: 0.85,
+  ),
+  characteristics: chars,
+);
 
 PlayerCharacteristic _c(String id, double p) =>
     PlayerCharacteristic(id: id, proficiency: p);
@@ -91,17 +90,25 @@ void main() {
     test('a big loss rattles a player; a small one does not', () {
       final rec = _profile(tiltResistance: 0.4);
       expect(_afterLosses(profile: rec, hands: 1, lossBb: 3).tiltPressure, 0);
-      expect(_afterLosses(profile: rec, hands: 1, lossBb: 60).tiltPressure,
-          greaterThan(0));
+      expect(
+        _afterLosses(profile: rec, hands: 1, lossBb: 60).tiltPressure,
+        greaterThan(0),
+      );
     });
 
     test('tilt_resistance is what decides who tilts', () {
       // The field that has been authored on all 184 profiles and read by
       // nothing until now.
       final rec = _afterLosses(
-          profile: _profile(tiltResistance: 0.35), hands: 3, lossBb: 60);
+        profile: _profile(tiltResistance: 0.35),
+        hands: 3,
+        lossBb: 60,
+      );
       final pro = _afterLosses(
-          profile: _profile(tiltResistance: 0.99), hands: 3, lossBb: 60);
+        profile: _profile(tiltResistance: 0.99),
+        hands: 3,
+        lossBb: 60,
+      );
       expect(rec.isTilted, isTrue, reason: 'a rec steams');
       expect(pro.isTilted, isFalse, reason: 'an ice-cold pro does not');
       expect(rec.tiltPressure, greaterThan(pro.tiltPressure * 5));
@@ -114,14 +121,22 @@ void main() {
       expect(s.isTilted, isTrue);
       for (var i = 0; i < 12; i++) {
         s = model.afterResult(
-            state: s, profile: profile, net: 0, bigBlind: 100, enteredPot: false);
+          state: s,
+          profile: profile,
+          net: 0,
+          bigBlind: 100,
+          enteredPot: false,
+        );
       }
       expect(s.isTilted, isFalse, reason: 'nobody stays on tilt forever');
     });
 
     test('it is bounded, however bad the run', () {
       final s = _afterLosses(
-          profile: _profile(tiltResistance: 0.1), hands: 60, lossBb: 400);
+        profile: _profile(tiltResistance: 0.1),
+        hands: 60,
+        lossBb: 400,
+      );
       expect(s.tiltPressure, lessThanOrEqualTo(1.0));
     });
 
@@ -131,14 +146,23 @@ void main() {
       var s = const MentalState();
       for (var i = 0; i < 20; i++) {
         s = model.afterResult(
-            state: s, profile: profile, net: -100, bigBlind: 100,
-            enteredPot: false);
+          state: s,
+          profile: profile,
+          net: -100,
+          bigBlind: 100,
+          enteredPot: false,
+        );
       }
       expect(s.handsSinceVpip, 20);
       expect(MentalModel.boredom(s), greaterThan(0));
 
       s = model.afterResult(
-          state: s, profile: profile, net: 0, bigBlind: 100, enteredPot: true);
+        state: s,
+        profile: profile,
+        net: 0,
+        bigBlind: 100,
+        enteredPot: true,
+      );
       expect(s.handsSinceVpip, 0);
       expect(MentalModel.boredom(s), 0);
     });
@@ -248,22 +272,34 @@ void main() {
       final calm = measure(p, null, opened: true);
       final mad = measure(p, tilted, opened: true);
       expect(mad.enter, greaterThan(calm.enter), reason: 'more hands');
-      expect(mad.enter - mad.raise, greaterThan(calm.enter - calm.raise),
-          reason: 'and the extra ones are calls, not raises');
+      expect(
+        mad.enter - mad.raise,
+        greaterThan(calm.enter - calm.raise),
+        reason: 'and the extra ones are calls, not raises',
+      );
     });
 
     test('a shutdown plays fewer hands — tilt is not always aggression', () {
-      final p = _profile(tiltResistance: 0.3, chars: [_c('Tilt_Shutdown', 0.9)]);
+      final p = _profile(
+        tiltResistance: 0.3,
+        chars: [_c('Tilt_Shutdown', 0.9)],
+      );
       expect(measure(p, tilted).enter, lessThan(measure(p, null).enter));
     });
 
     test('a blow-up and a chaser are told apart by *how* they widen', () {
-      final blowup =
-          _profile(tiltResistance: 0.3, chars: [_c('Tilt_Blowup', 0.9)]);
-      final chaser =
-          _profile(tiltResistance: 0.3, chars: [_c('Tilt_Chase', 0.9)]);
-      expect(measure(blowup, tilted).raise,
-          greaterThan(measure(chaser, tilted).raise));
+      final blowup = _profile(
+        tiltResistance: 0.3,
+        chars: [_c('Tilt_Blowup', 0.9)],
+      );
+      final chaser = _profile(
+        tiltResistance: 0.3,
+        chars: [_c('Tilt_Chase', 0.9)],
+      );
+      expect(
+        measure(blowup, tilted).raise,
+        greaterThan(measure(chaser, tilted).raise),
+      );
     });
 
     test('a profile with no tilt style plays exactly as before', () {
@@ -286,9 +322,15 @@ void main() {
         const n = 120;
         for (var i = 0; i < n; i++) {
           final placed = <int, Card>{
-            0: card('7h'), 2: card('6s'), 1: card('Kc'), 3: card('2d'),
-            5: card('Kh'), 6: card('Qs'), 7: card('Jd'),
-            9: card('9c'), 11: card('5h'),
+            0: card('7h'),
+            2: card('6s'),
+            1: card('Kc'),
+            3: card('2d'),
+            5: card('Kh'),
+            6: card('Qs'),
+            7: card('Jd'),
+            9: card('9c'),
+            11: card('5h'),
           };
           final used = placed.values.toSet();
           final rest = [
@@ -307,9 +349,11 @@ void main() {
           )..startHand();
           while (g.round == BettingRound.preflop) {
             final p = g.currentPlayer!;
-            g.applyAction(g.canCheck(p)
-                ? const GameAction.check()
-                : const GameAction.call());
+            g.applyAction(
+              g.canCheck(p)
+                  ? const GameAction.check()
+                  : const GameAction.call(),
+            );
           }
           while (g.round != BettingRound.river) {
             g.applyAction(const GameAction.check());
@@ -318,18 +362,24 @@ void main() {
           g.applyAction(const GameAction.check());
           final villain = g.currentPlayer!;
           g.applyAction(
-              GameAction.bet(villain.currentBet + (g.pot * 1.0).round()));
+            GameAction.bet(villain.currentBet + (g.pot * 1.0).round()),
+          );
           final hero = g.players.firstWhere((x) => x.id == 'p1');
-          final a = AmateurPolicy(rec, random: Random(9 + i), mental: mood)
-              .decide(g, hero);
+          final a = AmateurPolicy(
+            rec,
+            random: Random(9 + i),
+            mental: mood,
+          ).decide(g, hero);
           if (a.type == ActionType.fold) folds++;
         }
         return folds / n;
       }
 
-      expect(foldRate(_FixedMood(const MentalState(tiltPressure: 0.8))),
-          lessThan(foldRate(null)),
-          reason: 'they call to prove a point');
+      expect(
+        foldRate(_FixedMood(const MentalState(tiltPressure: 0.8))),
+        lessThan(foldRate(null)),
+        reason: 'they call to prove a point',
+      );
     });
   });
 }

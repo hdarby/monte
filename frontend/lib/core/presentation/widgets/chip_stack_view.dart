@@ -25,7 +25,10 @@ const _chipColors = <int, ({Color body, Color? spot})>{
   100000: (body: Color(0xFF1565C0), spot: Color(0xFFFDD835)), // blue / yellow
   250000: (body: Color(0xFFD7CCA3), spot: Color(0xFF8C6A3F)), // beige / bronze
   500000: (body: Color(0xFF1A1A1A), spot: Color(0xFFD32F2F)), // black / red
-  1000000: (body: Color(0xFFEF6C00), spot: Color(0xFFFDD835)), // orange / yellow
+  1000000: (
+    body: Color(0xFFEF6C00),
+    spot: Color(0xFFFDD835),
+  ), // orange / yellow
   5000000: (body: Color(0xFF9E9E9E), spot: Color(0xFF6A1B9A)), // gray / purple
 };
 
@@ -168,8 +171,10 @@ class _ChipStackViewState extends State<ChipStackView> {
     // to a column fits every one of them inside seven columns; eight to a
     // column overflowed thirty of them.
     final pitch = ChipStackView.chipsPerColumn > 1
-        ? ((maxHeight - chipHeight) / (ChipStackView.chipsPerColumn - 1))
-            .clamp(0.5, chipHeight)
+        ? ((maxHeight - chipHeight) / (ChipStackView.chipsPerColumn - 1)).clamp(
+            0.5,
+            chipHeight,
+          )
         : chipHeight;
 
     final drawn = <ChipColumn>[];

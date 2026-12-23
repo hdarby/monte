@@ -60,7 +60,11 @@ void main() {
 /// Tap its "Cancel" (an [OutlinedButton]) to drop onto the table.
 Future<void> _dismissStartupSettings(WidgetTester tester) async {
   final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
-  expect(cancel, findsOneWidget, reason: 'boot should open the Settings screen');
+  expect(
+    cancel,
+    findsOneWidget,
+    reason: 'boot should open the Settings screen',
+  );
   await tester.tap(cancel);
   await tester.pumpAndSettle(const Duration(seconds: 1));
 }

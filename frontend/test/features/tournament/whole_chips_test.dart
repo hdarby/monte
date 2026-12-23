@@ -23,9 +23,13 @@ void main() {
           ante: level.ante,
         );
         for (final p in c.state.players.values) {
-          expect(p.chips % unit, 0,
-              reason: 'seed $seed: ${p.name} has ${p.chips}, not a multiple '
-                  'of the $unit chip');
+          expect(
+            p.chips % unit,
+            0,
+            reason:
+                'seed $seed: ${p.name} has ${p.chips}, not a multiple '
+                'of the $unit chip',
+          );
         }
       };
       c.runToCompletion();
@@ -46,9 +50,13 @@ void main() {
       );
       c.onRound = () {
         for (final p in c.state.players.values) {
-          expect(p.chips % base, 0,
-              reason: 'seed $seed: ${p.name} has ${p.chips}, '
-                  'not a whole $base chip');
+          expect(
+            p.chips % base,
+            0,
+            reason:
+                'seed $seed: ${p.name} has ${p.chips}, '
+                'not a whole $base chip',
+          );
         }
       };
       c.runToCompletion();

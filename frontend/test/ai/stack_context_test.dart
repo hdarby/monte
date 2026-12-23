@@ -11,14 +11,13 @@ StackContext _ctx({
   required int pot,
   int bigBlind = 200,
   int streetsRemaining = 2,
-}) =>
-    StackContext(
-      effectiveStart: effectiveStart,
-      behind: behind,
-      pot: pot,
-      bigBlind: bigBlind,
-      streetsRemaining: streetsRemaining,
-    );
+}) => StackContext(
+  effectiveStart: effectiveStart,
+  behind: behind,
+  pot: pot,
+  bigBlind: bigBlind,
+  streetsRemaining: streetsRemaining,
+);
 
 void main() {
   group('regimes', () {
@@ -45,8 +44,11 @@ void main() {
       // Same player, same hand: 300 BB to start, but 200 BB already committed.
       final early = _ctx(effectiveStart: 60000, behind: 60000, pot: 600);
       final late = _ctx(effectiveStart: 60000, behind: 20000, pot: 80000);
-      expect(early.depthBb, late.depthBb,
-          reason: 'how deep the game is cannot change mid-hand');
+      expect(
+        early.depthBb,
+        late.depthBb,
+        reason: 'how deep the game is cannot change mid-hand',
+      );
       expect(late.regime, StackRegime.veryDeep);
     });
 
@@ -87,8 +89,11 @@ void main() {
           const pot = 1000;
           final behind = (spr * pot).round();
           final c = _ctx(
-              effectiveStart: behind, behind: behind, pot: pot,
-              streetsRemaining: n);
+            effectiveStart: behind,
+            behind: behind,
+            pot: pot,
+            streetsRemaining: n,
+          );
           final f = c.geometricFraction();
           var p = pot.toDouble();
           var left = behind.toDouble();
@@ -97,8 +102,11 @@ void main() {
             left -= bet;
             p += 2 * bet;
           }
-          expect(left, closeTo(0, pot * 0.02),
-              reason: 'spr $spr over $n streets did not land on a stack-off');
+          expect(
+            left,
+            closeTo(0, pot * 0.02),
+            reason: 'spr $spr over $n streets did not land on a stack-off',
+          );
         }
       }
     });
@@ -106,13 +114,21 @@ void main() {
     test('deep, a stack-off demands an absurd size — which is the lesson', () {
       // 300 BB deep in a small pot: you cannot get stacks in without overbetting
       // wildly, so one pair simply must not try.
-      final deep = _ctx(effectiveStart: 60000, behind: 60000, pot: 1500,
-          streetsRemaining: 3);
+      final deep = _ctx(
+        effectiveStart: 60000,
+        behind: 60000,
+        pot: 1500,
+        streetsRemaining: 3,
+      );
       expect(deep.geometricFraction(), greaterThan(1.5));
 
       // At a normal SPR it is an ordinary half-pot-ish bet.
-      final normal = _ctx(effectiveStart: 4000, behind: 4000, pot: 1000,
-          streetsRemaining: 3);
+      final normal = _ctx(
+        effectiveStart: 4000,
+        behind: 4000,
+        pot: 1000,
+        streetsRemaining: 3,
+      );
       expect(normal.geometricFraction(), closeTo(0.54, 0.1));
     });
   });
@@ -129,15 +145,22 @@ void main() {
     });
 
     test('is smaller than the stack-off size whenever one is possible', () {
-      final c = _ctx(effectiveStart: 60000, behind: 60000, pot: 1500,
-          streetsRemaining: 2);
+      final c = _ctx(
+        effectiveStart: 60000,
+        behind: 60000,
+        pot: 1500,
+        streetsRemaining: 2,
+      );
       expect(c.potControlFraction(8), lessThan(c.geometricFraction()));
     });
 
     test('goes to zero when the pot is already too big to control', () {
       final c = _ctx(effectiveStart: 60000, behind: 3000, pot: 20000);
-      expect(c.potControlFraction(8), 0.0,
-          reason: 'no bet keeps the SPR high here — check instead');
+      expect(
+        c.potControlFraction(8),
+        0.0,
+        reason: 'no bet keeps the SPR high here — check instead',
+      );
     });
   });
 }

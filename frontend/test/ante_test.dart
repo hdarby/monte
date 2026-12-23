@@ -31,7 +31,8 @@ List<Card> _order({
   return [for (var k = 0; k < 52; k++) placed[k] ?? rest[i++]];
 }
 
-PokerGame _hu(int ante, {Deck? deck, int p0 = 1000, int p1 = 1000}) => PokerGame(
+PokerGame _hu(int ante, {Deck? deck, int p0 = 1000, int p1 = 1000}) =>
+    PokerGame(
       players: [
         Player(id: 'p0', name: 'P0', stack: p0),
         Player(id: 'p1', name: 'P1', stack: p1),
@@ -57,7 +58,8 @@ void main() {
     });
 
     test('a short big blind goes all-in on the ante for what it can', () {
-      final g = _hu(20, p1: 25)..startHand(); // BB has 25: posts 20 blind, 5 ante
+      final g = _hu(20, p1: 25)
+        ..startHand(); // BB has 25: posts 20 blind, 5 ante
       expect(g.players[1].isAllIn, isTrue);
       expect(g.players[1].stack, 0);
       expect(g.pot, 10 + 20 + 5); // sb + bb + partial ante
@@ -66,15 +68,19 @@ void main() {
     test('the ante is won by the best hand, not returned to the big blind', () {
       // p0 makes quad aces; both check/call to showdown. If the ante were mis-
       // handled as a solo layer it would come back to the BB (p1) instead.
-      final deck = Deck.stacked(_order(
-        p0: cards('As Ac'),
-        p1: cards('2h 3d'),
-        board: cards('Ah Ad Kc 5s 7d'),
-      ));
+      final deck = Deck.stacked(
+        _order(
+          p0: cards('As Ac'),
+          p1: cards('2h 3d'),
+          board: cards('Ah Ad Kc 5s 7d'),
+        ),
+      );
       final g = _hu(20, deck: deck)..startHand();
       while (!g.isHandOver) {
         final p = g.currentPlayer!;
-        g.applyAction(g.canCheck(p) ? const GameAction.check() : const GameAction.call());
+        g.applyAction(
+          g.canCheck(p) ? const GameAction.check() : const GameAction.call(),
+        );
       }
       // Pot was 20 + 20 + 20 ante = 60, all to p0.
       expect(g.players[0].stack, 1000 - 20 + 60); // 1040

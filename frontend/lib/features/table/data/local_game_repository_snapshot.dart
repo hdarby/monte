@@ -28,7 +28,8 @@ extension LocalGameRepositorySnapshot on LocalGameRepository {
     turnDuration: _clock.baseDuration,
     turnClockPaused: _turnClockPaused,
     isBombPotHand: _isBombPotHand,
-    canDeclareStraddle: config.variants.straddle.enabled &&
+    canDeclareStraddle:
+        config.variants.straddle.enabled &&
         !config.allBots &&
         _game!.prospectiveStraddleSeatId ==
             _game!.players.where((p) => p.isHuman).firstOrNull?.id,
@@ -44,7 +45,8 @@ extension LocalGameRepositorySnapshot on LocalGameRepository {
         for (final p in _game!.players)
           if (_standUp!.onHook.contains(_identityOf(p.id))) p.id,
     },
-    canRabbitHunt: config.allowRabbitHunt && !config.allBots && !_game!.isHandOver,
+    canRabbitHunt:
+        config.allowRabbitHunt && !config.allBots && !_game!.isHandOver,
     rabbitHuntConsented: _rabbitHuntConsent,
     rabbitHuntBoard: _rabbitHuntBoard,
   );

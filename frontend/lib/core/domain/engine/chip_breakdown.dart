@@ -70,11 +70,13 @@ class ChipBreakdown {
       final d = desc[i];
       if (remaining < d) continue;
       // Last column when we've run out of room, or nothing smaller can be paid.
-      final isLast = columns.length == maxColumns - 1 ||
+      final isLast =
+          columns.length == maxColumns - 1 ||
           !desc.skip(i + 1).any((x) => x <= remaining - d);
       final keep = columns.isEmpty ? 0.33 : 0.75;
-      final count =
-          isLast ? remaining ~/ d : (remaining * keep ~/ d).clamp(1, remaining ~/ d);
+      final count = isLast
+          ? remaining ~/ d
+          : (remaining * keep ~/ d).clamp(1, remaining ~/ d);
       remaining -= count * d;
       columns.add(ChipColumn(denomination: d, count: count));
       if (isLast) break;
@@ -83,9 +85,7 @@ class ChipBreakdown {
     if (columns.isEmpty) {
       // Amount is smaller than the smallest chip in play: show a single chip so
       // a short stack never renders as nothing at all.
-      return ChipBreakdown([
-        ChipColumn(denomination: usable.first, count: 1),
-      ]);
+      return ChipBreakdown([ChipColumn(denomination: usable.first, count: 1)]);
     }
 
     // Any unrepresented remainder is folded into the smallest kept column, so
@@ -94,10 +94,7 @@ class ChipBreakdown {
       final last = columns.removeLast();
       final extra = (remaining / last.denomination).ceil();
       columns.add(
-        ChipColumn(
-          denomination: last.denomination,
-          count: last.count + extra,
-        ),
+        ChipColumn(denomination: last.denomination, count: last.count + extra),
       );
     }
     return ChipBreakdown(columns);

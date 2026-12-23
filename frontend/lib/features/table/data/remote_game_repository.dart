@@ -87,7 +87,8 @@ class RemoteGameRepository extends GameRepository {
   void resumeTurnClock() => throw UnimplementedError();
 
   @override
-  void declareStraddleNextHand(bool wantsStraddle) => throw UnimplementedError();
+  void declareStraddleNextHand(bool wantsStraddle) =>
+      throw UnimplementedError();
 
   @override
   void forceBombPotNextHand() => throw UnimplementedError();

@@ -232,7 +232,10 @@ class GameVariantSettings {
   /// decide whether to show variant-related UI (the straddle checkbox, the
   /// bomb-pot button) at all.
   bool get anyEnabled =>
-      bombPot.enabled || straddle.enabled || sevenDeuce.enabled || standUp.enabled;
+      bombPot.enabled ||
+      straddle.enabled ||
+      sevenDeuce.enabled ||
+      standUp.enabled;
 
   GameVariantSettings copyWith({
     BombPotSettings? bombPot,

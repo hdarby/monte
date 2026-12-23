@@ -49,23 +49,28 @@ void main() {
       expect(settings.botType, BotType.personality);
     });
 
-    test('defaults play pace to normal and round-trips a chosen pace', () async {
-      SharedPreferences.setMockInitialValues({});
-      final repo = SharedPrefsSettingsRepository();
-      expect((await repo.load()).playPace, PlayPace.normal);
+    test(
+      'defaults play pace to normal and round-trips a chosen pace',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final repo = SharedPrefsSettingsRepository();
+        expect((await repo.load()).playPace, PlayPace.normal);
 
-      await repo.save(const GameSettings(playPace: PlayPace.study));
-      expect((await repo.load()).playPace, PlayPace.study);
-    });
+        await repo.save(const GameSettings(playPace: PlayPace.study));
+        expect((await repo.load()).playPace, PlayPace.study);
+      },
+    );
 
-    test('play pace falls back to normal on an unrecognized stored value',
-        () async {
-      SharedPreferences.setMockInitialValues({'play_pace': 'bogus'});
-      expect(
-        (await SharedPrefsSettingsRepository().load()).playPace,
-        PlayPace.normal,
-      );
-    });
+    test(
+      'play pace falls back to normal on an unrecognized stored value',
+      () async {
+        SharedPreferences.setMockInitialValues({'play_pace': 'bogus'});
+        expect(
+          (await SharedPrefsSettingsRepository().load()).playPace,
+          PlayPace.normal,
+        );
+      },
+    );
 
     test('load clamps an out-of-range player count', () async {
       SharedPreferences.setMockInitialValues({'player_count': 99});
@@ -85,11 +90,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final repo = SharedPrefsSettingsRepository();
       await repo.save(
-        const GameSettings(
-          smallBlind: 25,
-          bigBlind: 50,
-          startingStack: 5000,
-        ),
+        const GameSettings(smallBlind: 25, bigBlind: 50, startingStack: 5000),
       );
       final loaded = await repo.load();
       expect(loaded.smallBlind, 25);
@@ -97,20 +98,29 @@ void main() {
       expect(loaded.startingStack, 5000);
     });
 
-    test('round-trips a per-seat lineup incl. a custom bot and a pro', () async {
-      SharedPreferences.setMockInitialValues({});
-      final repo = SharedPrefsSettingsRepository();
-      final specs = [
-        const BotSpec(brain: BotType.personality, style: PersonalityArchetype.nit),
-        const BotSpec(brain: BotType.mcts, style: PersonalityArchetype.maniac),
-        BotSpec(profile: builtInProfiles.first),
-      ];
-      await repo.save(GameSettings(seatBots: specs));
-      final loaded = await repo.load();
-      expect(loaded.seatBots, specs);
-      expect(loaded.seatBots[2].isProfile, isTrue);
-      expect(loaded.seatBots[2].profile!.id, builtInProfiles.first.id);
-    });
+    test(
+      'round-trips a per-seat lineup incl. a custom bot and a pro',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final repo = SharedPrefsSettingsRepository();
+        final specs = [
+          const BotSpec(
+            brain: BotType.personality,
+            style: PersonalityArchetype.nit,
+          ),
+          const BotSpec(
+            brain: BotType.mcts,
+            style: PersonalityArchetype.maniac,
+          ),
+          BotSpec(profile: builtInProfiles.first),
+        ];
+        await repo.save(GameSettings(seatBots: specs));
+        final loaded = await repo.load();
+        expect(loaded.seatBots, specs);
+        expect(loaded.seatBots[2].isProfile, isTrue);
+        expect(loaded.seatBots[2].profile!.id, builtInProfiles.first.id);
+      },
+    );
 
     test('defaults the per-seat lineup to empty when unset', () async {
       SharedPreferences.setMockInitialValues({});

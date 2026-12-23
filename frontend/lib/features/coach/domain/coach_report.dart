@@ -46,9 +46,13 @@ class ActionEv {
     CoachAction.check => const GameAction.check(),
     CoachAction.call => const GameAction.call(),
     CoachAction.bet =>
-      sizingTag == 'all-in' ? const GameAction.allIn() : GameAction.bet(toAmount!),
+      sizingTag == 'all-in'
+          ? const GameAction.allIn()
+          : GameAction.bet(toAmount!),
     CoachAction.raise =>
-      sizingTag == 'all-in' ? const GameAction.allIn() : GameAction.raise(toAmount!),
+      sizingTag == 'all-in'
+          ? const GameAction.allIn()
+          : GameAction.raise(toAmount!),
   };
 }
 

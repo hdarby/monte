@@ -148,10 +148,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     return fallback;
   }
 
-  int get _entrants => _builder.entrantsFor(
-    fieldSize: _fieldSize,
-    selectedCount: _selected.length,
-  );
+  int get _entrants => _builder.entrantsFor(fieldSize: _fieldSize);
 
   /// Seats per table: the explicit choice, or the field-derived default.
   ///
@@ -436,8 +433,10 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       const LobbyLabel('Players'),
       const Spacer(),
       Text(
-        '${_selected.length} added · '
-        '${_entrants - 1 - _selected.length} auto-filled',
+        _selected.length > _entrants - 1
+            ? '${_selected.length} added · ${_entrants - 1} drawn at random'
+            : '${_selected.length} added · '
+                  '${_entrants - 1 - _selected.length} auto-filled',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       TextButton(

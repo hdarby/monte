@@ -39,7 +39,11 @@ void main() {
       expect(main.levels[2].ante, 0);
       expect(main.levels[3].ante, greaterThan(0));
       for (final l in main.levels.skip(3)) {
-        expect(l.ante, greaterThan(0), reason: 'level ${l.level} lost its ante');
+        expect(
+          l.ante,
+          greaterThan(0),
+          reason: 'level ${l.level} lost its ante',
+        );
       }
     });
 

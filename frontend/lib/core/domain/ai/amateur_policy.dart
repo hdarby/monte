@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:monte/core/domain/ai/amateur_quirks.dart';
+import 'package:monte/core/domain/ai/draw_read.dart';
 import 'package:monte/core/domain/ai/background_quality.dart';
 import 'package:monte/core/domain/ai/barrel_read.dart' as barrel;
 import 'package:monte/core/domain/ai/hand_range.dart';
@@ -45,17 +47,18 @@ class AmateurPolicy implements DecisionPolicy {
     this.mental,
     this._tableCountProvider,
   }) : _random = random ?? Random(),
-      _k = (1.0 - profile.skill).clamp(0.0, 1.0),
-      _loose = ((profile.strategicBaseline.vpipTarget - 0.24) / 0.30).clamp(
-        0.0,
-        1.0,
-      ),
-      _tight = ((0.24 - profile.strategicBaseline.vpipTarget) / 0.14).clamp(
-        0.0,
-        1.0,
-      ),
-      _rangesByType =
-          ByGameType((t) => ranges ?? _leakyRanges(profile, gameType: t));
+       _k = (1.0 - profile.skill).clamp(0.0, 1.0),
+       _loose = ((profile.strategicBaseline.vpipTarget - 0.24) / 0.30).clamp(
+         0.0,
+         1.0,
+       ),
+       _tight = ((0.24 - profile.strategicBaseline.vpipTarget) / 0.14).clamp(
+         0.0,
+         1.0,
+       ),
+       _rangesByType = ByGameType(
+         (t) => ranges ?? _leakyRanges(profile, gameType: t),
+       );
 
   final PlayerProfile profile;
   final Random _random;
@@ -75,6 +78,15 @@ class AmateurPolicy implements DecisionPolicy {
 
   final ByGameType<PreflopRanges> _rangesByType;
 
+  /// The particular ways *this* amateur plays badly: how they chase draws,
+  /// whether they can lay down an overpair, what their bet sizes give away.
+  late final AmateurQuirks _quirks = AmateurQuirks.of(
+    profile,
+    incompetence: _k,
+    loose: _loose,
+    tight: _tight,
+  );
+
   /// How rattled each seat is (see [MentalReads]). Null = nobody tilts.
   final MentalReads? mental;
 
@@ -86,10 +98,12 @@ class AmateurPolicy implements DecisionPolicy {
   /// from `ProfilePolicy` so amateurs stay believable rather than insane).
   /// Amateurs re-raise/4-bet only genuine premiums (top ~1.2%) — recreational
   /// players rarely put in a third bet, so this keeps preflop aggression low.
-  static final ByGameType<double> _vs3betCall =
-      ByGameType((t) => PreflopRanges.thresholdForFraction(0.055, gameType: t));
-  static final ByGameType<double> _stackOff =
-      ByGameType((t) => PreflopRanges.thresholdForFraction(0.012, gameType: t));
+  static final ByGameType<double> _vs3betCall = ByGameType(
+    (t) => PreflopRanges.thresholdForFraction(0.055, gameType: t),
+  );
+  static final ByGameType<double> _stackOff = ByGameType(
+    (t) => PreflopRanges.thresholdForFraction(0.012, gameType: t),
+  );
 
   /// The profile's preflop targets widened by its leaks: loose players enter
   /// wider (`vpip`), everyone under-raises (passive VPIP≫PFR gap → limps) and
@@ -144,13 +158,19 @@ class AmateurPolicy implements DecisionPolicy {
     required double sizeScale,
     required bool onFlop,
     required bool strongMade,
+    required double strength,
   }) {
     const base = 0.55;
-    final spread = _gaussian() * 0.14; // averages around base, wanders both ways
-    final potSlam = (onFlop && strongMade && sizeScale > 1.1 && _random.nextDouble() < 0.45)
+    final spread =
+        _gaussian() * 0.14; // averages around base, wanders both ways
+    final potSlam =
+        (onFlop && strongMade && sizeScale > 1.1 && _random.nextDouble() < 0.45)
         ? 0.35
         : 0.0;
-    return ((base + spread + potSlam) * sizeScale).clamp(0.30, 1.35);
+    // Bet size leaks hand strength for most amateurs (see [AmateurQuirks.sizeTell]).
+    return _quirks
+        .tellScaled((base + spread + potSlam) * sizeScale, strength)
+        .clamp(0.30, 1.35);
   }
 
   @override
@@ -179,15 +199,18 @@ class AmateurPolicy implements DecisionPolicy {
     // Personality touches size here too — the same clamp `ProfilePolicy` and
     // `ProfilePostflopPolicy` already use — so a loose-aggressive rec's raises
     // look different from a nit's, not just how often they come.
-    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(0.6, 1.6);
+    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(
+      0.6,
+      1.6,
+    );
 
     // Escalated pots stay on a pot fraction; a first-in open is sized from
     // stack depth and dead money. See [OpenSizing].
     GameAction raiseBy(double potFraction) =>
         GameAction.raise(potRaiseTo(game, p, potFraction * sizeScale));
-    GameAction openRaise() => GameAction.raise(OpenSizing.raiseToFor(
-        game, p,
-        sizeScale: sizeScale, random: _random));
+    GameAction openRaise() => GameAction.raise(
+      OpenSizing.raiseToFor(game, p, sizeScale: sizeScale, random: _random),
+    );
 
     // Deep-stack discipline (dormant at ≤100 BB): even a loose amateur doesn't
     // ship hundreds of BB in preflop — the deeper the stack, the tighter the
@@ -201,8 +224,8 @@ class AmateurPolicy implements DecisionPolicy {
       final vs3betCallBase = _vs3betCall[gameType];
       final stackOff = (stackOffBase + 0.12 * deepFactor).clamp(0.0, 1.0);
       if (s >= stackOff && canRaise) return raiseBy(0.6);
-      final vs3Call =
-          (vs3betCallBase - 0.02 * _k * _loose + 0.08 * deepFactor).clamp(0.0, 1.0);
+      final vs3Call = (vs3betCallBase - 0.02 * _k * _loose + 0.08 * deepFactor)
+          .clamp(0.0, 1.0);
       if (s >= vs3Call) return const GameAction.call();
       return const GameAction.fold();
     }
@@ -245,10 +268,15 @@ class AmateurPolicy implements DecisionPolicy {
       // expressed by their `position_awareness` (0.5 by default against a pro's
       // 0.9) rather than by a separate skill fudge.
       final baseFrac = PreflopRanges.fractionForThreshold(
-          ranges.pfr, gameType: gameType);
-      final open = OpenRanges.forSeat(game, p,
-          base: baseFrac,
-          positionAwareness: profile.generalTraits.positionAwareness);
+        ranges.pfr,
+        gameType: gameType,
+      );
+      final open = OpenRanges.forSeat(
+        game,
+        p,
+        base: baseFrac,
+        positionAwareness: profile.generalTraits.positionAwareness,
+      );
       var shift = open - baseFrac;
       // Tilt and boredom. A recreational player is where this bites hardest —
       // low tilt resistance is most of what makes them recreational — and the
@@ -266,9 +294,13 @@ class AmateurPolicy implements DecisionPolicy {
       }
       if (shift != 0) {
         final vpipFrac = PreflopRanges.fractionForThreshold(
-            ranges.vpip, gameType: gameType);
+          ranges.vpip,
+          gameType: gameType,
+        );
         pfrCut = PreflopRanges.thresholdForFraction(
-            open.clamp(0.02, 0.90), gameType: gameType);
+          open.clamp(0.02, 0.90),
+          gameType: gameType,
+        );
         vpipCut = PreflopRanges.thresholdForFraction(
           (vpipFrac + shift).clamp(0.02, 0.95),
           gameType: gameType,
@@ -322,8 +354,10 @@ class AmateurPolicy implements DecisionPolicy {
     final exploit =
         ((1 - adherence) * profile.behavioralModifiers.exploitativeWeight)
             .clamp(0.0, 1.0);
-    final sizeScale =
-        profile.behavioralModifiers.riskPremiumCoefficient.clamp(0.6, 1.6);
+    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(
+      0.6,
+      1.6,
+    );
 
     // Perceived range: a nit imagines nits (narrow → overfolds to aggression), a
     // station imagines bluffers (wide → calls down light). Pro reads top 40%.
@@ -333,8 +367,10 @@ class AmateurPolicy implements DecisionPolicy {
     final potBeforeCall = game.pot - toCall;
     final betFraction = potBeforeCall > 0 ? toCall / potBeforeCall : 0.0;
     final dead = {...p.hole, ...game.board};
-    final perceivedTop =
-        (0.40 - 0.20 * _k * _tight + 0.10 * _k * _loose).clamp(0.15, 0.65);
+    final perceivedTop = (0.40 - 0.20 * _k * _tight + 0.10 * _k * _loose).clamp(
+      0.15,
+      0.65,
+    );
     final range = HandRange.top(perceivedTop, dead: dead).narrowedBy(
       raiseCount: raises,
       street: game.round,
@@ -344,10 +380,11 @@ class AmateurPolicy implements DecisionPolicy {
       p.hole,
       game.board,
       range,
-      iterations: (_equityIterations *
-              equityIterationScale(_tableCountProvider?.call()))
-          .round()
-          .clamp(20, 1 << 30),
+      iterations:
+          (_equityIterations *
+                  equityIterationScale(_tableCountProvider?.call()))
+              .round()
+              .clamp(20, 1 << 30),
       random: _random,
     );
     // Draw recognition uses the honest equity; decisions use the misread one.
@@ -356,7 +393,23 @@ class AmateurPolicy implements DecisionPolicy {
     // moderate — the realism guards below stop it from producing absurd actions
     // (calling off with air, shipping junk) while it still costs EV believably.
     final isDraw = eq >= 0.32 && eq <= 0.55;
-    final noisy = (eq + _gaussian() * 0.26 * _k).clamp(0.0, 1.0);
+    var noisy = (eq + _gaussian() * 0.26 * _k).clamp(0.0, 1.0);
+
+    // Chasing: a real flush or straight draw is overvalued — the rule of four
+    // applied on the turn too, when it doubles the truth. The decision equity
+    // rises by that overestimate, scaled by this player's optimism.
+    final draw = DrawRead.of(p.hole, game.board);
+    final drawNow = isDraw || draw.outs >= 4;
+    if (draw.isDraw) {
+      noisy = (noisy + _quirks.drawOptimism * draw.overestimate).clamp(
+        0.0,
+        1.0,
+      );
+    }
+    // Cannot lay down a big overpair on a coordinated board.
+    final stickyHand =
+        _quirks.stickyOverpair &&
+        AmateurQuirks.isConnectedOverpair(p.hole, game.board);
 
     GameAction betBy(double fraction) =>
         GameAction.bet(potBetTo(game, p, fraction));
@@ -386,26 +439,36 @@ class AmateurPolicy implements DecisionPolicy {
       // better and bloat the pot into a stack-off, so amateurs value-bet the
       // end more selectively.
       final valueCut =
-          ((0.60 - 0.08 * exploit) + 0.12 * _k * _tight - 0.10 * _k * _loose +
+          ((0.60 - 0.08 * exploit) +
+                  0.12 * _k * _tight -
+                  0.10 * _k * _loose +
                   (onRiver ? 0.10 : 0.0))
               .clamp(0.40, 0.90);
       final wantsValue = noisy > valueCut;
-      final bluffChance = ((0.10 + 0.30 * exploit) + 0.15 * _k * _loose) *
-          ((1 - noisy) * 0.6 + (isDraw ? 0.4 : 0.0));
+      // A draw is bet (semi-bluffed) by aggressive players and checked by
+      // passive ones — a style, not a skill difference.
+      final drawBetWeight = 0.10 + 0.60 * _quirks.drawAggro;
+      final bluffChance =
+          ((0.10 + 0.30 * exploit) + 0.15 * _k * _loose) *
+          ((1 - noisy) * 0.6 + (drawNow ? drawBetWeight : 0.0));
       final wantsBluff = _random.nextDouble() < bluffChance;
       if ((wantsValue || wantsBluff) && p.stack > bb) {
-        return betBy(_firstInSizeFraction(
-          sizeScale: sizeScale,
-          onFlop: game.round == BettingRound.flop,
-          strongMade: noisy > 0.72,
-        ));
+        return betBy(
+          _firstInSizeFraction(
+            sizeScale: sizeScale,
+            onFlop: game.round == BettingRound.flop,
+            strongMade: noisy > 0.72,
+            strength: noisy,
+          ),
+        );
       }
       return const GameAction.check();
     }
 
     // Facing a bet.
     final potOdds = toCall / (game.pot + toCall);
-    final commit = toCall / (p.stack + toCall); // share of remaining stack risked
+    final commit =
+        toCall / (p.stack + toCall); // share of remaining stack risked
 
     // A rec isn't blind to a villain who just won't stop firing — "that guy
     // bets every street no matter what" is table talk even casual players
@@ -417,10 +480,21 @@ class AmateurPolicy implements DecisionPolicy {
     // novice (`_k` near 1), not the full reasoned range adjustment.
     final barrelBonus = toCall > 0
         ? (1 - _k) *
-            0.035 *
-            (barrel.barrelStreets(game, barrel.currentBettor(game, p, toCall)) - 1)
-                .clamp(0, 2)
+              0.035 *
+              (barrel.barrelStreets(
+                        game,
+                        barrel.currentBettor(game, p, toCall),
+                      ) -
+                      1)
+                  .clamp(0, 2)
         : 0.0;
+
+    // The overpair they cannot release: "but I had kings". Calls whatever is
+    // bet (the deep-stack commitment gate still applies, so it is a leak, not
+    // a spew).
+    if (stickyHand && _deepCommitOk(game, p, toCall, eq, deepFactor)) {
+      return const GameAction.call();
+    }
 
     // River discipline floor: never call a real bet with a hand that can't beat
     // a pair. Amateurs pay off with weak *made* hands (stations call with a
@@ -453,12 +527,17 @@ class AmateurPolicy implements DecisionPolicy {
         ((0.74 - 0.06 * exploit) + 0.12 * _k * _tight - 0.08 * _k * _loose)
             .clamp(0.55, 0.95);
     final wantsValueRaise = noisy > valueRaiseCut && eq > 0.60;
-    final wantsBluffRaise = isDraw &&
+    // Passive players just call a draw; aggressive ones raise it as a
+    // semi-bluff.
+    final wantsBluffRaise =
+        drawNow &&
         raises == 0 &&
-        _random.nextDouble() < 0.04 + 0.20 * exploit + 0.06 * _k * _loose;
+        _random.nextDouble() < 0.01 + 0.26 * _quirks.drawAggro + 0.10 * exploit;
     final mayRaise = canRaise && (raises == 0 || eq > 0.80);
     if (mayRaise && (wantsValueRaise || wantsBluffRaise)) {
-      final r = raiseBy((0.5 * sizeScale).clamp(0.33, 0.9));
+      final r = raiseBy(
+        _quirks.tellScaled((0.5 * sizeScale), noisy).clamp(0.33, 0.9),
+      );
       if (_deepCommitOk(game, p, r.amount - p.currentBet, eq, deepFactor)) {
         return r;
       }
@@ -467,15 +546,25 @@ class AmateurPolicy implements DecisionPolicy {
     // Discipline leak: stations call a bit below pot odds, nits overfold above —
     // bounded so it stays a believable leak, not a spew.
     var callThreshold =
-        (potOdds + 0.10 * _k * _tight - 0.10 * _k * _loose - barrelBonus)
-            .clamp(0.0, 1.0);
+        (potOdds + 0.10 * _k * _tight - 0.10 * _k * _loose - barrelBonus).clamp(
+          0.0,
+          1.0,
+        );
+    // "I'll get paid when it hits": a draw discounts the price of the call,
+    // but only against a small bet — nobody fantasises past a pot-sized one.
+    if (draw.isDraw) {
+      final fantasy =
+          1 + 0.6 * _quirks.drawOptimism * (1 - betFraction.clamp(0.0, 1.0));
+      callThreshold = (callThreshold / fantasy).clamp(0.0, 1.0);
+    }
     final mood = mental?.stateFor(p.id);
     if (mood != null && mood.isTilted) {
       final t = mood.tiltPressure;
-      callThreshold = (callThreshold -
-              0.18 * t * profile.proficiencyOf('Tilt_Chase') +
-              0.15 * t * profile.proficiencyOf('Tilt_Shutdown'))
-          .clamp(0.0, 1.0);
+      callThreshold =
+          (callThreshold -
+                  0.18 * t * profile.proficiencyOf('Tilt_Chase') +
+                  0.15 * t * profile.proficiencyOf('Tilt_Shutdown'))
+              .clamp(0.0, 1.0);
     }
     if (noisy < callThreshold) return const GameAction.fold();
     // The commitment gate applies to *every* call, not just one that crosses the
@@ -494,7 +583,12 @@ class AmateurPolicy implements DecisionPolicy {
   /// action commits, the stronger the hand must be. Lighter than the pro gate
   /// (recs stack off a bit looser, staying net losers), dormant at ≤100 BB.
   bool _deepCommitOk(
-      PokerGame game, Player p, int risked, double equity, double deepFactor) {
+    PokerGame game,
+    Player p,
+    int risked,
+    double equity,
+    double deepFactor,
+  ) {
     if (deepFactor <= 0 || risked <= 0) return true;
     final effTotal = p.totalContributed + p.stack;
     if (effTotal <= 0) return true;
@@ -511,9 +605,14 @@ class AmateurPolicy implements DecisionPolicy {
     // under the threshold" spew this gate exists to catch (see the call
     // site's doc). Pot-relative tells a token shove apart from an ordinary
     // bet; stack-relative doesn't.
-    final potOddsFrac = game.pot + risked > 0 ? risked / (game.pot + risked) : 0.0;
+    final potOddsFrac = game.pot + risked > 0
+        ? risked / (game.pot + risked)
+        : 0.0;
     if (potOddsFrac < 0.05) return true;
-    final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(0.0, 1.0);
+    final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(
+      0.0,
+      1.0,
+    );
     if (commitFrac < 0.32) return true;
     final bar = (0.49 + 0.44 * commitFrac * deepFactor).clamp(0.0, 0.92);
     return equity >= bar;

@@ -25,15 +25,17 @@ void main() {
       ],
       smallBlind: 5,
       bigBlind: 10,
-      deck: Deck.stacked(cards(
-        '7c 2d Qh Jd ' // holes: A gets 7c Qh, B gets 2d Jd (dealing alternates)
-        '2c ' // burn
-        '3d 4h 5s ' // flop
-        '6c ' // burn
-        '7d ' // turn
-        '8h ' // burn
-        '9s', // river
-      )),
+      deck: Deck.stacked(
+        cards(
+          '7c 2d Qh Jd ' // holes: A gets 7c Qh, B gets 2d Jd (dealing alternates)
+          '2c ' // burn
+          '3d 4h 5s ' // flop
+          '6c ' // burn
+          '7d ' // turn
+          '8h ' // burn
+          '9s', // river
+        ),
+      ),
     )..startHand();
 
     void checkItAround(PokerGame game) {
@@ -72,8 +74,7 @@ void main() {
       expect(game.rabbitHunt(), cards('9s'));
     });
 
-    test('a hand that actually reached the river has nothing left to hunt',
-        () {
+    test('a hand that actually reached the river has nothing left to hunt', () {
       final game = headsUp();
       checkItAround(game);
       expect(game.board, hasLength(5));

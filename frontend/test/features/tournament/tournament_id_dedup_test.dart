@@ -53,21 +53,22 @@ void main() {
 
     TournamentController makeController({TournamentSave? restore}) =>
         restore == null
-            ? TournamentController.create(
-                structure:
-                    TournamentStructure.turbo(clockMode: LevelClockMode.hands),
-                entrants: 4,
-                buyIn: 100,
-                tableSize: 4,
-                seed: 5,
-                resultStore: resultStore,
-                saveStore: saveStore,
-              )
-            : TournamentController.restore(
-                restore,
-                resultStore: resultStore,
-                saveStore: saveStore,
-              );
+        ? TournamentController.create(
+            structure: TournamentStructure.turbo(
+              clockMode: LevelClockMode.hands,
+            ),
+            entrants: 4,
+            buyIn: 100,
+            tableSize: 4,
+            seed: 5,
+            resultStore: resultStore,
+            saveStore: saveStore,
+          )
+        : TournamentController.restore(
+            restore,
+            resultStore: resultStore,
+            saveStore: saveStore,
+          );
 
     final first = makeController();
     final save = first.saveAs('near the end');

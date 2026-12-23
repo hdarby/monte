@@ -381,7 +381,8 @@ class TournamentSnapshot {
       schedule: state.structure.levels,
       playersLeft: state.playersRemaining,
       entrants: state.entrants,
-      totalEntries: state.entrants +
+      totalEntries:
+          state.entrants +
           state.players.values.fold<int>(0, (s, p) => s + p.rebuysUsed),
       tableCount: state.tables.where((t) => t.size > 0).length,
       averageStack: state.averageStack,
@@ -398,7 +399,8 @@ class TournamentSnapshot {
       yourPlace: yourPlace,
       yourPrize: you?.prizeWon ?? 0,
       youBusted: you != null && !you.isActive,
-      canReenter: you != null &&
+      canReenter:
+          you != null &&
           !you.isActive &&
           state.structure.allowsRebuys &&
           you.rebuysUsed < state.structure.maxRebuys &&

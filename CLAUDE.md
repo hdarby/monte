@@ -262,6 +262,24 @@ per-policy and drifted:
     target. Deriving it from `pfrTarget` bypasses whatever `ProfileCalibrator`
     tuned, leaving the calibration loop unable to move opening frequency at all
     — that bug had Negreanu 3-betting 1.5% against a 9.5% target.
+- **Pros read each opponent's own line (`villain_range.dart`).** `ProfilePostflopPolicy`
+  used to credit every opponent with the same "top 40%" range. `VillainRanges` builds
+  one per opponent from what a real player could see: preflop line (limp/open/3-bet/4-bet),
+  position, street history (checked → capped, called a bet → no air/no monsters), bet size
+  (`polarityOfBet`: small = merged, big = polar, more barrels = more polar), and observed
+  VPIP/PFR (shrunk by sample confidence). `PostflopEquity.equityAgainst` takes a range per
+  opponent. A *bettor's* range is a slice of their line (≈ top half, √-scaled) — using the
+  whole line range for a bettor made pros call everything. The check-cap is kept small
+  (0.08): bigger values silenced `Float_And_Take_Away` (`signature_moves_test`).
+- **Amateurs are bad in particular ways (`amateur_quirks.dart`, `draw_read.dart`).** Fixed per
+  profile by a hand-written hash of the id: draw optimism (rule of four applied on the turn,
+  implied-odds discount vs small bets), passive vs aggressive draws, a sticky connected-overpair
+  call, and a bet-size tell (big = strong, some inverted, some none). All scaled by `1 − skill`.
+  These legitimately add stack-offs, so `amateur_realism_test` excludes overpairs from "weak"
+  and its bands were widened (17% stack-offs, 7.5% weak).
+- `deep_stack_discipline_test` fails at HEAD independent of this work (median pot 26 vs 25, p90 pot
+  ~200 vs 160); retune or re-measure it separately.
+
 - **Check-raising** — measured at 0.6% of check-then-face-a-bet spots against a
   real 8–15%, and the cause was not a missing action. With a strong hand the
   policy always bet, so anybody facing a bet after checking necessarily held

@@ -161,7 +161,9 @@ class BoardTexture {
       if (isPaired) BoardTextureKind.paired,
       if (suitedness == Suitedness.monotone) BoardTextureKind.monochrome,
       wetness >= 0.35 ? BoardTextureKind.wet : BoardTextureKind.dry,
-      dynamism >= 0.35 ? BoardTextureKind.dynamicBoard : BoardTextureKind.staticBoard,
+      dynamism >= 0.35
+          ? BoardTextureKind.dynamicBoard
+          : BoardTextureKind.staticBoard,
     };
 
     return BoardTexture(

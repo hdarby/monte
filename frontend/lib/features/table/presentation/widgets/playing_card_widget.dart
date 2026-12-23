@@ -91,8 +91,7 @@ class PlayingCardWidget extends StatelessWidget {
   /// which must stay one character). The corner `Column` is self-sized and
   /// horizontally centered, so the extra character just widens the index and
   /// the suit glyph stays centered under it.
-  String _rankLabel(poker.Card c) =>
-      c.rank.label == 'T' ? '10' : c.rank.label;
+  String _rankLabel(poker.Card c) => c.rank.label == 'T' ? '10' : c.rank.label;
 
   /// A stacked rank-over-suit corner index.
   Widget _index(poker.Card c) {

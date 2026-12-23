@@ -8,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// drives the seat badges: toggling it in Settings must make the badge appear
 /// on the table without restarting the game.
 void main() {
-  testWidgets('toggling the behavior setting shows seat badges', (tester) async {
+  testWidgets('toggling the behavior setting shows seat badges', (
+    tester,
+  ) async {
     // Heads-up vs a personality bot, behavior badges off to start.
     SharedPreferences.setMockInitialValues({
       'player_count': 2,

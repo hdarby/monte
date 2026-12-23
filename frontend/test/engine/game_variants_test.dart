@@ -64,14 +64,11 @@ void main() {
       expect(game.currentPlayer?.id, 'p3');
     });
 
-    test(
-      'an unnamed/busted straddle seat is silently ignored',
-      () {
-        final game = fourHanded()
-          ..startHand(straddlePlayerId: 'does_not_exist', straddleAmount: 20);
-        expect(game.currentBet, 10); // falls back to a normal blind-only hand
-      },
-    );
+    test('an unnamed/busted straddle seat is silently ignored', () {
+      final game = fourHanded()
+        ..startHand(straddlePlayerId: 'does_not_exist', straddleAmount: 20);
+      expect(game.currentBet, 10); // falls back to a normal blind-only hand
+    });
   });
 
   group('bomb pot', () {
@@ -86,18 +83,21 @@ void main() {
       deck: Deck(random: Random(3)),
     );
 
-    test('skips blinds and the preflop round, dealing straight to the flop', () {
-      final game = threeHanded()..startHand(bombPot: true, bombPotAnte: 50);
+    test(
+      'skips blinds and the preflop round, dealing straight to the flop',
+      () {
+        final game = threeHanded()..startHand(bombPot: true, bombPotAnte: 50);
 
-      expect(game.round, BettingRound.flop);
-      expect(game.board.length, 3);
-      expect(game.currentBet, 0);
-      for (final p in game.players) {
-        expect(p.currentBet, 0); // the ante is dead money, not a live bet
-        expect(p.stack, 950); // 1000 - 50 ante
-      }
-      expect(game.pot, 150);
-    });
+        expect(game.round, BettingRound.flop);
+        expect(game.board.length, 3);
+        expect(game.currentBet, 0);
+        for (final p in game.players) {
+          expect(p.currentBet, 0); // the ante is dead money, not a live bet
+          expect(p.stack, 950); // 1000 - 50 ante
+        }
+        expect(game.pot, 150);
+      },
+    );
 
     test('a short stack antes what it has and goes all-in', () {
       final game = PokerGame(
@@ -179,10 +179,14 @@ void main() {
         }
 
         final bigResult = game.results.firstWhere((r) => r.player.id == 'big');
-        final shortResult =
-            game.results.firstWhere((r) => r.player.id == 'short');
+        final shortResult = game.results.firstWhere(
+          (r) => r.player.id == 'short',
+        );
         expect(bigResult.amountWon, greaterThan(0)); // got its excess back
-        expect(bigResult.netWon, lessThanOrEqualTo(0)); // won nothing from Short
+        expect(
+          bigResult.netWon,
+          lessThanOrEqualTo(0),
+        ); // won nothing from Short
         expect(shortResult.netWon, greaterThan(0)); // the actual winner
       },
     );

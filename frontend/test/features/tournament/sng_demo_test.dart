@@ -32,7 +32,11 @@ void main() {
     final players = <String, TournamentPlayer>{
       for (var i = 0; i < seats; i++)
         'p$i': TournamentPlayer(
-          id: 'p$i', name: names[i], isHuman: i == 0, chips: structure.startingStack),
+          id: 'p$i',
+          name: names[i],
+          isHuman: i == 0,
+          chips: structure.startingStack,
+        ),
     };
     final state = TournamentState(
       structure: structure,
@@ -49,11 +53,16 @@ void main() {
     ];
     final deciders = <String, DecisionPolicy>{
       for (var i = 0; i < seatPlayers.length; i++)
-        seatPlayers[i].id: buildDecider(BotType.heuristic, random: Random(100 + i)),
+        seatPlayers[i].id: buildDecider(
+          BotType.heuristic,
+          random: Random(100 + i),
+        ),
     };
 
-    print('=== ${structure.name} SNG — $seats players, \$$buyIn buy-in, '
-        'pool \$${state.prizePool}, top ${state.paidPlaces} paid ===');
+    print(
+      '=== ${structure.name} SNG — $seats players, \$$buyIn buy-in, '
+      'pool \$${state.prizePool}, top ${state.paidPlaces} paid ===',
+    );
     print('payouts: ${state.payoutTable}\n');
 
     PokerGame buildGame(int levelIndex, int button) {
@@ -77,8 +86,10 @@ void main() {
         builtLevel = state.levelIndex;
         game = buildGame(builtLevel, button);
         final l = state.currentLevel;
-        print('-- Level ${l.level}: blinds ${l.smallBlind}/${l.bigBlind} '
-            '(${state.playersRemaining} left, avg ${state.averageStack}) --');
+        print(
+          '-- Level ${l.level}: blinds ${l.smallBlind}/${l.bigBlind} '
+          '(${state.playersRemaining} left, avg ${state.averageStack}) --',
+        );
       }
 
       // Chips at the start of the hand — used to order same-hand bustouts.
@@ -107,7 +118,9 @@ void main() {
         for (final id in busted) {
           final p = state.players[id]!;
           final prize = p.prizeWon > 0 ? ' — \$${p.prizeWon}' : '';
-          print('   ✗ ${p.name} busts, ${_ordinal(p.finishPlace!)} place$prize');
+          print(
+            '   ✗ ${p.name} busts, ${_ordinal(p.finishPlace!)} place$prize',
+          );
         }
       }
 
@@ -140,5 +153,10 @@ void main() {
 
 String _ordinal(int n) {
   if (n >= 11 && n <= 13) return '${n}th';
-  return switch (n % 10) { 1 => '${n}st', 2 => '${n}nd', 3 => '${n}rd', _ => '${n}th' };
+  return switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  };
 }

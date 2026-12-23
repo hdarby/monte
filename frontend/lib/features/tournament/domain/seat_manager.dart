@@ -60,8 +60,11 @@ class SeatManager {
   /// [protect] names tables that should be broken last — the feature tables.
   /// A real tournament keeps the table with the recognisable players together
   /// and breaks somebody else's; it is the one with cameras on it.
-  List<SeatMove> rebalance(TournamentState s, int tableSize,
-      {Set<int> protect = const {}}) {
+  List<SeatMove> rebalance(
+    TournamentState s,
+    int tableSize, {
+    Set<int> protect = const {},
+  }) {
     final moves = <SeatMove>[];
     var live = s.tables.where((t) => t.size > 0).toList();
 
@@ -81,12 +84,14 @@ class SeatManager {
       for (final pid in List<String>.of(breaking.playerIds)) {
         targets.sort((a, b) => a.size.compareTo(b.size));
         final target = targets.first;
-        moves.add(SeatMove(
-          playerId: pid,
-          fromTable: breaking.id,
-          toTable: target.id,
-          toSeat: target.size,
-        ));
+        moves.add(
+          SeatMove(
+            playerId: pid,
+            fromTable: breaking.id,
+            toTable: target.id,
+            toSeat: target.size,
+          ),
+        );
         breaking.playerIds.remove(pid);
         target.playerIds.add(pid);
       }
@@ -102,13 +107,16 @@ class SeatManager {
       final smallest = live.first;
       final largest = live.last;
       if (largest.size - smallest.size <= 1) break;
-      final pid = largest.playerIds.last; // the seat closest to moving is fine here
-      moves.add(SeatMove(
-        playerId: pid,
-        fromTable: largest.id,
-        toTable: smallest.id,
-        toSeat: smallest.size,
-      ));
+      final pid =
+          largest.playerIds.last; // the seat closest to moving is fine here
+      moves.add(
+        SeatMove(
+          playerId: pid,
+          fromTable: largest.id,
+          toTable: smallest.id,
+          toSeat: smallest.size,
+        ),
+      );
       largest.playerIds.remove(pid);
       smallest.playerIds.add(pid);
     }

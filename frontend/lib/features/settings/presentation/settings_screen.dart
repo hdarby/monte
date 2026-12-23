@@ -97,7 +97,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       seatNames: [for (var i = 0; i < _specs.length; i++) 'Bot ${i + 1}'],
       initial: _specs,
       title: 'Fill the new seats',
-      explainer: 'Every bot seat needs a named personality — pick one for '
+      explainer:
+          'Every bot seat needs a named personality — pick one for '
           'each seat you just added.',
       confirmLabel: 'Confirm',
       askGameFormat: false,

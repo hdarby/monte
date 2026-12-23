@@ -39,6 +39,44 @@ import 'package:monte/core/domain/engine/player.dart';
 }
 
 void main() {
+  group('PushFoldChart table size', () {
+    // A first-in shove at 10 BB with a middling hand (96o): a full ring folds
+    // it, heads-up it is an easy jam.
+    GameAction firstIn(int seats) {
+      final players = [
+        for (var i = 0; i < seats; i++)
+          Player(id: 'p$i', name: 'P$i', stack: 100),
+      ];
+      final game = PokerGame(
+        players: players,
+        smallBlind: 5,
+        bigBlind: 10,
+        deck: Deck(),
+        rotateButton: false,
+      )..startHand();
+      final hero = game.currentPlayer!;
+      hero.hole
+        ..clear()
+        ..addAll([Card.fromCode('9h'), Card.fromCode('6c')]);
+      return const PushFoldChart().decide(
+        game,
+        hero,
+        const TournamentContext(
+          stackInBb: 10,
+          bubbleFactor: 1.0,
+          playersLeft: 9,
+          paidPlaces: 3,
+          inMoney: false,
+        ),
+      );
+    }
+
+    test('heads-up jams a hand a nine-handed table folds', () {
+      expect(firstIn(9).type, ActionType.fold);
+      expect(firstIn(2).type, ActionType.raise);
+    });
+  });
+
   group('PushFoldChart', () {
     test('a genuine shove decision (toCall == 0) is unaffected by the '
         'pot-odds floor — still requires the full ICM-tightened cutoff', () {
@@ -60,9 +98,13 @@ void main() {
       game.applyAction(const GameAction.call()); // SB limps to 6000
 
       expect(game.currentPlayer?.id, 'hero');
-      expect(game.callAmount(hero), 0,
-          reason: 'hero must be facing nothing to call, for this to '
-              'actually be the shove-or-fold path');
+      expect(
+        game.callAmount(hero),
+        0,
+        reason:
+            'hero must be facing nothing to call, for this to '
+            'actually be the shove-or-fold path',
+      );
 
       const ctx = TournamentContext(
         stackInBb: 1.83,
@@ -72,16 +114,19 @@ void main() {
         inMoney: true,
       );
       final action = const PushFoldChart().decide(game, hero, ctx);
-      expect(action.type, ActionType.check,
-          reason: '72o should never shove under max ICM pressure with '
-              'nothing forcing the decision (check, since there is nothing '
-              'to fold) — untouched by the pot-odds floor, which only '
-              'applies when toCall > 0');
+      expect(
+        action.type,
+        ActionType.check,
+        reason:
+            '72o should never shove under max ICM pressure with '
+            'nothing forcing the decision (check, since there is nothing '
+            'to fold) — untouched by the pot-odds floor, which only '
+            'applies when toCall > 0',
+      );
     });
 
     test('a trivially-priced call (opponent all-in for a fraction of the '
-        'effective stack) is not blocked by a maxed-out ICM bubble factor',
-        () {
+        'effective stack) is not blocked by a maxed-out ICM bubble factor', () {
       final spot = _facingShortAllIn(
         heroStack: 11000,
         villainStack: 1000, // ~9x shorter — a near-free call for hero
@@ -90,8 +135,11 @@ void main() {
         heroHole: [Card.fromCode('Ah'), Card.fromCode('As')], // AA: ~0.95
       );
       expect(spot.game.currentPlayer?.id, 'hero');
-      expect(spot.game.callAmount(spot.hero), greaterThan(0),
-          reason: 'this must actually be a real call decision');
+      expect(
+        spot.game.callAmount(spot.hero),
+        greaterThan(0),
+        reason: 'this must actually be a real call decision',
+      );
 
       const ctx = TournamentContext(
         stackInBb: 1.83,
@@ -108,9 +156,13 @@ void main() {
       // modest ICM margin bring the bar down to ~63% — comfortably cleared
       // by AA, so this specific regression case is fixed.
       final action = const PushFoldChart().decide(spot.game, spot.hero, ctx);
-      expect(action.type, isNot(ActionType.fold),
-          reason: 'AA facing an overwhelmingly-priced call must not fold to '
-              'a maxed-out bubble factor pinning the flat cutoff near 0.9');
+      expect(
+        action.type,
+        isNot(ActionType.fold),
+        reason:
+            'AA facing an overwhelmingly-priced call must not fold to '
+            'a maxed-out bubble factor pinning the flat cutoff near 0.9',
+      );
     });
 
     test('the same shape of call folds a real hand under max ICM pressure '
@@ -137,12 +189,20 @@ void main() {
           smallBlind: 3000,
           bigBlind: 6000,
         );
-        final action = const PushFoldChart().decide(trial.game, trial.hero, ctx);
+        final action = const PushFoldChart().decide(
+          trial.game,
+          trial.hero,
+          ctx,
+        );
         if (action.type == ActionType.fold) sawFold = true;
       }
-      expect(sawFold, isTrue,
-          reason: 'the pot-odds floor must not eliminate folding entirely '
-              'once a call is genuinely expensive again');
+      expect(
+        sawFold,
+        isTrue,
+        reason:
+            'the pot-odds floor must not eliminate folding entirely '
+            'once a call is genuinely expensive again',
+      );
     });
   });
 }

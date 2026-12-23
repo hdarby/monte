@@ -33,13 +33,19 @@ void main() {
     }
     c.dispose();
 
-    expect(recorded, isNotEmpty,
-        reason: 'no tournament hand ever reached the store');
+    expect(
+      recorded,
+      isNotEmpty,
+      reason: 'no tournament hand ever reached the store',
+    );
     final h = recorded.first;
     expect(h.sessionId, isNotNull, reason: 'sessions must be separable');
     expect(h.timestampMs, isNotNull);
-    expect(h.playersRemaining, isNotNull,
-        reason: 'a shove near a pay jump is only judgeable against the field');
+    expect(
+      h.playersRemaining,
+      isNotNull,
+      reason: 'a shove near a pay jump is only judgeable against the field',
+    );
     expect(h.players, isNotEmpty);
     for (final p in h.players) {
       expect(p.holeCards.length, 2, reason: '${p.name} has no cards recorded');

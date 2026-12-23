@@ -26,9 +26,9 @@ class BlindLevel {
     this.durationMinutes,
     this.durationHands,
     this.isBreak = false,
-  })  : assert(level >= 1),
-        assert(smallBlind >= 0 && bigBlind >= smallBlind),
-        assert(ante >= 0);
+  }) : assert(level >= 1),
+       assert(smallBlind >= 0 && bigBlind >= smallBlind),
+       assert(ante >= 0);
 
   /// 1-indexed level number (breaks share the number of the level they follow).
   final int level;
@@ -55,16 +55,15 @@ class BlindLevel {
     int? durationMinutes,
     int? durationHands,
     bool? isBreak,
-  }) =>
-      BlindLevel(
-        level: level ?? this.level,
-        smallBlind: smallBlind ?? this.smallBlind,
-        bigBlind: bigBlind ?? this.bigBlind,
-        ante: ante ?? this.ante,
-        durationMinutes: durationMinutes ?? this.durationMinutes,
-        durationHands: durationHands ?? this.durationHands,
-        isBreak: isBreak ?? this.isBreak,
-      );
+  }) => BlindLevel(
+    level: level ?? this.level,
+    smallBlind: smallBlind ?? this.smallBlind,
+    bigBlind: bigBlind ?? this.bigBlind,
+    ante: ante ?? this.ante,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    durationHands: durationHands ?? this.durationHands,
+    isBreak: isBreak ?? this.isBreak,
+  );
 }
 
 /// A tournament's full configuration: the blind schedule, how levels advance,
@@ -156,8 +155,7 @@ class TournamentStructure {
     // tournament ran long enough (a stalemate near the money, or a huge
     // field) to reach these extended levels at all, which is exactly when
     // whole-chip alignment matters most.
-    int scale(int v) =>
-        ((v * growth) / _smallestChip).round() * _smallestChip;
+    int scale(int v) => ((v * growth) / _smallestChip).round() * _smallestChip;
     final smallBlind = scale(last.smallBlind);
     final bigBlind = max(scale(last.bigBlind), smallBlind);
     return last.copyWith(
@@ -187,29 +185,27 @@ class TournamentStructure {
   /// blind ramp the player picked. Blinds/antes/starting stack are untouched;
   /// only pacing changes.
   TournamentStructure withLevelMinutes(int minutes) => TournamentStructure(
-        name: name,
-        levels: [
-          for (final l in levels) l.copyWith(durationMinutes: minutes),
-        ],
-        clockMode: LevelClockMode.minutes,
-        startingStack: startingStack,
-        maxRebuys: maxRebuys,
-        reentryLevelCutoff: reentryLevelCutoff,
-        gameFormat: gameFormat,
-      );
+    name: name,
+    levels: [for (final l in levels) l.copyWith(durationMinutes: minutes)],
+    clockMode: LevelClockMode.minutes,
+    startingStack: startingStack,
+    maxRebuys: maxRebuys,
+    reentryLevelCutoff: reentryLevelCutoff,
+    gameFormat: gameFormat,
+  );
 
   /// The lobby's "which variant(s)" setting, applied on top of a preset —
   /// mirrors [withLevelMinutes] (pacing) as the other lobby choice layered
   /// onto a preset's blind ramp.
   TournamentStructure withGameFormat(GameFormat format) => TournamentStructure(
-        name: name,
-        levels: levels,
-        clockMode: clockMode,
-        startingStack: startingStack,
-        maxRebuys: maxRebuys,
-        reentryLevelCutoff: reentryLevelCutoff,
-        gameFormat: format,
-      );
+    name: name,
+    levels: levels,
+    clockMode: clockMode,
+    startingStack: startingStack,
+    maxRebuys: maxRebuys,
+    reentryLevelCutoff: reentryLevelCutoff,
+    gameFormat: format,
+  );
 
   // ---- Presets -------------------------------------------------------------
 
@@ -252,41 +248,38 @@ class TournamentStructure {
   factory TournamentStructure.turbo({
     LevelClockMode clockMode = LevelClockMode.hands,
     int startingStack = 5000,
-  }) =>
-      TournamentStructure(
-        name: 'Turbo',
-        levels: _ramp(minutes: 5, hands: 6),
-        clockMode: clockMode,
-        startingStack: startingStack,
-      );
+  }) => TournamentStructure(
+    name: 'Turbo',
+    levels: _ramp(minutes: 5, hands: 6),
+    clockMode: clockMode,
+    startingStack: startingStack,
+  );
 
   /// Balanced structure.
   factory TournamentStructure.standard({
     LevelClockMode clockMode = LevelClockMode.hands,
     int startingStack = 10000,
-  }) =>
-      TournamentStructure(
-        name: 'Standard',
-        levels: _ramp(minutes: 12, hands: 12),
-        clockMode: clockMode,
-        startingStack: startingStack,
-        maxRebuys: 2,
-        reentryLevelCutoff: 5,
-      );
+  }) => TournamentStructure(
+    name: 'Standard',
+    levels: _ramp(minutes: 12, hands: 12),
+    clockMode: clockMode,
+    startingStack: startingStack,
+    maxRebuys: 2,
+    reentryLevelCutoff: 5,
+  );
 
   /// Deep-stack structure: long levels, lots of play.
   factory TournamentStructure.deep({
     LevelClockMode clockMode = LevelClockMode.hands,
     int startingStack = 20000,
-  }) =>
-      TournamentStructure(
-        name: 'Deep',
-        levels: _ramp(minutes: 20, hands: 20),
-        clockMode: clockMode,
-        startingStack: startingStack,
-        maxRebuys: 2,
-        reentryLevelCutoff: 5,
-      );
+  }) => TournamentStructure(
+    name: 'Deep',
+    levels: _ramp(minutes: 20, hands: 20),
+    clockMode: clockMode,
+    startingStack: startingStack,
+    maxRebuys: 2,
+    reentryLevelCutoff: 5,
+  );
 
   /// The real WSOP Main Event structure: a 60k starting stack and a long, slow
   /// blind ladder, designed for the big-field 8,000-runner event.
@@ -302,16 +295,35 @@ class TournamentStructure {
     LevelClockMode clockMode = LevelClockMode.hands,
   }) {
     const rungs = <List<int>>[
-      [100, 200, 0], [200, 300, 0], [200, 400, 0],
-      [300, 500, 500], [300, 600, 600], [400, 800, 800], [500, 1000, 1000],
-      [600, 1200, 1200], [800, 1600, 1600], [1000, 2000, 2000],
-      [1500, 2500, 2500], [1500, 3000, 3000], [2000, 4000, 4000],
-      [2500, 5000, 5000], [3000, 6000, 6000], [4000, 8000, 8000],
-      [5000, 10000, 10000], [6000, 12000, 12000], [8000, 16000, 16000],
-      [10000, 20000, 20000], [15000, 30000, 30000], [20000, 40000, 40000],
-      [25000, 50000, 50000], [30000, 60000, 60000], [40000, 80000, 80000],
-      [50000, 100000, 100000], [60000, 120000, 120000],
-      [80000, 160000, 160000], [100000, 200000, 200000],
+      [100, 200, 0],
+      [200, 300, 0],
+      [200, 400, 0],
+      [300, 500, 500],
+      [300, 600, 600],
+      [400, 800, 800],
+      [500, 1000, 1000],
+      [600, 1200, 1200],
+      [800, 1600, 1600],
+      [1000, 2000, 2000],
+      [1500, 2500, 2500],
+      [1500, 3000, 3000],
+      [2000, 4000, 4000],
+      [2500, 5000, 5000],
+      [3000, 6000, 6000],
+      [4000, 8000, 8000],
+      [5000, 10000, 10000],
+      [6000, 12000, 12000],
+      [8000, 16000, 16000],
+      [10000, 20000, 20000],
+      [15000, 30000, 30000],
+      [20000, 40000, 40000],
+      [25000, 50000, 50000],
+      [30000, 60000, 60000],
+      [40000, 80000, 80000],
+      [50000, 100000, 100000],
+      [60000, 120000, 120000],
+      [80000, 160000, 160000],
+      [100000, 200000, 200000],
     ];
     return TournamentStructure(
       name: 'WSOP Main Event',
@@ -338,14 +350,31 @@ class TournamentStructure {
     LevelClockMode clockMode = LevelClockMode.hands,
   }) {
     const rungs = <List<int>>[
-      [100, 100, 0], [100, 200, 0], [200, 300, 0], [200, 400, 400],
-      [300, 500, 500], [300, 600, 600], [400, 800, 800], [500, 1000, 1000],
-      [600, 1200, 1200], [800, 1600, 1600], [1000, 2000, 2000],
-      [1500, 3000, 3000], [2000, 4000, 4000], [3000, 5000, 5000],
-      [3000, 6000, 6000], [4000, 8000, 8000], [5000, 10000, 10000],
-      [6000, 12000, 12000], [8000, 16000, 16000], [10000, 20000, 20000],
-      [15000, 30000, 30000], [20000, 40000, 40000], [30000, 60000, 60000],
-      [40000, 80000, 80000], [50000, 100000, 100000],
+      [100, 100, 0],
+      [100, 200, 0],
+      [200, 300, 0],
+      [200, 400, 400],
+      [300, 500, 500],
+      [300, 600, 600],
+      [400, 800, 800],
+      [500, 1000, 1000],
+      [600, 1200, 1200],
+      [800, 1600, 1600],
+      [1000, 2000, 2000],
+      [1500, 3000, 3000],
+      [2000, 4000, 4000],
+      [3000, 5000, 5000],
+      [3000, 6000, 6000],
+      [4000, 8000, 8000],
+      [5000, 10000, 10000],
+      [6000, 12000, 12000],
+      [8000, 16000, 16000],
+      [10000, 20000, 20000],
+      [15000, 30000, 30000],
+      [20000, 40000, 40000],
+      [30000, 60000, 60000],
+      [40000, 80000, 80000],
+      [50000, 100000, 100000],
     ];
     return TournamentStructure(
       name: 'WSOP Circuit',
@@ -369,11 +398,11 @@ class TournamentStructure {
 
   /// The built-in presets by id (lowercase name).
   static TournamentStructure? presetByName(String name) => switch (name) {
-        'turbo' => TournamentStructure.turbo(),
-        'standard' => TournamentStructure.standard(),
-        'deep' => TournamentStructure.deep(),
-        'circuit' => TournamentStructure.wsopCircuit(),
-        'wsop' => TournamentStructure.wsopMainEvent(),
-        _ => null,
-      };
+    'turbo' => TournamentStructure.turbo(),
+    'standard' => TournamentStructure.standard(),
+    'deep' => TournamentStructure.deep(),
+    'circuit' => TournamentStructure.wsopCircuit(),
+    'wsop' => TournamentStructure.wsopMainEvent(),
+    _ => null,
+  };
 }

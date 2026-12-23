@@ -34,15 +34,10 @@ void main() {
   });
 
   group('entrantsFor', () {
-    test('uses the chosen field size when it already fits everyone', () {
+    test('is exactly the chosen field size', () {
       final b = builderFor('You');
-      expect(b.entrantsFor(fieldSize: 180, selectedCount: 20), 180);
-    });
-
-    test('grows so every explicitly selected player gets a seat', () {
-      final b = builderFor('You');
-      // 40 selected + the human needs 41 seats, more than the chosen 9.
-      expect(b.entrantsFor(fieldSize: 9, selectedCount: 40), 41);
+      expect(b.entrantsFor(fieldSize: 180), 180);
+      expect(b.entrantsFor(fieldSize: 9), 9);
     });
   });
 
@@ -378,13 +373,34 @@ void main() {
       });
 
       test('selecting everyone still lands the field on the share', () {
-        // The lobby's default: every personality ticked, field grown to fit.
+        // The lobby's default: every personality ticked, field size honoured.
         final b = builderFor('You');
         final all = {for (final p in b.all) p.id};
-        final entrants = b.entrantsFor(fieldSize: 9, selectedCount: all.length);
+        final entrants = b.entrantsFor(fieldSize: 180);
         final field = b.build(selectedIds: all, entrants: entrants, buyIn: 100);
         expect(field, hasLength(entrants - 1));
         expect(amateursIn(b, field), ((entrants - 1) * 0.75).round());
+      });
+
+      test('every personality ticked at field size 9 gives 8 bots, picked at '
+          'random', () {
+        final b = builderFor('You');
+        final all = {for (final p in b.all) p.id};
+        expect(b.entrantsFor(fieldSize: 9), 9);
+        final seen = <String>{};
+        for (var seed = 0; seed < 12; seed++) {
+          final builder = FieldBuilder(humanName: 'You', rng: Random(seed));
+          final field = builder.build(
+            selectedIds: all,
+            entrants: 9,
+            buyIn: 100,
+          );
+          expect(field, hasLength(8));
+          expect(field.every((p) => !p.generated), isTrue);
+          seen.addAll(field.map((p) => p.id));
+        }
+        // Different seeds pick different players, not the first eight.
+        expect(seen.length, greaterThan(8));
       });
 
       test('nothing is dropped when the other pool is empty', () {

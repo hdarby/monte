@@ -111,12 +111,14 @@ class StackContext {
 
   /// Reads the context for [p] in [game].
   factory StackContext.of(PokerGame game, Player p) {
-    final live =
-        game.players.where((x) => x.inHand && !identical(x, p)).toList();
+    final live = game.players
+        .where((x) => x.inHand && !identical(x, p))
+        .toList();
     int start(Player x) => x.totalContributed + x.stack;
-    final deepestStart =
-        live.isEmpty ? start(p) : live.map(start).reduce(max);
-    final deepestBehind = live.isEmpty ? p.stack : live.map((x) => x.stack).reduce(max);
+    final deepestStart = live.isEmpty ? start(p) : live.map(start).reduce(max);
+    final deepestBehind = live.isEmpty
+        ? p.stack
+        : live.map((x) => x.stack).reduce(max);
     return StackContext(
       effectiveStart: min(start(p), deepestStart),
       behind: min(p.stack, deepestBehind),
@@ -204,7 +206,8 @@ class StackContext {
   }
 
   @override
-  String toString() => 'StackContext(${depthBb.toStringAsFixed(0)}bb '
+  String toString() =>
+      'StackContext(${depthBb.toStringAsFixed(0)}bb '
       '${regime.name}, spr=${spr.isFinite ? spr.toStringAsFixed(1) : "inf"} '
       '${sprBand.name})';
 }

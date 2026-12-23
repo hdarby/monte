@@ -18,12 +18,16 @@ void main() {
     });
 
     test('is log-scaled: the first tenfold step matters most', () {
-      final low = FieldBuilder.stakesPressure(1000) -
-          FieldBuilder.stakesPressure(100);
-      final high = FieldBuilder.stakesPressure(10000) -
+      final low =
+          FieldBuilder.stakesPressure(1000) - FieldBuilder.stakesPressure(100);
+      final high =
+          FieldBuilder.stakesPressure(10000) -
           FieldBuilder.stakesPressure(1000);
-      expect(low, closeTo(high, 0.05),
-          reason: 'each tenfold step should be worth about the same');
+      expect(
+        low,
+        closeTo(high, 0.05),
+        reason: 'each tenfold step should be worth about the same',
+      );
       expect(FieldBuilder.stakesPressure(1000), closeTo(0.5, 0.05));
     });
   });
@@ -33,25 +37,36 @@ void main() {
     final main = base.atStakes(1.0);
 
     test('plays fewer hands', () {
-      expect(main.strategicBaseline.vpipTarget,
-          lessThan(base.strategicBaseline.vpipTarget));
+      expect(
+        main.strategicBaseline.vpipTarget,
+        lessThan(base.strategicBaseline.vpipTarget),
+      );
     });
 
     test('but plays them harder — the aggression dial goes up', () {
       double aggression(p) =>
           p.strategicBaseline.pfrTarget / p.strategicBaseline.vpipTarget;
-      expect(aggression(main), greaterThan(aggression(base)),
-          reason: 'a larger share of entered hands should be raised');
-      expect(main.strategicBaseline.threeBetFrequency,
-          greaterThan(base.strategicBaseline.threeBetFrequency));
+      expect(
+        aggression(main),
+        greaterThan(aggression(base)),
+        reason: 'a larger share of entered hands should be raised',
+      );
+      expect(
+        main.strategicBaseline.threeBetFrequency,
+        greaterThan(base.strategicBaseline.threeBetFrequency),
+      );
     });
 
     test('makes fewer mistakes and sizes more carefully', () {
-      expect(main.strategicBaseline.gtoAdherenceWeight,
-          greaterThan(base.strategicBaseline.gtoAdherenceWeight));
+      expect(
+        main.strategicBaseline.gtoAdherenceWeight,
+        greaterThan(base.strategicBaseline.gtoAdherenceWeight),
+      );
       expect(main.skill, greaterThanOrEqualTo(base.skill));
-      expect(main.behavioralModifiers.riskPremiumCoefficient,
-          lessThan(base.behavioralModifiers.riskPremiumCoefficient));
+      expect(
+        main.behavioralModifiers.riskPremiumCoefficient,
+        lessThan(base.behavioralModifiers.riskPremiumCoefficient),
+      );
     });
 
     test('keeps its identity — this is the same person, not a new one', () {
@@ -62,8 +77,10 @@ void main() {
 
     test('zero pressure is exactly a no-op', () {
       final same = base.atStakes(0);
-      expect(same.strategicBaseline.vpipTarget,
-          base.strategicBaseline.vpipTarget);
+      expect(
+        same.strategicBaseline.vpipTarget,
+        base.strategicBaseline.vpipTarget,
+      );
       expect(same.skill, base.skill);
     });
 
@@ -80,10 +97,11 @@ void main() {
   });
 
   group('the field itself gets tougher', () {
-    List<String> fieldAt(int buyIn) => FieldBuilder(
-          humanName: 'You',
-          rng: Random(4),
-        ).build(selectedIds: const {}, entrants: 60, buyIn: buyIn).map((p) => p.id).toList();
+    List<String> fieldAt(int buyIn) =>
+        FieldBuilder(humanName: 'You', rng: Random(4))
+            .build(selectedIds: const {}, entrants: 60, buyIn: buyIn)
+            .map((p) => p.id)
+            .toList();
 
     test('a Main Event field is drawn more heavily from pros', () {
       final proIds = builtInProfiles.map((p) => p.id).toSet();
@@ -91,15 +109,22 @@ void main() {
 
       final cheap = fieldAt(100);
       final main = fieldAt(10000);
-      expect(pros(main), greaterThan(pros(cheap)),
-          reason: 'a \$10k field should have fewer recreational players');
+      expect(
+        pros(main),
+        greaterThan(pros(cheap)),
+        reason: 'a \$10k field should have fewer recreational players',
+      );
     });
 
     test('a cheap event is unchanged from the no-buy-in default', () {
-      final none = FieldBuilder(humanName: 'You', rng: Random(4))
-          .build(selectedIds: const {}, entrants: 60);
-      final cheap = FieldBuilder(humanName: 'You', rng: Random(4))
-          .build(selectedIds: const {}, entrants: 60, buyIn: 100);
+      final none = FieldBuilder(
+        humanName: 'You',
+        rng: Random(4),
+      ).build(selectedIds: const {}, entrants: 60);
+      final cheap = FieldBuilder(
+        humanName: 'You',
+        rng: Random(4),
+      ).build(selectedIds: const {}, entrants: 60, buyIn: 100);
       expect(cheap.map((p) => p.id), none.map((p) => p.id));
     });
   });

@@ -60,6 +60,7 @@ class IcmAdjustedDecider implements DecisionPolicy {
   /// The seat's personality, for signature moves that only make sense with the
   /// tournament context to hand (see `Bubble_Predator`). Null for a plain seat.
   final PlayerProfile? profile;
+
   /// Records signature moves when they fire (see [TriggerObserver]).
   final TriggerObserver? triggers;
 
@@ -86,14 +87,17 @@ class IcmAdjustedDecider implements DecisionPolicy {
     // range enormous -- so the player with this move attacks instead of
     // shrinking. Turns a fold or a check into a raise when the pot is unopened
     // and the opponents are the ones who cannot afford to call.
-    final predator = icmDiscipline ? profile?.proficiencyOf('Bubble_Predator') ?? 0.0 : 0.0;
+    final predator = icmDiscipline
+        ? profile?.proficiencyOf('Bubble_Predator') ?? 0.0
+        : 0.0;
     if (predator > 0 &&
         game.board.isEmpty &&
         ctx.bubbleFactor >= _tightenAt &&
         game.raiseCountThisRound == 0 &&
         (action.type == ActionType.fold || action.type == ActionType.check) &&
         p.stack > game.bigBlind * 8 &&
-        _random.nextDouble() < 0.35 * predator * (ctx.bubbleFactor - 1).clamp(0.0, 1.0)) {
+        _random.nextDouble() <
+            0.35 * predator * (ctx.bubbleFactor - 1).clamp(0.0, 1.0)) {
       final to = game.minRaiseTo(p);
       if (to <= game.maxRaiseTo(p) && to > p.currentBet) {
         triggers?.onFired('Bubble_Predator', p.id, game.round);
@@ -101,7 +105,10 @@ class IcmAdjustedDecider implements DecisionPolicy {
       }
     }
 
-    if (icmDiscipline) {
+    // Heads-up for the title the pay-jump folding is wrong: you cannot wait for someone else
+    // to bust, the opponent's range is nearly any two cards, and blinds force
+    // action every hand. Only the push/fold chart's ICM margin applies there.
+    if (icmDiscipline && !(ctx.playersLeft > 0 && ctx.playersLeft <= 2)) {
       if (ctx.bubbleFactor >= _tightenAt) {
         action = _bubbleTighten(game, p, action, ctx);
       } else {
@@ -148,7 +155,8 @@ class IcmAdjustedDecider implements DecisionPolicy {
   /// bubble/ladder discipline they drive is not what read as "too tight".
   double _survivalPressure(TournamentContext ctx) {
     if (ctx.playersLeft <= 0) return 0; // the cash sentinel: no tournament
-    final pressure = 0.12 +
+    final pressure =
+        0.12 +
         0.4 * ctx.ladderPressure +
         0.15 * (ctx.bubbleFactor - 1).clamp(0.0, 2.0);
     return pressure.clamp(0.0, 0.75);
@@ -161,7 +169,11 @@ class IcmAdjustedDecider implements DecisionPolicy {
   /// already gated by the inner policy's own stack-off thresholds, and must not
   /// be silently resized into something smaller than the hand's owner decided.
   GameAction _dampSize(
-      PokerGame game, Player p, GameAction action, double pressure) {
+    PokerGame game,
+    Player p,
+    GameAction action,
+    double pressure,
+  ) {
     if (pressure <= 0) return action;
     final int floor;
     switch (action.type) {
@@ -194,7 +206,11 @@ class IcmAdjustedDecider implements DecisionPolicy {
   static const _weakBar = 0.30;
 
   GameAction _trimGarbageCall(
-      PokerGame game, Player p, GameAction action, TournamentContext ctx) {
+    PokerGame game,
+    Player p,
+    GameAction action,
+    TournamentContext ctx,
+  ) {
     if (action.type != ActionType.call) return action;
     final pressure = _survivalPressure(ctx);
     if (pressure <= 0) return action;
@@ -212,7 +228,11 @@ class IcmAdjustedDecider implements DecisionPolicy {
   /// folds big calls, and abandons weak jams/raises (check if possible, else
   /// fold). Bar and trigger scale with [TournamentContext.ladderPressure].
   GameAction _ladderTighten(
-      PokerGame game, Player p, GameAction action, TournamentContext ctx) {
+    PokerGame game,
+    Player p,
+    GameAction action,
+    TournamentContext ctx,
+  ) {
     final toCall = game.callAmount(p);
     final int risked;
     switch (action.type) {
@@ -237,14 +257,20 @@ class IcmAdjustedDecider implements DecisionPolicy {
         : HandStrength.estimate(game, p);
     if (strength >= bar) return action;
     if (toCall > 0) return const GameAction.fold();
-    return game.canCheck(p) ? const GameAction.check() : const GameAction.fold();
+    return game.canCheck(p)
+        ? const GameAction.check()
+        : const GameAction.fold();
   }
 
   /// Near the bubble, refuse to call off a large chunk of stack without a strong
   /// hand — the "don't bust on the bubble" adjustment. Only demotes big *calls*;
   /// betting/raising and small calls pass through.
   GameAction _bubbleTighten(
-      PokerGame game, Player p, GameAction action, TournamentContext ctx) {
+    PokerGame game,
+    Player p,
+    GameAction action,
+    TournamentContext ctx,
+  ) {
     if (action.type != ActionType.call) return action;
     final toCall = game.callAmount(p);
     if (toCall == 0) return action;

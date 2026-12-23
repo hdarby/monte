@@ -30,8 +30,14 @@ void main() {
       tableSize: 4,
       seed: 1,
       botProfiles: [
-        named[0], named[1], filler, filler,
-        named[2], named[3], named[4], filler,
+        named[0],
+        named[1],
+        filler,
+        filler,
+        named[2],
+        named[3],
+        named[4],
+        filler,
       ],
     );
     // Override seatDraw's random table assignment with the exact split
@@ -70,8 +76,11 @@ void main() {
     c.state.recordBustouts(['e6']);
     c.step();
     c.step();
-    expect(c.featureTableId, 1,
-        reason: 'B is still standing — the pin holds for the whole level');
+    expect(
+      c.featureTableId,
+      1,
+      reason: 'B is still standing — the pin holds for the whole level',
+    );
   });
 
   test('drops to no feature table if the pinned table actually breaks, '
@@ -94,8 +103,11 @@ void main() {
     c.state.recordBustouts(['e7']);
     c.step();
 
-    expect(c.featureTableId, null,
-        reason: 'the pinned table broke — finish the level without one');
+    expect(
+      c.featureTableId,
+      null,
+      reason: 'the pinned table broke — finish the level without one',
+    );
 
     // Stays null for the rest of the level; no substitute is chosen even
     // though table A (with its 2 named players) still qualifies.

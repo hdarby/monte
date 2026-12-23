@@ -179,8 +179,7 @@ void main() {
       expect(v.rank, HandRank.flush);
     });
 
-    test('four cards of a suit in hand is not a flush without 3 on board',
-        () {
+    test('four cards of a suit in hand is not a flush without 3 on board', () {
       // Hole: Ah Kh Qh Jh. Board: 2h 3c 4d 5s 6s — only ONE heart on board.
       // A free-selection evaluator would see 5 hearts total (4 hole + 1
       // board) and wrongly call it a flush; Omaha can only ever use 3 board
@@ -192,23 +191,20 @@ void main() {
       expect(v.rank, isNot(HandRank.flush));
     });
 
-    test(
-      'one suited hole card plus four on board is still not a flush — the '
-      'forced second hole card is never a free pass',
-      () {
-        // Hole: Ah Kc Qd Jc — only ONE heart. Board: 2h 3h 4h 5h 6s — FOUR
-        // hearts. Free selection sees 5 hearts total and calls it a flush;
-        // Omaha must use exactly 2 hole cards, and the second one (Kc/Qd/Jc)
-        // is never a heart, so at most 1 hole heart + 3 board hearts = 4
-        // hearts ever reach the hand — one short, however many hearts are on
-        // board.
-        final v = HandEvaluator.evaluateOmaha(
-          cards('Ah Kc Qd Jc'),
-          cards('2h 3h 4h 5h 6s'),
-        );
-        expect(v.rank, isNot(HandRank.flush));
-      },
-    );
+    test('one suited hole card plus four on board is still not a flush — the '
+        'forced second hole card is never a free pass', () {
+      // Hole: Ah Kc Qd Jc — only ONE heart. Board: 2h 3h 4h 5h 6s — FOUR
+      // hearts. Free selection sees 5 hearts total and calls it a flush;
+      // Omaha must use exactly 2 hole cards, and the second one (Kc/Qd/Jc)
+      // is never a heart, so at most 1 hole heart + 3 board hearts = 4
+      // hearts ever reach the hand — one short, however many hearts are on
+      // board.
+      final v = HandEvaluator.evaluateOmaha(
+        cards('Ah Kc Qd Jc'),
+        cards('2h 3h 4h 5h 6s'),
+      );
+      expect(v.rank, isNot(HandRank.flush));
+    });
 
     test('ignores a pair that is entirely on the board', () {
       // Hole: 7c 2d 9h 4s (no pair). Board: Ks Kd 2h 3c 4d — board pairs

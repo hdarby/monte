@@ -41,7 +41,10 @@ void main() {
       );
       final src = customPlayersDartFile(recs: [rec], pros: [pro]);
 
-      expect(src, contains('final List<PlayerProfile> customRecreationalPlayers'));
+      expect(
+        src,
+        contains('final List<PlayerProfile> customRecreationalPlayers'),
+      );
       expect(src, contains('final List<PlayerProfile> customPros'));
       expect(
         "import 'package:monte/core/domain/ai/player_profile.dart';",

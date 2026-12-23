@@ -32,16 +32,16 @@ class LandingScreen extends StatelessWidget {
                   Text(
                     'Monte',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: AppTheme.gold,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      color: AppTheme.gold,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Choose how you want to play',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Colors.white70,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: Colors.white70),
                   ),
                   const SizedBox(height: 32),
                   LayoutBuilder(

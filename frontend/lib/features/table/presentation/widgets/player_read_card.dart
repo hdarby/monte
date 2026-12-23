@@ -36,7 +36,11 @@ class PlayerReadCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: gold.withValues(alpha: 0.45)),
         boxShadow: const [
-          BoxShadow(color: Colors.black87, blurRadius: 14, offset: Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black87,
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -52,25 +56,38 @@ class PlayerReadCard extends StatelessWidget {
             Wrap(
               spacing: 4,
               runSpacing: 3,
-              children: [
-                for (final l in seatRead.live) _liveChip(l),
-              ],
+              children: [for (final l in seatRead.live) _liveChip(l)],
             ),
             const SizedBox(height: 7),
           ],
           if (selfView)
-            _section(gold, 'YOUR STATS', name, seatRead.mine,
-                subjectIsName: true, statsOnly: true)
+            _section(
+              gold,
+              'YOUR STATS',
+              name,
+              seatRead.mine,
+              subjectIsName: true,
+              statsOnly: true,
+            )
           else
-            _section(gold, 'YOUR READ', name, seatRead.mine,
-                subjectIsName: true),
+            _section(
+              gold,
+              'YOUR READ',
+              name,
+              seatRead.mine,
+              subjectIsName: true,
+            ),
           if (!selfView && seatRead.ofMe != null) ...[
             const SizedBox(height: 10),
             Divider(color: gold.withValues(alpha: 0.25), height: 1),
             const SizedBox(height: 10),
-            _section(gold, "$name'S READ OF ${humanName.toUpperCase()}",
-                humanName, seatRead.ofMe!,
-                subjectIsName: humanName.toLowerCase() != 'you'),
+            _section(
+              gold,
+              "$name'S READ OF ${humanName.toUpperCase()}",
+              humanName,
+              seatRead.ofMe!,
+              subjectIsName: humanName.toLowerCase() != 'you',
+            ),
           ],
         ],
       ),
@@ -104,50 +121,63 @@ class PlayerReadCard extends StatelessWidget {
         children: [
           Icon(icon, size: 10, color: color),
           const SizedBox(width: 3),
-          Text(l.label.toUpperCase(),
-              style: TextStyle(
-                  color: color,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5)),
+          Text(
+            l.label.toUpperCase(),
+            style: TextStyle(
+              color: color,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _section(Color gold, String heading, String subject, PlayerRead read,
-      {required bool subjectIsName, bool statsOnly = false}) {
+  Widget _section(
+    Color gold,
+    String heading,
+    String subject,
+    PlayerRead read, {
+    required bool subjectIsName,
+    bool statsOnly = false,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(heading,
-            style: TextStyle(
-                color: gold.withValues(alpha: 0.8),
-                fontSize: 8,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8)),
-        const SizedBox(height: 4),
-        if (!statsOnly)
-        RichText(
-          text: TextSpan(
-            style: const TextStyle(fontSize: 10, height: 1.3),
-            children: [
-              TextSpan(
-                  text: subject,
-                  style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-              TextSpan(
-                text: read.thin
-                    ? ' — ${read.description}'
-                    : ' ${subjectIsName ? "is" : "are"} ${read.description}.',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontStyle:
-                        read.thin ? FontStyle.italic : FontStyle.normal),
-              ),
-            ],
+        Text(
+          heading,
+          style: TextStyle(
+            color: gold.withValues(alpha: 0.8),
+            fontSize: 8,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
           ),
         ),
+        const SizedBox(height: 4),
+        if (!statsOnly)
+          RichText(
+            text: TextSpan(
+              style: const TextStyle(fontSize: 10, height: 1.3),
+              children: [
+                TextSpan(
+                  text: subject,
+                  style: TextStyle(color: gold, fontWeight: FontWeight.bold),
+                ),
+                TextSpan(
+                  text: read.thin
+                      ? ' — ${read.description}'
+                      : ' ${subjectIsName ? "is" : "are"} ${read.description}.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontStyle: read.thin ? FontStyle.italic : FontStyle.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (!statsOnly && read.tags.isNotEmpty) ...[
           const SizedBox(height: 5),
           Wrap(
@@ -156,8 +186,10 @@ class PlayerReadCard extends StatelessWidget {
             children: [
               for (final t in read.tags)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: gold.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(3),
@@ -174,21 +206,27 @@ class PlayerReadCard extends StatelessWidget {
             for (final (label, value) in read.stats)
               Column(
                 children: [
-                  Text(value,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700)),
-                  Text(label,
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 8)),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: const TextStyle(color: Colors.white54, fontSize: 8),
+                  ),
                 ],
               ),
           ],
         ),
         const SizedBox(height: 4),
-        Text('${read.handsSeen} hands',
-            style: const TextStyle(color: Colors.white38, fontSize: 8)),
+        Text(
+          '${read.handsSeen} hands',
+          style: const TextStyle(color: Colors.white38, fontSize: 8),
+        ),
       ],
     );
   }

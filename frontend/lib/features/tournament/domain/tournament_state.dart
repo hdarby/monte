@@ -46,7 +46,11 @@ class TournamentPlayer {
 
 /// One table's seat order (a list of player ids, seat 0 first).
 class TournamentTable {
-  TournamentTable({required this.id, required this.playerIds, this.isBreaking = false});
+  TournamentTable({
+    required this.id,
+    required this.playerIds,
+    this.isBreaking = false,
+  });
 
   final int id;
   List<String> playerIds;
@@ -73,9 +77,9 @@ class TournamentState {
     List<String>? finishOrder,
     int? prizePool,
     this.status = TournamentStatus.running,
-  })  : finishOrder = finishOrder ?? [],
-        prizePool = prizePool ?? buyIn * players.length,
-        _activeCount = players.values.where((p) => p.isActive).length;
+  }) : finishOrder = finishOrder ?? [],
+       prizePool = prizePool ?? buyIn * players.length,
+       _activeCount = players.values.where((p) => p.isActive).length;
 
   final TournamentStructure structure;
 
@@ -141,7 +145,10 @@ class TournamentState {
   /// [removeFromTables] scans every table to drop the seat; set it false during
   /// large-field attrition, where tables are abstract and rebuilt at the reseat
   /// (the O(tables) scan per bust is the cost that made huge fields crawl).
-  void recordBustouts(List<String> idsWorstFirst, {bool removeFromTables = true}) {
+  void recordBustouts(
+    List<String> idsWorstFirst, {
+    bool removeFromTables = true,
+  }) {
     var place = playersRemaining;
     for (final id in idsWorstFirst) {
       final p = players[id];
@@ -198,7 +205,8 @@ class TournamentState {
     // somebody bought back in. Already-recorded finishes/prizes are
     // untouched: only payouts for places not yet reached move.
     final totalEntries =
-        players.length + players.values.fold<int>(0, (s, p) => s + p.rebuysUsed);
+        players.length +
+        players.values.fold<int>(0, (s, p) => s + p.rebuysUsed);
     payouts = PayoutStructure.forFieldSize(totalEntries);
     return true;
   }

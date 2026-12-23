@@ -290,7 +290,9 @@ class LocalGameRepository extends GameRepository {
       for (var i = 0; i < config.botCount; i++)
         Player(id: 'bot_$i', name: botNames[i], stack: config.startingStack),
     ];
-    _formatSchedule = GameFormatSchedule(_gameFormatOverride ?? config.gameFormat);
+    _formatSchedule = GameFormatSchedule(
+      _gameFormatOverride ?? config.gameFormat,
+    );
     _game = PokerGame(
       players: players,
       smallBlind: config.smallBlind,
@@ -450,7 +452,10 @@ class LocalGameRepository extends GameRepository {
   }
 
   @override
-  Future<void> newGameWithBots(List<BotSpec> bots, {GameFormat? gameFormat}) async {
+  Future<void> newGameWithBots(
+    List<BotSpec> bots, {
+    GameFormat? gameFormat,
+  }) async {
     _seatBots = List.of(bots);
     if (gameFormat != null) _gameFormatOverride = gameFormat;
     await newGame();
@@ -555,7 +560,9 @@ class LocalGameRepository extends GameRepository {
     _turnClockPaused = false;
     final remaining = _pausedRemaining ?? Duration.zero;
     _pausedRemaining = null;
-    _turnDeadline = DateTime.now().add(remaining.isNegative ? Duration.zero : remaining);
+    _turnDeadline = DateTime.now().add(
+      remaining.isNegative ? Duration.zero : remaining,
+    );
     _scheduleTurnTimer();
     _publish();
   }
@@ -600,7 +607,9 @@ class LocalGameRepository extends GameRepository {
     _turnDeadline = null;
     unawaited(
       submitAction(
-        game.canCheck(current) ? const GameAction.check() : const GameAction.fold(),
+        game.canCheck(current)
+            ? const GameAction.check()
+            : const GameAction.fold(),
       ),
     );
   }
@@ -697,5 +706,4 @@ class LocalGameRepository extends GameRepository {
     }
     return 'Guest $_handCounter';
   }
-
 }

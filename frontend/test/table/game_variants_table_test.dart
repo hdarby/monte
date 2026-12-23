@@ -91,18 +91,15 @@ void main() {
       expect(tracker.onHook, {'b', 'c'});
     });
 
-    test(
-      'busting is irrelevant — only a win changes hook status',
-      () {
-        final tracker = StandUpTracker({'a', 'b'}, 50);
-        // There is deliberately no "mark busted" method at all any more:
-        // busting without ever winning a hand is exactly what leaves a
-        // participant on the hook when the game ends.
-        expect(tracker.onHook, {'a', 'b'});
-        tracker.markWon('b');
-        expect(tracker.onHook, {'a'});
-      },
-    );
+    test('busting is irrelevant — only a win changes hook status', () {
+      final tracker = StandUpTracker({'a', 'b'}, 50);
+      // There is deliberately no "mark busted" method at all any more:
+      // busting without ever winning a hand is exactly what leaves a
+      // participant on the hook when the game ends.
+      expect(tracker.onHook, {'a', 'b'});
+      tracker.markWon('b');
+      expect(tracker.onHook, {'a'});
+    });
 
     test('marking an already-off-hook or unknown identity is a no-op', () {
       final tracker = StandUpTracker({'a', 'b'}, 50);
@@ -112,19 +109,16 @@ void main() {
       expect(tracker.onHook, {'b'});
     });
 
-    test(
-      'settles the moment only one participant is still on the hook',
-      () {
-        final tracker = StandUpTracker({'a', 'b', 'c'}, 50);
-        expect(tracker.isResolved, isFalse);
-        tracker.markWon('a');
-        expect(tracker.isResolved, isFalse); // two still on the hook
-        tracker.markWon('b');
-        expect(tracker.isResolved, isTrue); // only 'c' left — settled
-        expect(tracker.loser, 'c');
-        expect(tracker.pot, 150);
-      },
-    );
+    test('settles the moment only one participant is still on the hook', () {
+      final tracker = StandUpTracker({'a', 'b', 'c'}, 50);
+      expect(tracker.isResolved, isFalse);
+      tracker.markWon('a');
+      expect(tracker.isResolved, isFalse); // two still on the hook
+      tracker.markWon('b');
+      expect(tracker.isResolved, isTrue); // only 'c' left — settled
+      expect(tracker.loser, 'c');
+      expect(tracker.pot, 150);
+    });
 
     test('a trailing win after settlement does not reopen the bet', () {
       final tracker = StandUpTracker({'a', 'b'}, 50);
@@ -153,16 +147,13 @@ void main() {
       },
     );
 
-    test(
-      'processing winners one at a time (not a true chop) still locks in '
-      'the loser correctly',
-      () {
-        final tracker = StandUpTracker({'a', 'b'}, 50);
-        tracker.markWon('a'); // settles immediately — only 'b' left
-        expect(tracker.isResolved, isTrue);
-        expect(tracker.loser, 'b');
-      },
-    );
+    test('processing winners one at a time (not a true chop) still locks in '
+        'the loser correctly', () {
+      final tracker = StandUpTracker({'a', 'b'}, 50);
+      tracker.markWon('a'); // settles immediately — only 'b' left
+      expect(tracker.isResolved, isTrue);
+      expect(tracker.loser, 'b');
+    });
 
     test(
       'is keyed by stable identity end to end, not seat id — '
@@ -205,109 +196,106 @@ void main() {
       },
     );
 
-    test(
-      'stale identities from past reseats never inflate the count past '
-      'the actual number of seats',
-      () async {
-        // A long session's worth of replaced bots can leave settings with
-        // more `participantIds` than the table has ever had seats — a real
-        // regression once ("11 of 19 still on the hook" on a 10-handed
-        // table): nothing ever pruned an old identity once its seat got
-        // reseated with someone else, since the picker can only show
-        // checkboxes for *current* seats, never uncheck a ghost.
-        final pro = builtInProfiles.first;
-        final repo = LocalGameRepository(
-          config: TableConfig(
-            playerCount: 2,
-            startingStack: 1000,
-            smallBlind: 5,
-            bigBlind: 10,
-            botThinkTime: Duration.zero,
-            seatBots: [BotSpec(profile: pro)],
-            variants: GameVariantSettings(
-              standUp: StandUpSettings(
-                enabled: true,
-                buyInMultiplier: 20,
-                participantIds: {
-                  'human',
-                  pro.id,
-                  'ghost_from_a_bot_replaced_long_ago',
-                  'another_stale_ghost',
-                },
-              ),
+    test('stale identities from past reseats never inflate the count past '
+        'the actual number of seats', () async {
+      // A long session's worth of replaced bots can leave settings with
+      // more `participantIds` than the table has ever had seats — a real
+      // regression once ("11 of 19 still on the hook" on a 10-handed
+      // table): nothing ever pruned an old identity once its seat got
+      // reseated with someone else, since the picker can only show
+      // checkboxes for *current* seats, never uncheck a ghost.
+      final pro = builtInProfiles.first;
+      final repo = LocalGameRepository(
+        config: TableConfig(
+          playerCount: 2,
+          startingStack: 1000,
+          smallBlind: 5,
+          bigBlind: 10,
+          botThinkTime: Duration.zero,
+          seatBots: [BotSpec(profile: pro)],
+          variants: GameVariantSettings(
+            standUp: StandUpSettings(
+              enabled: true,
+              buyInMultiplier: 20,
+              participantIds: {
+                'human',
+                pro.id,
+                'ghost_from_a_bot_replaced_long_ago',
+                'another_stale_ghost',
+              },
             ),
           ),
-        );
-        addTearDown(repo.dispose);
-        await repo.newGame();
+        ),
+      );
+      addTearDown(repo.dispose);
+      await repo.newGame();
 
-        expect(
-          repo.snapshot.standUpSummary,
-          'Stand-up: 2 of 2 still on the hook — 200 each.',
-        );
-      },
-    );
+      expect(
+        repo.snapshot.standUpSummary,
+        'Stand-up: 2 of 2 still on the hook — 200 each.',
+      );
+    });
   });
 
   group('stand-up settlement', () {
-    test(
-      'pays the loser\'s buy-in to the winner out of real chips, '
-      'forcing a rebuy if the loser can\'t otherwise cover it',
-      () async {
-        // Real profile decider for the bot (not the always-call stub) so it
-        // has a trackable catalog identity — `_sevenDeuceWinsDeal`'s cards
-        // still force the outcome: the human's two pair beats the bot's
-        // pocket kings regardless of how the betting actually goes, and the
-        // human never bets or raises here, so the bot never faces anything
-        // to fold to.
-        final pro = builtInProfiles.first;
-        const bigBlind = 10;
-        const startingStack = 1000;
-        const buyInMultiplier = 150; // owed (one winner) = 1500 > either stack
-        final repo = LocalGameRepository(
-          config: TableConfig(
-            playerCount: 2,
-            startingStack: startingStack,
-            smallBlind: 5,
-            bigBlind: bigBlind,
-            botThinkTime: Duration.zero,
-            seatBots: [BotSpec(profile: pro)],
-            deckBuilder: () => Deck.stacked(_sevenDeuceWinsDeal()),
-            variants: GameVariantSettings(
-              standUp: StandUpSettings(
-                enabled: true,
-                buyInMultiplier: buyInMultiplier,
-                participantIds: {'human', pro.id},
-              ),
+    test('pays the loser\'s buy-in to the winner out of real chips, '
+        'forcing a rebuy if the loser can\'t otherwise cover it', () async {
+      // Real profile decider for the bot (not the always-call stub) so it
+      // has a trackable catalog identity — `_sevenDeuceWinsDeal`'s cards
+      // still force the outcome: the human's two pair beats the bot's
+      // pocket kings regardless of how the betting actually goes, and the
+      // human never bets or raises here, so the bot never faces anything
+      // to fold to.
+      final pro = builtInProfiles.first;
+      const bigBlind = 10;
+      const startingStack = 1000;
+      const buyInMultiplier = 150; // owed (one winner) = 1500 > either stack
+      final repo = LocalGameRepository(
+        config: TableConfig(
+          playerCount: 2,
+          startingStack: startingStack,
+          smallBlind: 5,
+          bigBlind: bigBlind,
+          botThinkTime: Duration.zero,
+          seatBots: [BotSpec(profile: pro)],
+          deckBuilder: () => Deck.stacked(_sevenDeuceWinsDeal()),
+          variants: GameVariantSettings(
+            standUp: StandUpSettings(
+              enabled: true,
+              buyInMultiplier: buyInMultiplier,
+              participantIds: {'human', pro.id},
             ),
           ),
-        );
-        addTearDown(repo.dispose);
-        await repo.newGame();
-        await _checkDownToShowdown(repo);
+        ),
+      );
+      addTearDown(repo.dispose);
+      await repo.newGame();
+      await _checkDownToShowdown(repo);
 
-        const owed = buyInMultiplier * bigBlind; // 1500
-        expect(repo.snapshot.log.any((l) => l.contains('forced to rebuy')), isTrue);
-        expect(
-          repo.snapshot.log.any(
-            (l) => l.contains('never won a hand — pays out $owed'),
-          ),
-          isTrue,
-        );
-        // Exactly one rebuy's worth of real chips got created (the forced
-        // top-up), and the loser's own stack can't have gone negative —
-        // the bot's actual pre-settlement stack isn't pinned down exactly
-        // (the real profile decider chooses its own bet sizes along the
-        // way), so this checks the mechanism's invariants rather than a
-        // precise number: the bot still has *something* (never went
-        // negative), and the human — having won both the hand itself and
-        // the side bet — ends up well clear of its starting stack.
-        final bot = repo.snapshot.seats.firstWhere((s) => !s.isHuman);
-        expect(bot.stack, greaterThanOrEqualTo(0));
-        final human = _seat(repo, 'human');
-        expect(human.stack, greaterThan(startingStack + owed - bigBlind));
-      },
-    );
+      const owed = buyInMultiplier * bigBlind; // 1500
+      expect(
+        repo.snapshot.log.any((l) => l.contains('forced to rebuy')),
+        isTrue,
+      );
+      expect(
+        repo.snapshot.log.any(
+          (l) => l.contains('never won a hand — pays out $owed'),
+        ),
+        isTrue,
+      );
+      // Exactly one rebuy's worth of real chips got created (the forced
+      // top-up), and the loser's own stack can't have gone negative —
+      // the bot's actual pre-settlement stack isn't pinned down exactly
+      // (the real profile decider chooses its own bet sizes along the
+      // way), so this checks the mechanism's invariants rather than a
+      // precise number: the bot still has *something* (never went
+      // negative), and the human — having won both the hand itself and
+      // the side bet — ends up well clear of its starting stack.
+      final bot = repo.snapshot.seats.firstWhere((s) => !s.isHuman);
+      expect(bot.stack, greaterThanOrEqualTo(0));
+      final human = _seat(repo, 'human');
+      expect(human.stack, greaterThan(startingStack + owed - bigBlind));
+    });
 
     test('settles quietly with no payout when everyone has won a hand', () {
       // Direct unit coverage (no repository needed): the "simultaneous

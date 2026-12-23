@@ -13,31 +13,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 // One synthetic hand: a single seat of [model] that voluntarily plays (a preflop
 // call → VPIP) or folds preflop.
 EvalHand _hand(int n, String model, {required bool vpip}) => EvalHand(
-      handNumber: n,
-      smallBlind: 1,
-      bigBlind: 3,
-      board: const [],
-      players: [
-        EvalHandPlayer(
-          id: 'p0', name: 'x', modelId: model, modelLabel: model,
-          position: 'BB', seatsFromButton: 2, holeCards: const ['As', 'Ks'],
-          startingStack: 300, finalStack: vpip ? 300 : 297,
-          folded: !vpip, foldStreet: vpip ? null : 'preflop',
-        ),
-      ],
-      actions: [
-        ActionRecord(
-          playerId: 'p0', street: BettingRound.preflop,
-          type: vpip ? ActionType.call : ActionType.fold, amount: 0, potAfter: 0,
-        ),
-      ],
-      results: const [],
-    );
+  handNumber: n,
+  smallBlind: 1,
+  bigBlind: 3,
+  board: const [],
+  players: [
+    EvalHandPlayer(
+      id: 'p0',
+      name: 'x',
+      modelId: model,
+      modelLabel: model,
+      position: 'BB',
+      seatsFromButton: 2,
+      holeCards: const ['As', 'Ks'],
+      startingStack: 300,
+      finalStack: vpip ? 300 : 297,
+      folded: !vpip,
+      foldStreet: vpip ? null : 'preflop',
+    ),
+  ],
+  actions: [
+    ActionRecord(
+      playerId: 'p0',
+      street: BettingRound.preflop,
+      type: vpip ? ActionType.call : ActionType.fold,
+      amount: 0,
+      potAfter: 0,
+    ),
+  ],
+  results: const [],
+);
 
-List<EvalHand> _sample(String model, {required int vpipN, required int foldN}) => [
-      for (var i = 0; i < vpipN; i++) _hand(i, model, vpip: true),
-      for (var i = 0; i < foldN; i++) _hand(vpipN + i, model, vpip: false),
-    ];
+List<EvalHand> _sample(
+  String model, {
+  required int vpipN,
+  required int foldN,
+}) => [
+  for (var i = 0; i < vpipN; i++) _hand(i, model, vpip: true),
+  for (var i = 0; i < foldN; i++) _hand(vpipN + i, model, vpip: false),
+];
 
 /// In-memory store the job can read/consume.
 class _FakeStore implements EvalHistoryStore {
@@ -74,28 +88,40 @@ void main() {
   group('AutoTuneJob.runIfReady', () {
     final frank = frankDouglas.id; // a home-game amateur that gets tuned
 
-    test('tunes and consumes the sample once enough history has accumulated', () async {
-      // 350 hands at ~57% VPIP vs Frank's intended 50% → the tuner nudges him.
-      final store = _FakeStore(_sample(frank, vpipN: 200, foldN: 150));
-      final c = _container(store);
+    test(
+      'tunes and consumes the sample once enough history has accumulated',
+      () async {
+        // 350 hands at ~57% VPIP vs Frank's intended 50% → the tuner nudges him.
+        final store = _FakeStore(_sample(frank, vpipN: 200, foldN: 150));
+        final c = _container(store);
 
-      final changed = await c.read(autoTuneJobProvider.notifier).runIfReady();
+        final changed = await c.read(autoTuneJobProvider.notifier).runIfReady();
 
-      expect(changed, greaterThan(0), reason: 'a qualifying model is tuned');
-      expect(store.wiped, isTrue, reason: 'the consumed sample is wiped');
-      expect(c.read(autoTuneJobProvider).runs, 1);
-      expect(c.read(autoTuneJobProvider).lastConsumed, 350);
-    });
+        expect(changed, greaterThan(0), reason: 'a qualifying model is tuned');
+        expect(store.wiped, isTrue, reason: 'the consumed sample is wiped');
+        expect(c.read(autoTuneJobProvider).runs, 1);
+        expect(c.read(autoTuneJobProvider).lastConsumed, 350);
+      },
+    );
 
-    test('does nothing while there is too little history to bring in', () async {
-      final store = _FakeStore(_sample(frank, vpipN: 30, foldN: 20)); // 50 < 300
-      final c = _container(store);
+    test(
+      'does nothing while there is too little history to bring in',
+      () async {
+        final store = _FakeStore(
+          _sample(frank, vpipN: 30, foldN: 20),
+        ); // 50 < 300
+        final c = _container(store);
 
-      final changed = await c.read(autoTuneJobProvider.notifier).runIfReady();
+        final changed = await c.read(autoTuneJobProvider.notifier).runIfReady();
 
-      expect(changed, 0);
-      expect(store.wiped, isFalse, reason: 'nothing consumed below the threshold');
-      expect(c.read(autoTuneJobProvider).runs, 0);
-    });
+        expect(changed, 0);
+        expect(
+          store.wiped,
+          isFalse,
+          reason: 'nothing consumed below the threshold',
+        );
+        expect(c.read(autoTuneJobProvider).runs, 0);
+      },
+    );
   });
 }

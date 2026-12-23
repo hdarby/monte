@@ -44,8 +44,11 @@ void main() {
 
     test('reaches four denominations for realistic stacks', () {
       for (final amount in [239400, 735300, 2869600, 60000]) {
-        expect(of(amount, min: 100).columns.length, 4,
-            reason: '$amount collapsed onto too few colours');
+        expect(
+          of(amount, min: 100).columns.length,
+          4,
+          reason: '$amount collapsed onto too few colours',
+        );
       }
     });
 
@@ -124,8 +127,10 @@ void main() {
       // height was never a reliable signal and pretending otherwise is what
       // made the graphic disagree with its own legend.
       expect(of(500000).chipCount, of(5000).chipCount);
-      expect(of(500000).columns.first.denomination,
-          greaterThan(of(5000).columns.first.denomination));
+      expect(
+        of(500000).columns.first.denomination,
+        greaterThan(of(5000).columns.first.denomination),
+      );
     });
   });
 

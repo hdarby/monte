@@ -37,8 +37,7 @@ void main() {
       expect(result[1], 0.0);
     });
 
-    test('an exact river chop splits equity evenly between the tied hands',
-        () {
+    test('an exact river chop splits equity evenly between the tied hands', () {
       // Both hands play the same board (a straight on board neither can
       // beat), and neither hole card improves it — a guaranteed chop.
       final result = AllInEquity.compute(
@@ -75,13 +74,10 @@ void main() {
 
     test('throws when a hand does not have exactly two cards', () {
       expect(
-        () => AllInEquity.compute(
-          [
-            [Card.fromCode('Ah')],
-            _hand('Ks', 'Kd'),
-          ],
-          const [],
-        ),
+        () => AllInEquity.compute([
+          [Card.fromCode('Ah')],
+          _hand('Ks', 'Kd'),
+        ], const []),
         throwsArgumentError,
       );
     });

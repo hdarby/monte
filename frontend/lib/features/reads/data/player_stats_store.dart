@@ -94,9 +94,10 @@ class OpponentStatsService {
   /// remapped to that observer's private impression, so a player never uses
   /// hands it didn't observe. Pass null for [observerId] for a neutral view
   /// (used for the human's own perspective / display of a seat's own play).
-  OpponentReads readsFor(String? Function(String seatId) identityOf,
-          {String? observerId}) =>
-      _BookReads(_book, identityOf, observerId);
+  OpponentReads readsFor(
+    String? Function(String seatId) identityOf, {
+    String? observerId,
+  }) => _BookReads(_book, identityOf, observerId);
 
   Future<void> wipe() async {
     _book = PlayerStatsBook();
@@ -113,8 +114,10 @@ class OpponentStatsService {
     _saveTimer?.cancel();
     // Persist only durable identities; a generated player's reads die with the
     // session (see [PlayerStatsBook.persistable]).
-    _saveTimer =
-        Timer(const Duration(seconds: 3), () => _store.save(_book.persistable()));
+    _saveTimer = Timer(
+      const Duration(seconds: 3),
+      () => _store.save(_book.persistable()),
+    );
   }
 }
 

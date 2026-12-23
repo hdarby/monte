@@ -275,7 +275,8 @@ extension TournamentControllerLive on TournamentController {
           finalStack: live.stack,
           folded: live.hasFolded,
           foldStreet: foldStreet,
-          madeHand: game.board.length >= 3 &&
+          madeHand:
+              game.board.length >= 3 &&
                   live.hole.length == game.gameType.holeCards
               ? game.evaluateHole(live.hole).rank.label
               : null,
@@ -489,8 +490,9 @@ extension TournamentControllerLive on TournamentController {
     // only worth paying for if the button is actually pressed.
     _lastHandReplay = replay;
     _lastHandBigBlind = game.bigBlind;
-    _lastHandFallbackSummary =
-        replay == null ? _summarizeUnreplayedHand(game, liveActions) : null;
+    _lastHandFallbackSummary = replay == null
+        ? _summarizeUnreplayedHand(game, liveActions)
+        : null;
     // Drop busts from the human's table seats locally (avoids the O(tables) scan).
     if (busts.isNotEmpty) {
       final ht = state.tables.firstWhere(
@@ -721,7 +723,10 @@ extension TournamentControllerLive on TournamentController {
     if (_turnClockHeld) return;
     _turnDeadline = _clock.startTurn();
     _turnTimer?.cancel();
-    _turnTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickTurnClock());
+    _turnTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _tickTurnClock(),
+    );
   }
 
   void _tickTurnClock() {

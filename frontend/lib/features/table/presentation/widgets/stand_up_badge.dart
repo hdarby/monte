@@ -10,8 +10,11 @@ class StandUpBadge extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(width: size, height: size, child: CustomPaint(painter: _TrianglePainter()));
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _TrianglePainter()),
+  );
 }
 
 class _TrianglePainter extends CustomPainter {

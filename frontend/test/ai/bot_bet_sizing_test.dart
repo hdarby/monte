@@ -24,7 +24,10 @@ void main() {
           BotSpec(brain: BotType.personality, style: PersonalityArchetype.tag),
           BotSpec(brain: BotType.personality, style: PersonalityArchetype.lag),
           BotSpec(brain: BotType.heuristic),
-          BotSpec(brain: BotType.personality, style: PersonalityArchetype.maniac),
+          BotSpec(
+            brain: BotType.personality,
+            style: PersonalityArchetype.maniac,
+          ),
         ],
       ),
     );
@@ -45,6 +48,10 @@ void main() {
         }
       }
     }
-    expect(checked, greaterThan(50), reason: 'expected plenty of bets to check');
+    expect(
+      checked,
+      greaterThan(50),
+      reason: 'expected plenty of bets to check',
+    );
   });
 }

@@ -55,14 +55,16 @@ LocalGameRepository _repo({bool allowRabbitHunt = true}) => LocalGameRepository(
 );
 
 void main() {
-  test('is available during the hand, off by default, and resets each hand',
-      () async {
-    final repo = _repo();
-    await repo.newGame();
-    expect(repo.snapshot.canRabbitHunt, isTrue);
-    expect(repo.snapshot.rabbitHuntConsented, isFalse);
-    expect(repo.snapshot.rabbitHuntBoard, isNull);
-  });
+  test(
+    'is available during the hand, off by default, and resets each hand',
+    () async {
+      final repo = _repo();
+      await repo.newGame();
+      expect(repo.snapshot.canRabbitHunt, isTrue);
+      expect(repo.snapshot.rabbitHuntConsented, isFalse);
+      expect(repo.snapshot.rabbitHuntBoard, isNull);
+    },
+  );
 
   test('checking the box reveals the rest of the board once folded', () async {
     final repo = _repo();
@@ -120,16 +122,18 @@ void main() {
     expect(repo.snapshot.rabbitHuntBoard, isNull);
   });
 
-  test('a hand that reaches the river has nothing left to rabbit hunt',
-      () async {
-    final repo = _repo();
-    await repo.newGame();
-    repo.setRabbitHuntConsent(true);
-    // Call every street to showdown instead of folding.
-    while (!repo.snapshot.isHandOver) {
-      await repo.submitAction(const GameAction.call());
-    }
-    expect(repo.snapshot.board, hasLength(5));
-    expect(repo.snapshot.rabbitHuntBoard, isNull);
-  });
+  test(
+    'a hand that reaches the river has nothing left to rabbit hunt',
+    () async {
+      final repo = _repo();
+      await repo.newGame();
+      repo.setRabbitHuntConsent(true);
+      // Call every street to showdown instead of folding.
+      while (!repo.snapshot.isHandOver) {
+        await repo.submitAction(const GameAction.call());
+      }
+      expect(repo.snapshot.board, hasLength(5));
+      expect(repo.snapshot.rabbitHuntBoard, isNull);
+    },
+  );
 }

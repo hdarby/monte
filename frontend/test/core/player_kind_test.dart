@@ -49,15 +49,18 @@ void main() {
       expect(hues, hasLength(PlayerKind.values.length));
     });
 
-    test('generated filler is tinted more softly than a chosen personality', () {
-      for (final k in [PlayerKind.pro, PlayerKind.amateur]) {
-        expect(
-          k.tint(generated: true).a,
-          lessThan(k.tint(generated: false).a),
-          reason: '$k filler should be dimmer',
-        );
-      }
-    });
+    test(
+      'generated filler is tinted more softly than a chosen personality',
+      () {
+        for (final k in [PlayerKind.pro, PlayerKind.amateur]) {
+          expect(
+            k.tint(generated: true).a,
+            lessThan(k.tint(generated: false).a),
+            reason: '$k filler should be dimmer',
+          );
+        }
+      },
+    );
 
     test('strength scales the tint without leaving the valid range', () {
       final base = PlayerKind.pro.tint();

@@ -107,9 +107,17 @@ class OpponentRangeRead {
             ? '${hi.label}${hi.label}'
             : '${hi.label}${lo.label}${suited ? 's' : 'o'}';
 
-        final combos = _combosOf(hi, lo, pair: pair, suited: suited, dead: dead);
+        final combos = _combosOf(
+          hi,
+          lo,
+          pair: pair,
+          suited: suited,
+          dead: dead,
+        );
         final s = HandStrength.playabilityOf(
-            Card(hi, Suit.spades), Card(lo, suited ? Suit.spades : Suit.hearts));
+          Card(hi, Suit.spades),
+          Card(lo, suited ? Suit.spades : Suit.hearts),
+        );
         final superPrem = _isSuperPremium(hi, lo, pair);
 
         var weight = _baseWeight(
@@ -144,29 +152,32 @@ class OpponentRangeRead {
           stance = heroEq >= 0.55
               ? RangeStance.ahead
               : heroEq <= 0.45
-                  ? RangeStance.behind
-                  : RangeStance.split;
+              ? RangeStance.behind
+              : RangeStance.split;
         }
 
-        cells.add(RangeReadCell(
-          label: label,
-          row: row,
-          col: col,
-          weight: combos.isEmpty ? 0 : weight,
-          combos: combos.length,
-          heroEquity: heroEq,
-          stance: stance,
-          unlikelyPremium: unlikely,
-        ));
+        cells.add(
+          RangeReadCell(
+            label: label,
+            row: row,
+            col: col,
+            weight: combos.isEmpty ? 0 : weight,
+            combos: combos.length,
+            heroEquity: heroEq,
+            stance: stance,
+            unlikelyPremium: unlikely,
+          ),
+        );
       }
     }
     return OpponentRangeRead(
       cells: cells,
       note: _note(
-          vpip: vpip,
-          preflopRaiseLevel: preflopRaiseLevel,
-          raisedPostflop: raisedPostflop,
-          position: position),
+        vpip: vpip,
+        preflopRaiseLevel: preflopRaiseLevel,
+        raisedPostflop: raisedPostflop,
+        position: position,
+      ),
     );
   }
 
@@ -208,8 +219,11 @@ class OpponentRangeRead {
   /// Postflop aggression polarises toward made value and live semi-bluffs (a
   /// flush/straight draw), away from medium one-pair and dead air.
   static double _postflopPolarisation((Card, Card) combo, List<Card> board) {
-    final made =
-        HandEvaluator.evaluate([combo.$1, combo.$2, ...board]).rank.index;
+    final made = HandEvaluator.evaluate([
+      combo.$1,
+      combo.$2,
+      ...board,
+    ]).rank.index;
     if (made >= HandRank.twoPair.index) return 1.7; // value
     if (made == HandRank.pair.index) return 0.85; // thin
     return _hasStrongDraw(combo, board) ? 1.1 : 0.5; // semi-bluff vs dead air

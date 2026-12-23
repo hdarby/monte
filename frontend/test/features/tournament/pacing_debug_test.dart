@@ -76,7 +76,8 @@ void main() {
         expect(
           n,
           lessThan(first * 2 + 2),
-          reason: 'debugHumanHands grew across levels: $humanHandsPerLevel '
+          reason:
+              'debugHumanHands grew across levels: $humanHandsPerLevel '
               '— looks cumulative again',
         );
       }

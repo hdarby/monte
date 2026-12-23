@@ -76,9 +76,8 @@ class PersonalityPolicy implements DecisionPolicy {
       // is cubic so medium/high aggression barely limps; only genuinely passive
       // styles open a wide limp band. Premiums always raise (cap at 0.85).
       final passivity = 1 - aggr;
-      final raiseBar =
-          (entryBar + passivity * passivity * passivity * 0.8)
-              .clamp(entryBar, 0.85);
+      final raiseBar = (entryBar + passivity * passivity * passivity * 0.8)
+          .clamp(entryBar, 0.85);
       if (canRaise && s >= raiseBar) return openRaise();
       if (s >= entryBar) {
         // Play the rest passively: limp in, or take the free flop in the BB.
@@ -205,7 +204,8 @@ class PersonalityPolicy implements DecisionPolicy {
     // The value bar stays above a coin-flip so passive types don't stab at air.
     if (toCall == 0) {
       final wantsValue = eq > 0.60 - 0.14 * aggr;
-      final bluffChance = bluff * ((1 - eq) * 0.5 + (isDraw ? 0.6 * aggr : 0.0));
+      final bluffChance =
+          bluff * ((1 - eq) * 0.5 + (isDraw ? 0.6 * aggr : 0.0));
       final wantsBluff = _random.nextDouble() < bluffChance;
       if ((wantsValue || wantsBluff) && p.stack > bb) {
         return betBy(0.4 + 0.6 * aggr);
@@ -218,8 +218,10 @@ class PersonalityPolicy implements DecisionPolicy {
     // (stations/gamblers peel). Kept strictly above pot odds so we're not calling
     // every marginal spot.
     final potOdds = toCall / (game.pot + toCall);
-    final continueEq =
-        (potOdds * (1 + 1.1 * tight) - 0.10 * risk).clamp(0.0, 1.0);
+    final continueEq = (potOdds * (1 + 1.1 * tight) - 0.10 * risk).clamp(
+      0.0,
+      1.0,
+    );
 
     final wantsValueRaise = eq > 0.74 - 0.12 * aggr;
     final wantsBluffRaise =

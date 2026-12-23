@@ -70,48 +70,55 @@ void main() {
     expect(c.state.structure.gameFormat, GameFormat.omahaHi);
   });
 
-  test('the human table deals Omaha hole cards on a live PLO tournament',
-      () async {
-    final c = TournamentController.create(
-      structure: TournamentStructure.turbo(
-        clockMode: LevelClockMode.hands,
-        startingStack: 1500,
-      ).withGameFormat(GameFormat.omahaHi),
-      entrants: 12,
-      buyIn: 100,
-      tableSize: 6,
-      seed: 14,
-      humanSeat: true,
-    );
-    addTearDown(c.dispose);
+  test(
+    'the human table deals Omaha hole cards on a live PLO tournament',
+    () async {
+      final c = TournamentController.create(
+        structure: TournamentStructure.turbo(
+          clockMode: LevelClockMode.hands,
+          startingStack: 1500,
+        ).withGameFormat(GameFormat.omahaHi),
+        entrants: 12,
+        buyIn: 100,
+        tableSize: 6,
+        seed: 14,
+        humanSeat: true,
+      );
+      addTearDown(c.dispose);
 
-    var sawFourCards = false;
-    final sub = c.tableStream.listen((snap) {
-      for (final seat in snap.seats) {
-        if (seat.id == 'e0' && (seat.holeCards?.length ?? 0) == 4) {
-          sawFourCards = true;
+      var sawFourCards = false;
+      final sub = c.tableStream.listen((snap) {
+        for (final seat in snap.seats) {
+          if (seat.id == 'e0' && (seat.holeCards?.length ?? 0) == 4) {
+            sawFourCards = true;
+          }
         }
-      }
-      // Auto-play the human seat so the live tournament doesn't stall
-      // waiting on an action nobody is there to give.
-      if (snap.currentPlayerId == 'e0' && snap.actionContext != null) {
-        final ctx = snap.actionContext!;
-        c.submitLiveAction(
-            ctx.canCheck ? const GameAction.check() : const GameAction.fold());
-      }
-    });
+        // Auto-play the human seat so the live tournament doesn't stall
+        // waiting on an action nobody is there to give.
+        if (snap.currentPlayerId == 'e0' && snap.actionContext != null) {
+          final ctx = snap.actionContext!;
+          c.submitLiveAction(
+            ctx.canCheck ? const GameAction.check() : const GameAction.fold(),
+          );
+        }
+      });
 
-    final done = Completer<void>();
-    c.tournamentStream.listen((s) {
-      if (s.finished && !done.isCompleted) done.complete();
-    });
+      final done = Completer<void>();
+      c.tournamentStream.listen((s) {
+        if (s.finished && !done.isCompleted) done.complete();
+      });
 
-    await c.startLive(botDelay: Duration.zero, nextHandDelay: Duration.zero);
-    await done.future.timeout(const Duration(seconds: 20));
-    await sub.cancel();
+      await c.startLive(botDelay: Duration.zero, nextHandDelay: Duration.zero);
+      await done.future.timeout(const Duration(seconds: 20));
+      await sub.cancel();
 
-    expect(sawFourCards, isTrue,
-        reason: 'the human seat never showed 4 hole cards across the '
-            'tournament — PLO is not reaching the live table');
-  });
+      expect(
+        sawFourCards,
+        isTrue,
+        reason:
+            'the human seat never showed 4 hole cards across the '
+            'tournament — PLO is not reaching the live table',
+      );
+    },
+  );
 }

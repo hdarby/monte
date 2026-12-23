@@ -39,14 +39,16 @@ class ProfilePolicy implements DecisionPolicy {
     TriggerObserver? triggers,
     MentalReads? mental,
   }) : _random = random ?? Random(),
-       _rangesByType = ByGameType((t) =>
-           ranges ??
-           PreflopRanges.forTargets(
-             vpipTarget: profile.strategicBaseline.vpipTarget,
-             pfrTarget: profile.strategicBaseline.pfrTarget,
-             threeBetTarget: profile.strategicBaseline.threeBetFrequency,
-             gameType: t,
-           )) {
+       _rangesByType = ByGameType(
+         (t) =>
+             ranges ??
+             PreflopRanges.forTargets(
+               vpipTarget: profile.strategicBaseline.vpipTarget,
+               pfrTarget: profile.strategicBaseline.pfrTarget,
+               threeBetTarget: profile.strategicBaseline.threeBetFrequency,
+               gameType: t,
+             ),
+       ) {
     _reads = reads;
     _triggers = triggers;
     _mental = mental;
@@ -75,10 +77,12 @@ class ProfilePolicy implements DecisionPolicy {
   /// Strength cutoffs for escalated preflop pots. Facing a 3-bet you continue
   /// only with a strong range, and only premiums 4-bet/stack off — otherwise two
   /// "3-bet range" hands raise-war to all-in with junk.
-  static final ByGameType<double> _vs3betCall =
-      ByGameType((t) => PreflopRanges.thresholdForFraction(0.055, gameType: t));
-  static final ByGameType<double> _stackOff =
-      ByGameType((t) => PreflopRanges.thresholdForFraction(0.025, gameType: t));
+  static final ByGameType<double> _vs3betCall = ByGameType(
+    (t) => PreflopRanges.thresholdForFraction(0.055, gameType: t),
+  );
+  static final ByGameType<double> _stackOff = ByGameType(
+    (t) => PreflopRanges.thresholdForFraction(0.025, gameType: t),
+  );
 
   @override
   GameAction decide(PokerGame game, Player p) =>
@@ -96,7 +100,10 @@ class ProfilePolicy implements DecisionPolicy {
     // The same risk-premium clamp `ProfilePostflopPolicy._sizeFraction` already
     // applies postflop, extended to preflop opens/3-bets: an aggressive
     // personality genuinely raises bigger here too, not just after the flop.
-    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(0.6, 1.6);
+    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(
+      0.6,
+      1.6,
+    );
 
     // Position and dead money, for an unopened pot. See [OpenRanges]: opening
     // frequency is driven by how many players are still to act, and by how much
@@ -154,11 +161,16 @@ class ProfilePolicy implements DecisionPolicy {
       // opening frequency derived straight from `pfrTarget` would ignore it,
       // leaving the calibration loop unable to move opening frequency at all.
       final baseFrac = PreflopRanges.fractionForThreshold(
-          ranges.pfr, gameType: gameType);
-      final open = OpenRanges.forSeat(game, p,
-          base: baseFrac,
-          positionAwareness: profile.generalTraits.positionAwareness,
-          positionalProficiency: posProf);
+        ranges.pfr,
+        gameType: gameType,
+      );
+      final open = OpenRanges.forSeat(
+        game,
+        p,
+        base: baseFrac,
+        positionAwareness: profile.generalTraits.positionAwareness,
+        positionalProficiency: posProf,
+      );
       final shift = open - baseFrac;
       if (shift != 0 || tiltVpip != 0 || tiltPfr != 0) {
         // Shift VPIP by the same number of points, so the gap between "hands
@@ -166,7 +178,9 @@ class ProfilePolicy implements DecisionPolicy {
         // the two independently, which is what makes a chaser look different
         // from a blow-up rather than just looser.
         final vpipFrac = PreflopRanges.fractionForThreshold(
-            ranges.vpip, gameType: gameType);
+          ranges.vpip,
+          gameType: gameType,
+        );
         pfrCut = PreflopRanges.thresholdForFraction(
           (open + tiltPfr).clamp(0.02, 0.95),
           gameType: gameType,
@@ -183,9 +197,10 @@ class ProfilePolicy implements DecisionPolicy {
     // when the blinds behind fold to steals too much. No read ⇒ no change, so a
     // read-less exploiter plays its calibrated baseline rather than a bad prior.
     if (_reads != null) {
-      final exploit = ((1 - profile.strategicBaseline.gtoAdherenceWeight) *
-              profile.behavioralModifiers.exploitativeWeight)
-          .clamp(0.0, 1.0);
+      final exploit =
+          ((1 - profile.strategicBaseline.gtoAdherenceWeight) *
+                  profile.behavioralModifiers.exploitativeWeight)
+              .clamp(0.0, 1.0);
       if (exploit > 0) {
         if (raises == 1) {
           final st = _readOfBiggestBettor(game, p);
@@ -217,8 +232,8 @@ class ProfilePolicy implements DecisionPolicy {
     // of position you can't, so it goes up (~4x) to end the hand more often or
     // charge the caller who does come along. `0.6` (~2.6x) was flat across both
     // and landed under even the in-position number.
-    GameAction threeBetVsOpener(Player opener) => raiseBy(
-        OpenRanges.actsAfterPostflop(game, p, opener) ? 0.9 : 1.6);
+    GameAction threeBetVsOpener(Player opener) =>
+        raiseBy(OpenRanges.actsAfterPostflop(game, p, opener) ? 0.9 : 1.6);
 
     // A first-in open has no such anchor — the pot is just the blinds — which is
     // why a pot fraction degenerated into the constant 2.75 BB. Size it from
@@ -234,9 +249,9 @@ class ProfilePolicy implements DecisionPolicy {
       if (posProf > 0 && OpenRanges.playersBehind(game, p) <= 2) {
         _triggers?.onFired('Positional_Warfare', p.id, game.round);
       }
-      return GameAction.raise(OpenSizing.raiseToFor(
-          game, p,
-          sizeScale: sizeScale, random: _random));
+      return GameAction.raise(
+        OpenSizing.raiseToFor(game, p, sizeScale: sizeScale, random: _random),
+      );
     }
 
     // Deep-stack discipline: the deeper the effective stack, the tighter the
@@ -247,8 +262,10 @@ class ProfilePolicy implements DecisionPolicy {
     final deepFactor = StackContext.of(game, p).depthPressure;
     final stackOffBase = _stackOff[gameType];
     final stackOff = (stackOffBase + 0.12 * deepFactor).clamp(0.0, 1.0);
-    final vs3betCall =
-        (_vs3betCall[gameType] + 0.08 * deepFactor).clamp(0.0, 1.0);
+    final vs3betCall = (_vs3betCall[gameType] + 0.08 * deepFactor).clamp(
+      0.0,
+      1.0,
+    );
 
     // Facing a 3-bet or more: only premiums keep raising; a strong-but-not-
     // premium hand flats once; everything else folds. This is what stops the
@@ -277,8 +294,10 @@ class ProfilePolicy implements DecisionPolicy {
       // raise is where "I am coming along anyway" becomes a real action.
       var callCut = _coldCallCut(game, p, vpipCut);
       if (tiltVpip != 0) {
-        final frac =
-            PreflopRanges.fractionForThreshold(callCut, gameType: gameType);
+        final frac = PreflopRanges.fractionForThreshold(
+          callCut,
+          gameType: gameType,
+        );
         callCut = PreflopRanges.thresholdForFraction(
           (frac + tiltVpip).clamp(0.02, 0.95),
           gameType: gameType,
@@ -361,8 +380,9 @@ class ProfilePolicy implements DecisionPolicy {
   /// The opponent who has put the most chips in this round — the preflop
   /// opener/raiser hero would be 3-betting — or null in an unopened pot.
   Player? _biggestBettor(PokerGame game, Player p) {
-    final opps =
-        game.players.where((x) => x.inHand && !identical(x, p)).toList();
+    final opps = game.players
+        .where((x) => x.inHand && !identical(x, p))
+        .toList();
     if (opps.isEmpty) return null;
     opps.sort((a, b) => b.currentBet.compareTo(a.currentBet));
     return opps.first;

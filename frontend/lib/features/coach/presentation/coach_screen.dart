@@ -68,7 +68,9 @@ class CoachScreen extends StatelessWidget {
                   const Text(
                     'Full action analysis is available when it\'s your turn.',
                     style: TextStyle(
-                        color: Colors.white54, fontStyle: FontStyle.italic),
+                      color: Colors.white54,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -115,13 +117,23 @@ class CoachScreen extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white38, fontSize: 10, letterSpacing: 0.8)),
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            color: Colors.white38,
+            fontSize: 10,
+            letterSpacing: 0.8,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.gold)),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.gold,
+          ),
+        ),
       ],
     ),
   );
@@ -213,14 +225,20 @@ class CoachScreen extends StatelessWidget {
       CellStatus.ahead => (const Color(0xFF2E7D32), Colors.white),
       CellStatus.behind => (const Color(0xFFC62828), Colors.white),
       CellStatus.split => (const Color(0xFFEF8E3B), Colors.black),
-      CellStatus.inRange => (AppTheme.gold.withValues(alpha: 0.55), Colors.black),
+      CellStatus.inRange => (
+        AppTheme.gold.withValues(alpha: 0.55),
+        Colors.black,
+      ),
       CellStatus.out => (Colors.white.withValues(alpha: 0.04), Colors.white24),
     };
     return Container(
       width: size,
       height: size,
       margin: const EdgeInsets.all(0.5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(2)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(2),
+      ),
       alignment: Alignment.center,
       child: Text(
         c.label,
@@ -258,8 +276,14 @@ class CoachScreen extends StatelessWidget {
         const Icon(Icons.bolt, color: AppTheme.warnOrange, size: 18),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text,
-              style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35)),
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
         ),
       ],
     ),
@@ -269,14 +293,16 @@ class CoachScreen extends StatelessWidget {
     final sizing = a.toAmount == null
         ? ''
         : ' ${money.format(a.toAmount!)}'
-            '${a.sizingTag == null ? '' : ' (${a.sizingTag})'}';
+              '${a.sizingTag == null ? '' : ' (${a.sizingTag})'}';
     final ev = a.ev >= 0 ? '+${a.ev.round()}' : '${a.ev.round()}';
     final playable = onAction != null;
     final row = Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: recommended ? AppTheme.gold.withValues(alpha: 0.12) : Colors.black26,
+        color: recommended
+            ? AppTheme.gold.withValues(alpha: 0.12)
+            : Colors.black26,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: recommended ? AppTheme.gold : Colors.white10,
@@ -293,23 +319,34 @@ class CoachScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${a.label}$sizing',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  '${a.label}$sizing',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 if (a.note != null)
-                  Text(a.note!,
-                      style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                  Text(
+                    a.note!,
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                  ),
               ],
             ),
           ),
-          Text(ev,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: a.ev >= 0 ? const Color(0xFF66BB6A) : const Color(0xFFEF5350),
-              )),
+          Text(
+            ev,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: a.ev >= 0
+                  ? const Color(0xFF66BB6A)
+                  : const Color(0xFFEF5350),
+            ),
+          ),
           if (playable) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.play_circle_outline,
-                color: Colors.white38, size: 18),
+            const Icon(
+              Icons.play_circle_outline,
+              color: Colors.white38,
+              size: 18,
+            ),
           ],
         ],
       ),
@@ -338,8 +375,10 @@ class CoachScreen extends StatelessWidget {
         const Icon(Icons.lightbulb, color: AppTheme.gold, size: 18),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text,
-              style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35)),
+          child: Text(
+            text,
+            style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35),
+          ),
         ),
       ],
     ),

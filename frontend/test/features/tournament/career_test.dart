@@ -10,11 +10,12 @@ TournamentResult _ev(int buyIn, List<(String, int, int, bool)> f) =>
       finishes: [
         for (final (id, place, prize, faced) in f)
           TournamentFinish(
-              profileId: id,
-              name: id,
-              place: place,
-              prize: prize,
-              facedHuman: faced),
+            profileId: id,
+            name: id,
+            place: place,
+            prize: prize,
+            facedHuman: faced,
+          ),
       ],
     );
 
@@ -28,13 +29,23 @@ TournamentResult _evNamed(int buyIn, List<(String, String, int, int)> f) =>
       entrants: f.length,
       finishes: [
         for (final (id, name, place, prize) in f)
-          TournamentFinish(profileId: id, name: name, place: place, prize: prize),
+          TournamentFinish(
+            profileId: id,
+            name: name,
+            place: place,
+            prize: prize,
+          ),
       ],
     );
 
 TournamentFinish _genFinish(String id, int place, int prize) =>
     TournamentFinish(
-        profileId: id, name: id, place: place, prize: prize, generated: true);
+      profileId: id,
+      name: id,
+      place: place,
+      prize: prize,
+      generated: true,
+    );
 
 void main() {
   test('ROI is measured against money in, not events played', () {
@@ -66,7 +77,9 @@ void main() {
   });
 
   test('a losing personality reports a negative ROI', () {
-    final rows = CareerRow.from([_ev(1000, [('P9', 40, 0, false)])]);
+    final rows = CareerRow.from([
+      _ev(1000, [('P9', 40, 0, false)]),
+    ]);
     expect(rows.first.roi, -100);
     expect(rows.first.net, -1000);
   });
@@ -97,7 +110,11 @@ void main() {
         entrants: 4,
         finishes: [
           const TournamentFinish(
-              profileId: 'P1', name: 'P1', place: 4, prize: 0),
+            profileId: 'P1',
+            name: 'P1',
+            place: 4,
+            prize: 0,
+          ),
           _genFinish('Nit', 1, 500),
           _genFinish('Nit', 2, 0),
           _genFinish('Nit', 3, 0),

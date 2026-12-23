@@ -90,31 +90,33 @@ void main() {
       expect(winner.action.amount, chosen.amount);
     });
 
-    test('folding a hopeless hand: fold has the most visits among the edges',
-        () {
-      final order = _stack(
-        p0: cards('3c 4d'),
-        p1: cards('5h 6s'),
-        board: cards('As Ks Qd 7h 2c'),
-      );
-      final game = _headsUp(order);
-      _passiveUntilRiver(game);
-      game.applyAction(const GameAction.bet(990));
-      final hero = game.currentPlayer!;
+    test(
+      'folding a hopeless hand: fold has the most visits among the edges',
+      () {
+        final order = _stack(
+          p0: cards('3c 4d'),
+          p1: cards('5h 6s'),
+          board: cards('As Ks Qd 7h 2c'),
+        );
+        final game = _headsUp(order);
+        _passiveUntilRiver(game);
+        game.applyAction(const GameAction.bet(990));
+        final hero = game.currentPlayer!;
 
-      final edges = IsmctsEngine(
-        config: const IsmctsConfig(iterations: 500),
-        random: Random(2),
-      ).evaluateEdges(game, hero);
+        final edges = IsmctsEngine(
+          config: const IsmctsConfig(iterations: 500),
+          random: Random(2),
+        ).evaluateEdges(game, hero);
 
-      var winner = edges.first;
-      for (final e in edges) {
-        if (e.visits > winner.visits ||
-            (e.visits == winner.visits && e.meanReward > winner.meanReward)) {
-          winner = e;
+        var winner = edges.first;
+        for (final e in edges) {
+          if (e.visits > winner.visits ||
+              (e.visits == winner.visits && e.meanReward > winner.meanReward)) {
+            winner = e;
+          }
         }
-      }
-      expect(winner.action.type, ActionType.fold);
-    });
+        expect(winner.action.type, ActionType.fold);
+      },
+    );
   });
 }

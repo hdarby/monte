@@ -60,9 +60,9 @@ double _threeBetPctFor(List<HandHistory> hs, String id) {
   addTearDown(repo.dispose);
   repo.simulate(hands);
 
-  final hero = PokerAnalytics.compute(repo.history).firstWhere(
-    (s) => s.id == 'bot_0',
-  );
+  final hero = PokerAnalytics.compute(
+    repo.history,
+  ).firstWhere((s) => s.id == 'bot_0');
   return (
     vpip: hero.vpip,
     pfr: hero.pfr,
@@ -74,7 +74,12 @@ double _threeBetPctFor(List<HandHistory> hs, String id) {
 // ranges and hand-tuned targets). The wider roster — the owner's custom pros and
 // the famous-pro pack — is validated cheaply via [PlayerProfile.preflopFeasibility]
 // (below), so adding hundreds of personalities doesn't blow up this slow test.
-final _referenceProfiles = [danielNegreanu, michaelAddamo, isaacHaxton, bradOwen];
+final _referenceProfiles = [
+  danielNegreanu,
+  michaelAddamo,
+  isaacHaxton,
+  bradOwen,
+];
 
 void main() {
   group('profile calibration (Phase 1b)', () {
@@ -98,22 +103,35 @@ void main() {
         // would signal the bot raising more than its profile (the old all-in
         // spew). So: at most target+2, and no worse than a bounded undershoot.
         void inBand(double measured, double target, String name) {
-          expect(measured, lessThanOrEqualTo(target + 2.0), reason: '$name over');
-          expect(measured, greaterThanOrEqualTo(target - 8.0),
-              reason: '$name under');
+          expect(
+            measured,
+            lessThanOrEqualTo(target + 2.0),
+            reason: '$name over',
+          );
+          expect(
+            measured,
+            greaterThanOrEqualTo(target - 8.0),
+            reason: '$name under',
+          );
         }
 
         inBand(m.pfr, b.pfrTarget * 100, '${p.name} PFR ${m.pfr}');
-        inBand(m.threeBet, b.threeBetFrequency * 100,
-            '${p.name} 3-bet ${m.threeBet}');
+        inBand(
+          m.threeBet,
+          b.threeBetFrequency * 100,
+          '${p.name} 3-bet ${m.threeBet}',
+        );
       }
     });
 
-    test('calibrated thresholds stay nested (3-bet >= open >= vpip cutoffs)', () {
-      final r = const ProfileCalibrator().rangesFor(isaacHaxton);
-      expect(r.threeBet, greaterThanOrEqualTo(r.pfr));
-      expect(r.pfr, greaterThanOrEqualTo(r.vpip));
-    });
+    test(
+      'calibrated thresholds stay nested (3-bet >= open >= vpip cutoffs)',
+      () {
+        final r = const ProfileCalibrator().rangesFor(isaacHaxton);
+        expect(r.threeBet, greaterThanOrEqualTo(r.pfr));
+        expect(r.pfr, greaterThanOrEqualTo(r.vpip));
+      },
+    );
 
     test('every famous-pack pro is calibrator-feasible', () {
       // The owner's hand-made custom pros predate the feasibility rule and are

@@ -78,6 +78,7 @@ class LeaderboardStorylines {
     required Map<String, int> currentChips,
     required int crumbs,
     required int bigBlind,
+    int salt = 0,
   }) {
     final out = <String>[];
     meta.forEach((id, m) {
@@ -86,11 +87,19 @@ class LeaderboardStorylines {
       final chips = currentChips[id];
       if (chips == null || chips > crumbs) return;
       m.fadedLeaderAnnounced = true;
+      final stack = ChronicleGrammar.amt(chips, bigBlind);
+      final who = ChronicleGrammar.who(m, capital: true);
+      final tails = [
+        'now down to $stack and fighting for a double.',
+        'now down to a chip and a chair at $stack.',
+        'now running on fumes with $stack.',
+        'now down to crumbs — $stack and a prayer.',
+        'now hanging by a thread at $stack.',
+        'now $stack deep and looking for a double.',
+      ];
       out.add(
-        '${ChronicleGrammar.who(m, capital: true)} once cracked the '
-        'top $prominentRank; now down to '
-        '${ChronicleGrammar.amt(chips, bigBlind)} and fighting for a '
-        'double.',
+        '$who once cracked the top $prominentRank; '
+        '${tails[(salt + out.length) % tails.length]}',
       );
     });
     return out.take(2).toList();
@@ -106,6 +115,7 @@ class LeaderboardStorylines {
     required int levelJustFinished,
     required Map<String, int> currentChips,
     required int avgStack,
+    Map<String, int> rankOf = const {},
   }) {
     if (avgStack <= 0) return const [];
     final out = <String>[];
@@ -122,7 +132,7 @@ class LeaderboardStorylines {
         '${ChronicleGrammar.who(m, capital: true)} '
         '${ChronicleGrammar.was(m)} down to fumes back on level '
         '${m.crippledAtLevel} — ${ChronicleGrammar.has(m)} clawed all the '
-        'way back into contention.',
+        'way back — ${ChronicleGrammar.standing(chips: chips, avgStack: avgStack, rank: rankOf[id], playersLeft: currentChips.length)}.',
       );
     });
     return out.take(2).toList();

@@ -36,16 +36,22 @@ class HandCoach {
     final dead = {...i.hole, ...i.board};
     final hasHand = i.hole.length == 2;
     final baseRange = HandRange.top(_rangeTop, dead: dead);
-    final range =
-        baseRange.narrowedBy(raiseCount: i.raiseCount, street: i.street);
+    final range = baseRange.narrowedBy(
+      raiseCount: i.raiseCount,
+      street: i.street,
+    );
     // Honest multiway share: hero must be best of all live opponents (a k-way
     // tie splits). This is correctly lower than heads-up equity but nothing
     // like the old equity^opponents, which crushed strong hands to nonsense
     // (AKo three-way read as ~18% instead of ~40%).
     double share(HandRange r) => PostflopEquity.equityMultiway(
-          i.hole, i.board, r,
-          opponents: opp, iterations: _iterations, random: rng,
-        ).clamp(0.01, 0.99);
+      i.hole,
+      i.board,
+      r,
+      opponents: opp,
+      iterations: _iterations,
+      random: rng,
+    ).clamp(0.01, 0.99);
     final equity = hasHand ? share(range) : 0.5;
     // Equity against the range that keeps going once the hero puts in *more*
     // money, as a function of how many "raise steps" of pressure that continuing
@@ -72,14 +78,18 @@ class HandCoach {
     double calledEquity(int level) => !hasHand
         ? 0.5
         : calledMemo.putIfAbsent(level, () {
-            final narrowed =
-                baseRange.narrowedBy(raiseCount: level, street: i.street);
+            final narrowed = baseRange.narrowedBy(
+              raiseCount: level,
+              street: i.street,
+            );
             if (i.board.isEmpty) return share(narrowed);
-            return share(narrowed.polarisedOn(
-              i.board,
-              bluffFraction: 0.05,
-              betRangeFraction: pow(0.55, level).toDouble().clamp(0.05, 0.85),
-            ));
+            return share(
+              narrowed.polarisedOn(
+                i.board,
+                bluffFraction: 0.05,
+                betRangeFraction: pow(0.55, level).toDouble().clamp(0.05, 0.85),
+              ),
+            );
           });
 
     final madeHand = i.board.length >= 3 && hasHand
@@ -101,8 +111,9 @@ class HandCoach {
     final polarized = toCall > 0 && onLateStreet && betFrac >= 0.66;
 
     final rangeRead = _rangeRead(i, range, dead, breakdown, opp);
-    final polarizedNote =
-        polarized ? _polarizedNote(potOdds, betFrac, breakdown) : null;
+    final polarizedNote = polarized
+        ? _polarizedNote(potOdds, betFrac, breakdown)
+        : null;
     final actionRead = _actionRead(i, betFrac);
 
     // --- Candidate action EVs ---
@@ -225,7 +236,21 @@ class HandCoach {
     return r * 13 + c;
   }
 
-  static const _gridRanks = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+  static const _gridRanks = [
+    'A',
+    'K',
+    'Q',
+    'J',
+    'T',
+    '9',
+    '8',
+    '7',
+    '6',
+    '5',
+    '4',
+    '3',
+    '2',
+  ];
 
   static List<String> _gridLabels() => [
     for (var r = 0; r < 13; r++)
@@ -238,7 +263,10 @@ class HandCoach {
 
   /// Orders hand-class labels by strength; strongest-first for what we lose to,
   /// weakest-first for what we beat. Keeps a readable handful.
-  static List<String> _topClasses(Set<String> labels, {required bool ascending}) {
+  static List<String> _topClasses(
+    Set<String> labels, {
+    required bool ascending,
+  }) {
     const order = [
       'High Card',
       'Pair',
@@ -264,7 +292,8 @@ class HandCoach {
   /// callers left are stronger — this is what stops a huge overbet/shove from
   /// being scored against a loose range it would never actually get called by.
   static int _calledLevel(int raiseCount, double betFrac) {
-    var level = raiseCount + 1; // continuing at all means beating our aggression
+    var level =
+        raiseCount + 1; // continuing at all means beating our aggression
     if (betFrac >= 4) {
       level += 3; // overbet / shove into a small pot — only the nuts call
     } else if (betFrac >= 2) {
@@ -286,27 +315,33 @@ class HandCoach {
     final toCall = i.toCall;
 
     if (toCall > 0) {
-      out.add(const ActionEv(
-        kind: CoachAction.fold,
-        label: 'Fold',
-        ev: 0,
-        note: 'Forfeit the pot; risk nothing more.',
-      ));
+      out.add(
+        const ActionEv(
+          kind: CoachAction.fold,
+          label: 'Fold',
+          ev: 0,
+          note: 'Forfeit the pot; risk nothing more.',
+        ),
+      );
       final evCall = equity * pot - (1 - equity) * toCall;
-      out.add(ActionEv(
-        kind: CoachAction.call,
-        label: 'Call',
-        toAmount: toCall,
-        ev: evCall,
-        note: 'Win $pot w.p. ${_pct(equity)}, lose the call otherwise.',
-      ));
+      out.add(
+        ActionEv(
+          kind: CoachAction.call,
+          label: 'Call',
+          toAmount: toCall,
+          ev: evCall,
+          note: 'Win $pot w.p. ${_pct(equity)}, lose the call otherwise.',
+        ),
+      );
     } else if (i.canCheck) {
-      out.add(ActionEv(
-        kind: CoachAction.check,
-        label: 'Check',
-        ev: equity * pot * 0.85,
-        note: 'Realize your equity passively — no fold equity.',
-      ));
+      out.add(
+        ActionEv(
+          kind: CoachAction.check,
+          label: 'Check',
+          ev: equity * pot * 0.85,
+          note: 'Realize your equity passively — no fold equity.',
+        ),
+      );
     }
 
     // Bet / raise sizes as pot fractions (mirrors the action bar's sizing),
@@ -318,17 +353,27 @@ class HandCoach {
       final seen = <int>{};
       final raising = toCall > 0;
       for (final (frac, tag) in fractions) {
-        final to = (i.currentBet + pot * frac)
-            .round()
-            .clamp(i.minRaiseTo, i.maxRaiseTo);
+        final to = (i.currentBet + pot * frac).round().clamp(
+          i.minRaiseTo,
+          i.maxRaiseTo,
+        );
         if (!seen.add(to)) continue; // clamped onto an existing size
         out.add(_betEv(i, pot, calledEquity, to, tag, raising));
       }
       // Add an explicit all-in when short or when it isn't already the top size.
       if (spr < 1.5 || !seen.contains(i.maxRaiseTo)) {
         if (seen.add(i.maxRaiseTo)) {
-          out.add(_betEv(i, pot, calledEquity, i.maxRaiseTo, 'all-in', raising,
-              allIn: true));
+          out.add(
+            _betEv(
+              i,
+              pot,
+              calledEquity,
+              i.maxRaiseTo,
+              'all-in',
+              raising,
+              allIn: true,
+            ),
+          );
         }
       }
     }
@@ -373,7 +418,8 @@ class HandCoach {
       toAmount: to,
       sizingTag: allIn ? 'all-in' : tag,
       ev: ev,
-      note: 'Fold equity ~${_pct(fEq)}; when called, ${_pct(eqCalled)} of a '
+      note:
+          'Fold equity ~${_pct(fEq)}; when called, ${_pct(eqCalled)} of a '
           '$calledPot pot.',
     );
   }
@@ -398,15 +444,20 @@ class HandCoach {
       1 => 'a raise',
       _ => 'no raise',
     };
-    final head = '$who in the pot. After $aggression this street, their '
+    final head =
+        '$who in the pot. After $aggression this street, their '
         'continuing range is roughly the top $pct% of hands.';
     if (b == null) return head;
     return '$head Right now you beat ${_pct(b.beat)} of it'
         '${b.loseClasses.isEmpty ? '' : ' and lose to ${_pct(b.lose)} '
-            '(${b.loseClasses.join(', ')})'}.';
+                  '(${b.loseClasses.join(', ')})'}.';
   }
 
-  static String _polarizedNote(double? potOdds, double betFrac, RangeBreakdown? b) {
+  static String _polarizedNote(
+    double? potOdds,
+    double betFrac,
+    RangeBreakdown? b,
+  ) {
     final needed = potOdds == null ? '—' : _pct(potOdds);
     return 'Polarized spot: a big ${_x(betFrac)} bet reps strong value or a '
         'bluff, with little in between. This is a bluff-catch — the call turns '
@@ -420,7 +471,7 @@ class HandCoach {
     if (i.toCall <= 0) {
       return i.canCheck
           ? 'Checked to you on the ${i.street.label.toLowerCase()}. You can '
-              'check or take the betting lead.'
+                'check or take the betting lead.'
           : 'Your action on the ${i.street.label.toLowerCase()}.';
     }
     return 'Facing a ${_x(betFrac)} bet on the ${i.street.label.toLowerCase()} '
@@ -441,10 +492,11 @@ class HandCoach {
       CoachAction.check =>
         'Check — realize your ${_pct(equity)} cheaply; not enough to bet for '
             'value or fold equity.',
-      CoachAction.call => polarized
-          ? 'Call — as a bluff-catcher your ${_pct(equity)} beats the $odds pot '
-              'odds; you only need enough of their range to be bluffs.'
-          : 'Call — ${_pct(equity)} beats the $odds pot odds.',
+      CoachAction.call =>
+        polarized
+            ? 'Call — as a bluff-catcher your ${_pct(equity)} beats the $odds pot '
+                  'odds; you only need enough of their range to be bluffs.'
+            : 'Call — ${_pct(equity)} beats the $odds pot odds.',
       CoachAction.bet || CoachAction.raise =>
         '${best.label} ${best.sizingTag} — highest-EV line: '
             '${_pct(equity)} equity plus fold equity make it best.',

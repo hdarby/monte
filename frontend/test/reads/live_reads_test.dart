@@ -42,17 +42,25 @@ void main() {
     }
 
     test('a blind that cannot be stolen is worth knowing about', () {
-      expect(PlayerRead.of(stats(foldBlind: 0.25)).tags,
-          contains('defends blinds hard'));
-      expect(PlayerRead.of(stats(foldBlind: 0.85)).tags,
-          contains('folds blinds to steals'));
+      expect(
+        PlayerRead.of(stats(foldBlind: 0.25)).tags,
+        contains('defends blinds hard'),
+      );
+      expect(
+        PlayerRead.of(stats(foldBlind: 0.85)).tags,
+        contains('folds blinds to steals'),
+      );
     });
 
     test('3-bet folding is reported at both extremes', () {
-      expect(PlayerRead.of(stats(fold3: 0.80)).tags,
-          contains('overfolds to 3-bets'));
-      expect(PlayerRead.of(stats(fold3: 0.20)).tags,
-          contains('never folds to a 3-bet'));
+      expect(
+        PlayerRead.of(stats(fold3: 0.80)).tags,
+        contains('overfolds to 3-bets'),
+      );
+      expect(
+        PlayerRead.of(stats(fold3: 0.20)).tags,
+        contains('never folds to a 3-bet'),
+      );
     });
 
     test('the limp gap is read from VPIP minus PFR', () {

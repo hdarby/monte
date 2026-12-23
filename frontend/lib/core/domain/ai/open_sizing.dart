@@ -145,8 +145,7 @@ class OpenSizing {
     double sizeScale = 1.0,
   }) {
     var to = baseForDepth(depthBb);
-    to -= _anteDiscountPerBb *
-        (deadMoneyBb - noAnteDeadMoney).clamp(0.0, 3.0);
+    to -= _anteDiscountPerBb * (deadMoneyBb - noAnteDeadMoney).clamp(0.0, 3.0);
     to += _perLimper * limpers.clamp(0, _maxLimpersCharged);
     to = _minBb + (to - _minBb) * sizeScale;
     return to.clamp(_minBb, _maxBb);
@@ -166,11 +165,13 @@ class OpenSizing {
   /// `hasActedThisRound` is what excludes the big blind itself, whose chips are
   /// forced and whose option is still live — it is dead money, not a limper.
   static int limperCount(PokerGame game, Player p) => game.players
-      .where((x) =>
-          !identical(x, p) &&
-          !x.hasFolded &&
-          x.hasActedThisRound &&
-          x.currentBet == game.bigBlind)
+      .where(
+        (x) =>
+            !identical(x, p) &&
+            !x.hasFolded &&
+            x.hasActedThisRound &&
+            x.currentBet == game.bigBlind,
+      )
       .length;
 
   /// The total chip amount to open-raise **to** for [p] in an unopened pot.

@@ -79,13 +79,13 @@ class HeuristicPostflopEvaluator {
 
     ({ActionCandidate chosen, ActionCandidate? runnerUp}) only(
       ActionCandidate c,
-    ) =>
-        (chosen: c, runnerUp: null);
+    ) => (chosen: c, runnerUp: null);
 
     // No bet to face: value-bet (exploit bets thinner) or bluff (exploit and
     // draws bluff more; GTO still bluffs a small balanced amount).
     if (toCall == 0) {
-      final wantsValue = eq >
+      final wantsValue =
+          eq >
           valueThreshold(
             exploit: exploit,
             pv: pv,
@@ -97,15 +97,19 @@ class HeuristicPostflopEvaluator {
       final tiltBluff = mood == null || !mood.isTilted
           ? 1.0
           : (1 +
-                  0.9 * mood.tiltPressure * profile.proficiencyOf('Tilt_Blowup') -
-                  0.7 * mood.tiltPressure *
-                      profile.proficiencyOf('Tilt_Shutdown'))
-              .clamp(0.1, 2.5);
-      final bluffChance = tiltBluff *
+                    0.9 *
+                        mood.tiltPressure *
+                        profile.proficiencyOf('Tilt_Blowup') -
+                    0.7 *
+                        mood.tiltPressure *
+                        profile.proficiencyOf('Tilt_Shutdown'))
+                .clamp(0.1, 2.5);
+      final bluffChance =
+          tiltBluff *
           ((0.10 + 0.35 * exploit + 0.30 * pv + 0.30 * sr) *
-                      ((1 - eq) * 0.6 + (isDraw ? 0.4 : 0.0)) +
-                  0.4 * rBluffMore) *
-              (1 - 0.45 * deepFactor);
+                  ((1 - eq) * 0.6 + (isDraw ? 0.4 : 0.0)) +
+              0.4 * rBluffMore) *
+          (1 - 0.45 * deepFactor);
       final wantsBluff = _random.nextDouble() < bluffChance;
 
       final float = profile.proficiencyOf('Float_And_Take_Away');
@@ -119,7 +123,14 @@ class HeuristicPostflopEvaluator {
           _random.nextDouble() < 0.65 * float) {
         final b = betBy((0.55 * sizeScale).clamp(0.33, 0.75));
         final risked = b.amount - p.currentBet;
-        if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true)) {
+        if (commitOk(
+          p,
+          risked,
+          eq,
+          deepFactor,
+          pot: game.pot,
+          aggressive: true,
+        )) {
           return (
             chosen: ActionCandidate(b, label: 'floatTakeAway'),
             runnerUp: null,
@@ -134,8 +145,10 @@ class HeuristicPostflopEvaluator {
           p.stack > bb &&
           _random.nextDouble() < crPlan) {
         return (
-          chosen:
-              ActionCandidate(const GameAction.check(), label: 'checkRaisePlan'),
+          chosen: ActionCandidate(
+            const GameAction.check(),
+            label: 'checkRaisePlan',
+          ),
           runnerUp: null,
         );
       }
@@ -148,7 +161,10 @@ class HeuristicPostflopEvaluator {
           tc.madeAtLeast(HandRank.threeOfAKind) &&
           _random.nextDouble() < 0.55 * trap) {
         return (
-          chosen: ActionCandidate(const GameAction.check(), label: 'slowPlayTrap'),
+          chosen: ActionCandidate(
+            const GameAction.check(),
+            label: 'slowPlayTrap',
+          ),
           runnerUp: null,
         );
       }
@@ -170,7 +186,14 @@ class HeuristicPostflopEvaluator {
           ),
         );
         final risked = b.amount - p.currentBet;
-        if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true) &&
+        if (commitOk(
+              p,
+              risked,
+              eq,
+              deepFactor,
+              pot: game.pot,
+              aggressive: true,
+            ) &&
             flushCommitOk(game, p, risked, eq)) {
           return (
             chosen: ActionCandidate(
@@ -181,7 +204,8 @@ class HeuristicPostflopEvaluator {
                 'pv': pv,
                 'geoBoost': geoBoost,
                 'sr': sr,
-                'tiltBlowupBluff': wantsBluff &&
+                'tiltBlowupBluff':
+                    wantsBluff &&
                     !wantsValue &&
                     mood != null &&
                     mood.isTilted &&
@@ -208,16 +232,17 @@ class HeuristicPostflopEvaluator {
     final onRiver = game.round == BettingRound.river;
     final wantsBluffRaise = onRiver
         ? eq < 0.35 &&
-            _random.nextDouble() <
-                (0.005 + 0.5 * rBluffMore.clamp(0.0, 0.30)).clamp(0.0, 0.10)
+              _random.nextDouble() <
+                  (0.005 + 0.5 * rBluffMore.clamp(0.0, 0.30)).clamp(0.0, 0.10)
         : isDraw &&
-            _random.nextDouble() <
-                (0.04 +
-                        0.22 * exploit +
-                        0.22 * pv +
-                        (isCheckRaise ? 0.16 + 0.28 * checkRaiseProf : 0.0)) *
-                    (1 - 0.55 * deepFactor);
-    final wantsCheckRaise = isCheckRaise &&
+              _random.nextDouble() <
+                  (0.04 +
+                          0.22 * exploit +
+                          0.22 * pv +
+                          (isCheckRaise ? 0.16 + 0.28 * checkRaiseProf : 0.0)) *
+                      (1 - 0.55 * deepFactor);
+    final wantsCheckRaise =
+        isCheckRaise &&
         (tc.madeAtLeast(HandRank.twoPair) || (isDraw && !tc.onRiver)) &&
         _random.nextDouble() < 0.30 + 0.35 * checkRaiseProf;
 
@@ -238,17 +263,26 @@ class HeuristicPostflopEvaluator {
         ),
       );
       final risked = r.amount - p.currentBet;
-      if (commitOk(p, risked, eq, deepFactor, pot: game.pot, aggressive: true) &&
+      if (commitOk(
+            p,
+            risked,
+            eq,
+            deepFactor,
+            pot: game.pot,
+            aggressive: true,
+          ) &&
           flushCommitOk(game, p, risked, eq)) {
-        return only(ActionCandidate(
-          r,
-          label: 'raise',
-          meta: {
-            'pv': pv,
-            'geoBoost': geoBoost,
-            'checkRaiseMerchant': isCheckRaise && checkRaiseProf > 0,
-          },
-        ));
+        return only(
+          ActionCandidate(
+            r,
+            label: 'raise',
+            meta: {
+              'pv': pv,
+              'geoBoost': geoBoost,
+              'checkRaiseMerchant': isCheckRaise && checkRaiseProf > 0,
+            },
+          ),
+        );
       }
       // Too committing to raise deep without the goods — just continue if priced.
     }
@@ -309,11 +343,13 @@ class HeuristicPostflopEvaluator {
         canRaise &&
         _random.nextDouble() < 0.5 * floatProf &&
         commitOk(p, toCall, eq, deepFactor, pot: game.pot)) {
-      return only(ActionCandidate(
-        const GameAction.call(),
-        label: 'floatCall',
-        meta: barShiftMeta,
-      ));
+      return only(
+        ActionCandidate(
+          const GameAction.call(),
+          label: 'floatCall',
+          meta: barShiftMeta,
+        ),
+      );
     }
 
     final heroCallChance = (0.01 + rSuspect).clamp(0.0, 0.30);
@@ -321,12 +357,14 @@ class HeuristicPostflopEvaluator {
         _random.nextDouble() < heroCallChance &&
         commitOk(p, toCall, eq, deepFactor, pot: game.pot) &&
         flushCommitOk(game, p, toCall, eq)) {
-      return only(ActionCandidate(
-        const GameAction.call(),
-        label: 'heroCall',
-        margin: eq - (callBar - 0.05),
-        meta: barShiftMeta,
-      ));
+      return only(
+        ActionCandidate(
+          const GameAction.call(),
+          label: 'heroCall',
+          margin: eq - (callBar - 0.05),
+          meta: barShiftMeta,
+        ),
+      );
     }
     return (
       chosen: ActionCandidate(
@@ -378,7 +416,8 @@ class HeuristicPostflopEvaluator {
     double chaseDelta,
     double shutdownDelta,
     bool underbluffFires,
-  }) callBarMeta({
+  })
+  callBarMeta({
     required PokerGame game,
     required Player p,
     required PlayerProfile profile,
@@ -402,8 +441,8 @@ class HeuristicPostflopEvaluator {
     final sticky = profile.proficiencyOf('Sticky_Showdown');
     final stickyDelta =
         sticky > 0 && (tc.hasTopPair || tc.madeAtLeast(HandRank.twoPair))
-            ? -0.14 * sticky
-            : 0.0;
+        ? -0.14 * sticky
+        : 0.0;
     callBar += stickyDelta;
 
     final mind = mental?.stateFor(p.id);
@@ -464,7 +503,10 @@ class HeuristicPostflopEvaluator {
     // ordinary bet; its size relative to the stack doesn't.
     final potOddsFrac = pot + risked > 0 ? risked / (pot + risked) : 0.0;
     if (potOddsFrac < 0.05) return true;
-    final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(0.0, 1.0);
+    final commitFrac = ((p.totalContributed + risked) / effTotal).clamp(
+      0.0,
+      1.0,
+    );
     if (commitFrac < 0.30) return true;
     final shallow = aggressive ? 0.0 : 0.30 + 0.30 * commitFrac;
     final deep = deepFactor <= 0 ? 0.0 : 0.53 + 0.50 * commitFrac * deepFactor;
@@ -475,7 +517,11 @@ class HeuristicPostflopEvaluator {
   /// A disciplined player won't stack off with a non-nut flush into a big pot.
   /// Static for the same reason as [commitOk].
   static bool flushCommitOk(
-      PokerGame game, Player p, int risked, double equity) {
+    PokerGame game,
+    Player p,
+    int risked,
+    double equity,
+  ) {
     final sev = _overflushRisk(p.hole, game.board);
     if (sev <= 0) return true;
     final total = p.stack + p.currentBet;
@@ -515,12 +561,12 @@ class HeuristicPostflopEvaluator {
     final retain = equity >= 0.88
         ? 0.00
         : equity >= 0.78
-            ? 0.10
-            : equity >= 0.68
-                ? 0.20
-                : equity >= 0.58
-                    ? 0.35
-                    : 0.55;
+        ? 0.10
+        : equity >= 0.68
+        ? 0.20
+        : equity >= 0.58
+        ? 0.35
+        : 0.55;
     if (!current.isFinite) return retain <= 0 ? 0 : 1e6;
     return current * retain;
   }

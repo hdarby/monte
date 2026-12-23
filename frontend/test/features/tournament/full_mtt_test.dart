@@ -6,7 +6,9 @@ import 'package:monte/features/tournament/domain/tournament_structure.dart';
 TournamentController _mtt(int seed, {int entrants = 18, int tableSize = 6}) =>
     TournamentController.create(
       structure: TournamentStructure.turbo(
-          clockMode: LevelClockMode.hands, startingStack: 1500),
+        clockMode: LevelClockMode.hands,
+        startingStack: 1500,
+      ),
       entrants: entrants,
       buyIn: 100,
       tableSize: tableSize,
@@ -40,15 +42,18 @@ void main() {
       }
     });
 
-    test('conserves chips: total chips always equals entrants x starting stack', () {
-      final c = _mtt(2);
-      const expected = 18 * 1500;
-      c.onRound = () {
-        final total = c.state.players.values.fold(0, (a, p) => a + p.chips);
-        expect(total, expected);
-      };
-      c.runToCompletion();
-    });
+    test(
+      'conserves chips: total chips always equals entrants x starting stack',
+      () {
+        final c = _mtt(2);
+        const expected = 18 * 1500;
+        c.onRound = () {
+          final total = c.state.players.values.fold(0, (a, p) => a + p.chips);
+          expect(total, expected);
+        };
+        c.runToCompletion();
+      },
+    );
 
     test('never lets table sizes differ by more than one', () {
       final c = _mtt(3);
@@ -71,7 +76,9 @@ void main() {
         c.runToCompletion();
         final players = c.state.players.values.toList()
           ..sort((a, b) => a.id.compareTo(b.id));
-        return [for (final p in players) '${p.id}:${p.finishPlace}:${p.prizeWon}'];
+        return [
+          for (final p in players) '${p.id}:${p.finishPlace}:${p.prizeWon}',
+        ];
       }
 
       expect(run(), run());

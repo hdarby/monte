@@ -48,11 +48,11 @@ class PostflopSearchEvaluator {
   /// was, so a disciplined pro's search never valued a stack-off any
   /// differently than a maniac's would.
   PostflopSearchEvaluator(Random random, PlayerProfile profile)
-      : _engine = IsmctsEngine(
-          config: const IsmctsConfig(iterations: 500),
-          random: random,
-          profile: profile.toPersonalityProfile(),
-        );
+    : _engine = IsmctsEngine(
+        config: const IsmctsConfig(iterations: 500),
+        random: random,
+        profile: profile.toPersonalityProfile(),
+      );
 
   final IsmctsEngine _engine;
 
@@ -122,14 +122,15 @@ class PostflopSearchEvaluator {
       ActionType.call => toCall,
       ActionType.bet ||
       ActionType.raise ||
-      ActionType.allIn =>
-        winner.action.amount - p.currentBet,
+      ActionType.allIn => winner.action.amount - p.currentBet,
       ActionType.check || ActionType.fold => 0,
     };
-    final aggressive = winner.action.type == ActionType.bet ||
+    final aggressive =
+        winner.action.type == ActionType.bet ||
         winner.action.type == ActionType.raise ||
         winner.action.type == ActionType.allIn;
-    final disciplined = HeuristicPostflopEvaluator.commitOk(
+    final disciplined =
+        HeuristicPostflopEvaluator.commitOk(
           p,
           risked,
           eq,
@@ -172,7 +173,8 @@ class PostflopSearchEvaluator {
       );
       final wantsValue = eq > threshold;
       final mood = mental?.stateFor(p.id);
-      final tiltBlowupBluff = !wantsValue &&
+      final tiltBlowupBluff =
+          !wantsValue &&
           mood != null &&
           mood.isTilted &&
           profile.proficiencyOf('Tilt_Blowup') > 0;

@@ -9,11 +9,7 @@ import 'package:monte/core/domain/engine/player.dart';
 /// Effective stack depth in BB, given a chip stack at 1/2 blinds.
 const _bb = 2;
 
-PokerGame _game({
-  required int stack,
-  int players = 6,
-  int ante = 0,
-}) {
+PokerGame _game({required int stack, int players = 6, int ante = 0}) {
   final ps = [
     for (var i = 0; i < players; i++)
       Player(id: 'p$i', name: 'p$i', stack: stack),
@@ -31,10 +27,23 @@ void main() {
   group('OpenSizing.baseForDepth', () {
     test('is monotonically increasing in depth', () {
       var prev = 0.0;
-      for (final d in [5.0, 15.0, 25.0, 40.0, 60.0, 100.0, 150.0, 250.0, 500.0]) {
+      for (final d in [
+        5.0,
+        15.0,
+        25.0,
+        40.0,
+        60.0,
+        100.0,
+        150.0,
+        250.0,
+        500.0,
+      ]) {
         final v = OpenSizing.baseForDepth(d);
-        expect(v, greaterThanOrEqualTo(prev),
-            reason: 'open size must not shrink as stacks get deeper (at $d bb)');
+        expect(
+          v,
+          greaterThanOrEqualTo(prev),
+          reason: 'open size must not shrink as stacks get deeper (at $d bb)',
+        );
         prev = v;
       }
     });
@@ -59,7 +68,8 @@ void main() {
       // the average of the two endpoints. Linear interpolation would put the
       // average at 250 instead. This is the property that makes a doubling of
       // stack matter the same amount everywhere.
-      final mid = (OpenSizing.baseForDepth(100) + OpenSizing.baseForDepth(400)) / 2;
+      final mid =
+          (OpenSizing.baseForDepth(100) + OpenSizing.baseForDepth(400)) / 2;
       expect(OpenSizing.baseForDepth(200), closeTo(mid, 0.001));
     });
   });
@@ -81,8 +91,10 @@ void main() {
     test('tournament depth with an ante still opens near 2.2bb', () {
       // Live-cash anchors must not drag tournament sizing up with them: the
       // ante discount is what keeps a 30bb anted open at a sane 2.2x.
-      expect(OpenSizing.openToBb(depthBb: 30, deadMoneyBb: 2.5),
-          closeTo(2.2, 0.2));
+      expect(
+        OpenSizing.openToBb(depthBb: 30, deadMoneyBb: 2.5),
+        closeTo(2.2, 0.2),
+      );
     });
 
     test('deep no-ante opens materially larger than shallow with an ante', () {
@@ -93,18 +105,26 @@ void main() {
 
     test('adds a big blind per limper, capped', () {
       final base = OpenSizing.openToBb(depthBb: 100);
-      expect(OpenSizing.openToBb(depthBb: 100, limpers: 1),
-          closeTo(base + 1.0, 0.01));
-      expect(OpenSizing.openToBb(depthBb: 100, limpers: 2),
-          closeTo(base + 2.0, 0.01));
+      expect(
+        OpenSizing.openToBb(depthBb: 100, limpers: 1),
+        closeTo(base + 1.0, 0.01),
+      );
+      expect(
+        OpenSizing.openToBb(depthBb: 100, limpers: 2),
+        closeTo(base + 2.0, 0.01),
+      );
       // Six limpers must not produce a 9bb open — but three of them must still
       // get charged for in full. The ceiling has to sit above
       // `deepest anchor + max limpers`, or it eats the limper term instead of
       // catching a runaway formula.
-      expect(OpenSizing.openToBb(depthBb: 100, limpers: 6),
-          closeTo(base + 3.0, 0.01));
-      expect(OpenSizing.openToBb(depthBb: 400, limpers: 3),
-          closeTo(3.9 + 3.0, 0.01));
+      expect(
+        OpenSizing.openToBb(depthBb: 100, limpers: 6),
+        closeTo(base + 3.0, 0.01),
+      );
+      expect(
+        OpenSizing.openToBb(depthBb: 400, limpers: 3),
+        closeTo(3.9 + 3.0, 0.01),
+      );
     });
 
     test('never returns an illegal or absurd size', () {
@@ -112,7 +132,10 @@ void main() {
         for (final dead in [1.5, 2.5, 4.5]) {
           for (final limp in [0, 3, 9]) {
             final v = OpenSizing.openToBb(
-                depthBb: depth, deadMoneyBb: dead, limpers: limp);
+              depthBb: depth,
+              deadMoneyBb: dead,
+              limpers: limp,
+            );
             expect(v, inInclusiveRange(2.0, 8.0));
           }
         }
@@ -203,11 +226,17 @@ void main() {
             OpenSizing.raiseToFor(g, p, random: Random(seed)) - base,
         ];
         final meanDrift = samples.reduce((a, b) => a + b) / samples.length;
-        expect(meanDrift.abs(), lessThan(base * 0.05),
-            reason: 'jitter must not secretly shift calibration one way');
+        expect(
+          meanDrift.abs(),
+          lessThan(base * 0.05),
+          reason: 'jitter must not secretly shift calibration one way',
+        );
         for (final s in samples) {
-          expect(s.abs(), lessThanOrEqualTo(_bb * 2),
-              reason: 'jitter must stay small relative to the blind');
+          expect(
+            s.abs(),
+            lessThanOrEqualTo(_bb * 2),
+            reason: 'jitter must stay small relative to the blind',
+          );
         }
       });
 

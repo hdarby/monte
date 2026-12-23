@@ -31,8 +31,8 @@ class ColorUpEvent {
 class ChipSet {
   /// [denominations] must be ascending and positive (e.g. 25, 100, 500, ...).
   ChipSet(this.denominations)
-      : assert(denominations.isNotEmpty),
-        assert(_isAscendingPositive(denominations));
+    : assert(denominations.isNotEmpty),
+      assert(_isAscendingPositive(denominations));
 
   final List<int> denominations;
 
@@ -47,8 +47,17 @@ class ChipSet {
   /// The standard large-field WSOP ladder, big enough for an 8,000-runner Main
   /// Event (a 60k start scales to hundreds of millions in play at the end).
   factory ChipSet.wsop() => ChipSet(const [
-        25, 100, 500, 1000, 5000, 25000, 100000, 500000, 1000000, 5000000,
-      ]);
+    25,
+    100,
+    500,
+    1000,
+    5000,
+    25000,
+    100000,
+    500000,
+    1000000,
+    5000000,
+  ]);
 
   /// The smallest denomination still needed to make every betting unit at a
   /// level exactly: the largest chip that divides the small blind, big blind
@@ -103,6 +112,24 @@ class ChipSet {
     return deltas;
   }
 
+  /// A table's own chip race, settled entirely at that table: [colorUpAtTable]
+  /// plus the table's sub-[newUnit] leftover rounded to the *nearest* whole
+  /// chip — the player with the biggest remaining odd chips is rounded up to
+  /// one more new chip when the leftover is at least half a unit, otherwise
+  /// the leftover is dropped (rounded down). Every stack ends a multiple of
+  /// [newUnit] and no chips cross a table line, at the cost of the field's
+  /// total drifting by under half a unit per table, like a real tournament
+  /// floor. Returns the signed delta per player id.
+  Map<String, int> colorUpTableNearest(Map<String, int> stacks, int newUnit) {
+    final r = colorUpAtTable(stacks, newUnit);
+    final deltas = Map<String, int>.of(r.deltas);
+    final c = r.custodian;
+    if (c != null && r.leftover * 2 >= newUnit) {
+      deltas[c] = deltas[c]! + newUnit;
+    }
+    return deltas;
+  }
+
   /// The same race, scoped to one table's own stacks — and, unlike [colorUp],
   /// never forces an uneven leftover onto any one stack, which would leave it
   /// misaligned to [newUnit] (the live betting engine assumes every stack is
@@ -132,8 +159,9 @@ class ChipSet {
     // Award the pooled chips as whole [newUnit] units, largest remainder first
     // (ties broken by id for determinism). This is the "race": your odd chips
     // buy you a shot at a full chip, best partial stack wins first.
-    remainders.sort((a, b) =>
-        b.value != a.value ? b.value - a.value : a.key.compareTo(b.key));
+    remainders.sort(
+      (a, b) => b.value != a.value ? b.value - a.value : a.key.compareTo(b.key),
+    );
     var chipsToAward = pool ~/ newUnit;
     var i = 0;
     while (chipsToAward > 0 && remainders.isNotEmpty) {

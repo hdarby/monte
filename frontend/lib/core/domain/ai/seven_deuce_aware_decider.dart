@@ -18,11 +18,8 @@ import 'package:monte/core/domain/engine/player.dart';
 /// a real player who knows the bounty is live plays that specific combo
 /// differently, not better poker overall.
 class SevenDeuceAwareDecider implements DecisionPolicy {
-  SevenDeuceAwareDecider(
-    this._inner,
-    this._bountyLive, {
-    Random? random,
-  }) : _random = random ?? Random();
+  SevenDeuceAwareDecider(this._inner, this._bountyLive, {Random? random})
+    : _random = random ?? Random();
 
   final DecisionPolicy _inner;
 

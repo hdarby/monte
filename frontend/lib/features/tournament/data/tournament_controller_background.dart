@@ -487,10 +487,34 @@ extension TournamentControllerBackground on TournamentController {
       debugHumanHands: _humanHandsPlayed - _humanHandsAtLevelStart,
       rebuysUsed: rebuysUsed,
       favoriteSeatIds: {for (final p in _favoriteSeats()) p.id},
+      pulse: _recapPulse(),
     );
     _reentriesThisLevel = 0;
     _humanHandsAtLevelStart = _humanHandsPlayed;
     _bgTableHandsAtLevelStart = Map.of(_bgTableHands);
+  }
+
+  /// The live facts the recap's colour sections read: who is tilted or has
+  /// gone quiet (from the mental model), the human's table, the pay ladder.
+  RecapPulse _recapPulse() {
+    final tilt = <String, double>{};
+    final idle = <String, int>{};
+    for (final p in state.activePlayers) {
+      final ms = _mental.stateFor(p.id);
+      if (ms == null) continue;
+      if (ms.isTilted) tilt[p.id] = ms.tiltPressure;
+      idle[p.id] = ms.handsSinceVpip;
+    }
+    final hid = humanId;
+    final table = hid == null
+        ? null
+        : state.tables.where((t) => t.playerIds.contains(hid)).firstOrNull;
+    return RecapPulse(
+      tilt: tilt,
+      idleHands: idle,
+      humanTable: table == null ? const [] : List.of(table.playerIds),
+      payouts: state.payoutTable,
+    );
   }
 
   /// Appends one point to every seat's stack-over-time series (see
@@ -519,30 +543,15 @@ extension TournamentControllerBackground on TournamentController {
     if (newUnit <= oldUnit) return;
     if (newUnit > _displayChipUnit) _displayChipUnit = newUnit;
 
-    // Raced per table, not pooled across the whole field — a real chip race
-    // is a physical event at one table, run by that table's own dealer with
-    // that table's own rack. Racing it against the whole field conserves the
-    // grand total, but it isn't the game that's being modelled: a player's
-    // odd chips were going home with someone else at *their* table, not
-    // funding a stranger's chip three tables over, and from any one table's
-    // seats the race looked badly unbalanced (chips seemingly raced off into
-    // nothing) even though the field-wide ledger was fine.
-    //
-    // `colorUpAtTable` never forces a table's own uneven leftover onto a
-    // stack — that would misalign it to `newUnit`, which the live engine's
-    // `chipUnit` assumes never happens (bets snap to it; a misaligned stack
-    // doesn't). Instead it's collected per table (keyed by that table's
-    // custodian — the biggest remainder, same player a real race would leave
-    // holding the odd chips) and raced a *second*, much smaller time across
-    // just those custodians. This is the only chip movement that ever
-    // crosses a table line, and it's guaranteed to clear with nothing left
-    // over: the sum of every table's leftover is the field's total pooled
-    // remainder minus whole multiples of `newUnit` already awarded, and the
-    // field's total is itself always a multiple of `newUnit` (fixed at
-    // entrants x startingStack), so what's left after every table's own race
-    // has to be one too.
+    // Raced per table, settled at that table: a real chip race is a physical
+    // event run by one table's dealer with that table's own rack, so no chip
+    // ever crosses a table line. Each table's odd chips are raced for whole
+    // new chips (biggest remainder first), and whatever sub-chip pool is left
+    // is rounded to the nearest chip (see `ChipSet.colorUpTableNearest`) — up
+    // for the biggest remainder when at least half a chip, otherwise down.
+    // That means the field's total drifts by under half a new chip per table
+    // per race, tracked in [colorUpDrift]; it is what a real floor does.
     final nonZero = <String, int>{};
-    final leftoverByCustodian = <String, int>{};
     for (final table in state.tables) {
       final tableStacks = {
         for (final id in table.playerIds)
@@ -550,29 +559,11 @@ extension TournamentControllerBackground on TournamentController {
             id: state.players[id]!.chips,
       };
       if (tableStacks.isEmpty) continue;
-      final result = chips.colorUpAtTable(tableStacks, newUnit);
-      result.deltas.forEach((id, d) {
+      chips.colorUpTableNearest(tableStacks, newUnit).forEach((id, d) {
         if (d != 0) {
           state.players[id]!.chips += d;
+          colorUpDrift += d;
           nonZero[id] = d;
-        }
-      });
-      if (result.leftover > 0 && result.custodian != null) {
-        leftoverByCustodian[result.custodian!] = result.leftover;
-      }
-    }
-    if (leftoverByCustodian.isNotEmpty) {
-      // Each entry here already *is* a remainder (always < newUnit), so
-      // racing them as if they were stacks does exactly what's wanted: award
-      // whole newUnit chips to the biggest ones first. `colorUp`'s own
-      // "-remainder" step doesn't touch a real stack (these aren't real
-      // stacks), so only the whole chips actually won are applied below.
-      final crossDeltas = chips.colorUp(leftoverByCustodian, newUnit);
-      crossDeltas.forEach((id, d) {
-        final credit = d + leftoverByCustodian[id]!;
-        if (credit != 0) {
-          state.players[id]!.chips += credit;
-          nonZero[id] = (nonZero[id] ?? 0) + credit;
         }
       });
     }
@@ -752,7 +743,10 @@ extension TournamentControllerBackground on TournamentController {
   /// to where it belongs, in amounts far too small to be felt by anyone
   /// (never the human, and capped well below what one hand could swing).
   void _reconcileChipDrift() {
-    final expected = state.entrants * state.structure.startingStack;
+    // Chip races round odd chips per table, which legitimately moves the
+    // field's total (see [colorUpDrift]); that is not drift to be corrected.
+    final expected =
+        state.entrants * state.structure.startingStack + colorUpDrift;
     var drift =
         expected - state.players.values.fold<int>(0, (a, p) => a + p.chips);
     if (drift == 0) return;

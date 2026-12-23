@@ -34,15 +34,20 @@ void main() {
 
     test('a dead-even gap (margin 0) is picked ~50/50 across seeds', () {
       final chosen = ActionCandidate(chosenAction, label: 'call', margin: 0.0);
-      final runnerUp =
-          ActionCandidate(runnerUpAction, label: 'fold', margin: 0.0);
+      final runnerUp = ActionCandidate(
+        runnerUpAction,
+        label: 'fold',
+        margin: 0.0,
+      );
       final rate = chosenRate(chosen, runnerUp);
-      expect(rate, closeTo(0.5, 0.05),
-          reason: 'gap == 0 must be a genuine coin-flip, not a hard lean');
+      expect(
+        rate,
+        closeTo(0.5, 0.05),
+        reason: 'gap == 0 must be a genuine coin-flip, not a hard lean',
+      );
     });
 
-    test('a gap inside the window is mixed at the logistic-implied ratio',
-        () {
+    test('a gap inside the window is mixed at the logistic-implied ratio', () {
       // Half of closeDecisionMargin (0.01) → k=40 gives pChosen =
       // 1 / (1 + exp(-40 * 0.005)) ≈ 0.5498 — the exact formula `mix` uses.
       const gap = PersonalityPostProcessor.closeDecisionMargin / 2;
@@ -50,25 +55,36 @@ void main() {
       final expected = 1.0 / (1.0 + exp(-k * gap));
 
       final chosen = ActionCandidate(chosenAction, label: 'call', margin: gap);
-      final runnerUp =
-          ActionCandidate(runnerUpAction, label: 'fold', margin: 0.0);
+      final runnerUp = ActionCandidate(
+        runnerUpAction,
+        label: 'fold',
+        margin: 0.0,
+      );
       final rate = chosenRate(chosen, runnerUp);
-      expect(rate, closeTo(expected, 0.05),
-          reason:
-              'a genuine near-tie should land at its logistic-implied ratio, '
-              'not 50/50 and not a hard cutoff');
+      expect(
+        rate,
+        closeTo(expected, 0.05),
+        reason:
+            'a genuine near-tie should land at its logistic-implied ratio, '
+            'not 50/50 and not a hard cutoff',
+      );
     });
 
     test('a wide gap outside the window is chosen deterministically', () {
       // Comfortably outside closeDecisionMargin (0.01).
-      final chosen =
-          ActionCandidate(chosenAction, label: 'call', margin: 0.20);
-      final runnerUp =
-          ActionCandidate(runnerUpAction, label: 'fold', margin: 0.0);
+      final chosen = ActionCandidate(chosenAction, label: 'call', margin: 0.20);
+      final runnerUp = ActionCandidate(
+        runnerUpAction,
+        label: 'fold',
+        margin: 0.0,
+      );
       for (var seed = 0; seed < 200; seed++) {
         final pp = PersonalityPostProcessor(Random(seed));
-        expect(pp.mix(chosen, runnerUp).action, chosenAction,
-            reason: 'a hand nowhere near its bar must never flip on a coin');
+        expect(
+          pp.mix(chosen, runnerUp).action,
+          chosenAction,
+          reason: 'a hand nowhere near its bar must never flip on a coin',
+        );
       }
     });
 

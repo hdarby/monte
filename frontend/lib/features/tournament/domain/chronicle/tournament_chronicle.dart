@@ -5,6 +5,7 @@ import 'package:monte/features/tournament/domain/chronicle/hand_digest.dart';
 import 'package:monte/features/tournament/domain/chronicle/leaderboard_storylines.dart';
 import 'package:monte/features/tournament/domain/chronicle/level_recap.dart';
 import 'package:monte/features/tournament/domain/chronicle/player_meta.dart';
+import 'package:monte/features/tournament/domain/chronicle/recap_color.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart'
     show StandingKind;
 
@@ -18,6 +19,12 @@ class TournamentChronicle {
 
   /// The biggest handful of pots this level, best-first, with what was shown.
   final List<NotablePot> _potsThisLevel = [];
+
+  /// Moves, bluffs, rivalries and bubble bullying for the level.
+  final LevelColor _color = LevelColor();
+
+  /// How many recaps in a row the same player has topped the chip count.
+  int _leadStreak = 0;
 
   /// The ids active at the start of the current level — anyone here who isn't
   /// active at level's end busted this level.
@@ -48,6 +55,7 @@ class TournamentChronicle {
     Map<String, int> rebuysUsed = const {},
   }) {
     _potsThisLevel.clear();
+    _color.reset();
     _levelStartIds = activeChips.keys.toSet();
     for (final e in activeChips.entries) {
       final m = _of(
@@ -69,6 +77,7 @@ class TournamentChronicle {
       m.biggestPotL = 0;
       m.biggestPotHandL = null;
       m.biggestPotUncontestedL = false;
+      m.bestWinStreakL = m.winStreak;
       m.handsDealtL = 0;
       m.vpipL = 0;
       m.rfiL = 0;
@@ -82,6 +91,17 @@ class TournamentChronicle {
   void record(HandDigest d, {required int avgStack}) {
     final winners = d.winners.toSet();
     final big = d.pot >= _bigPotBar(avgStack);
+    _color.record(d, bar: _bigPotBar(avgStack));
+    for (final id in d.participants) {
+      final pm = _meta[id];
+      if (pm == null) continue;
+      if (winners.contains(id)) {
+        pm.winStreak++;
+        if (pm.winStreak > pm.bestWinStreakL) pm.bestWinStreakL = pm.winStreak;
+      } else {
+        pm.winStreak = 0;
+      }
+    }
 
     // Human preflop play-style — every hand at the human's table is a hand
     // they were dealt into, whether or not they ever acted (a walk is still a
@@ -190,6 +210,7 @@ class TournamentChronicle {
     int debugHumanHands = 0,
     Map<String, int> rebuysUsed = const {},
     Set<String> favoriteSeatIds = const {},
+    RecapPulse pulse = const RecapPulse(),
   }) {
     final salt =
         levelJustFinished; // deterministic per-level template rotation.
@@ -279,6 +300,10 @@ class TournamentChronicle {
       finishPlaces,
       prizes,
     );
+    // Lead changes: a new name on top, or the same one holding it.
+    final leadLine = ranked.isEmpty
+        ? null
+        : _leadChangeLine(ranked.first, levelJustFinished);
     // Record this level's leader for next time.
     if (ranked.isNotEmpty) {
       _prevLeaderId = ranked.first;
@@ -295,7 +320,10 @@ class TournamentChronicle {
     final notables = <String>[];
     final bully = _bullyLine(ranked, currentChips, averageStack);
     if (bully != null) notables.add(bully);
-    notables.addAll(_comebackLines(currentChips, averageStack));
+    if (leadLine != null) notables.add(leadLine);
+    notables.addAll(
+      _comebackLines(currentChips, averageStack, rankOf, playersLeft),
+    );
     notables.addAll(_rebuyRecoveryLines(currentChips, averageStack, rankOf));
     notables.addAll(_finalBustAfterRebuysLines(eliminated));
     notables.addAll(
@@ -312,6 +340,7 @@ class TournamentChronicle {
         currentChips: currentChips,
         crumbs: crumbs,
         bigBlind: bigBlind,
+        salt: salt,
       ),
     );
     notables.addAll(
@@ -320,6 +349,7 @@ class TournamentChronicle {
         levelJustFinished: levelJustFinished,
         currentChips: currentChips,
         avgStack: averageStack,
+        rankOf: rankOf,
       ),
     );
     notables.addAll(_storylines(currentChips));
@@ -328,7 +358,26 @@ class TournamentChronicle {
     final yourStory = _yourStory(humanId, currentChips);
     final yourPlayStyle = _yourPlayStyleLines(humanId);
 
+    final color = _color.build(
+      meta: _meta,
+      bigBlind: bigBlind,
+      salt: salt,
+      humanId: humanId,
+      currentChips: currentChips,
+      rankOf: rankOf,
+      playersLeft: playersLeft,
+      paidPlaces: paidPlaces,
+      inMoney: inMoney,
+      averageStack: averageStack,
+      pulse: pulse,
+    );
+
     return LevelRecap(
+      highlights: color.highlights,
+      rivalries: color.rivalries,
+      temperature: color.temperature,
+      yourTable: color.yourTable,
+      ladderLine: color.ladderLine,
       levelJustFinished: levelJustFinished,
       playersLeft: playersLeft,
       eliminatedThisLevel: eliminatedCount,
@@ -411,7 +460,7 @@ class TournamentChronicle {
     final id = ranked.first;
     final chips = currentChips[id] ?? 0;
     final m = _meta[id];
-    if (m == null || chips < avgStack * 2 || m.knockoutsL < 2) return null;
+    if (m == null || chips < avgStack * 2 || m.knockoutsL < 3) return null;
     final xAvg = (chips / avgStack).toStringAsFixed(1);
     return '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.isVerb(m)} bullying the table — $xAvg× the '
         'average stack and ${m.knockoutsL} knockouts this level; nobody can win '
@@ -434,7 +483,12 @@ class TournamentChronicle {
   /// "entered on crumbs, now sitting healthy" chip shape as a genuine
   /// comeback, but it isn't one — the healthy stack came from a new buy-in,
   /// not from winning hands with the short one.
-  List<String> _comebackLines(Map<String, int> currentChips, int avgStack) {
+  List<String> _comebackLines(
+    Map<String, int> currentChips,
+    int avgStack,
+    Map<String, int> rankOf,
+    int playersLeft,
+  ) {
     if (avgStack <= 0) return const [];
     final out = <String>[];
     final crumbs = _crumbs(avgStack);
@@ -446,7 +500,7 @@ class TournamentChronicle {
         out.add(
           '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.was(m)} left for dead at '
           '${ChronicleGrammar.amt(m.levelStartChips, _bb)} and ${ChronicleGrammar.has(m)} clawed all the way back '
-          'to ${ChronicleGrammar.amt(chips, _bb)}.',
+          'to ${ChronicleGrammar.amt(chips, _bb)} — ${ChronicleGrammar.standing(chips: chips, avgStack: avgStack, rank: rankOf[id], playersLeft: playersLeft)}.',
         );
       }
     });
@@ -473,7 +527,7 @@ class TournamentChronicle {
         out.add(
           '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.has(m)} bought back in this level and '
           '${ChronicleGrammar.isVerb(m)} already back to a full stack at '
-          '${ChronicleGrammar.amt(chips, _bb)}.',
+          '${ChronicleGrammar.amt(chips, _bb)} — ${ChronicleGrammar.standing(chips: chips, avgStack: avgStack, rank: rankOf[id], playersLeft: rankOf.length)}.',
         );
       }
     });
@@ -517,7 +571,7 @@ class TournamentChronicle {
         bestId = id;
       }
     }
-    if (bestId == null || best < 2) return null;
+    if (bestId == null || best < 3) return null;
     final m = _meta[bestId];
     if (m == null) return null;
     return 'Bounty leader: ${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.has(m)} sent $best '
@@ -536,6 +590,9 @@ class TournamentChronicle {
       'That\'s a wrap on level $level. ${formatChips(left)} remain; $tail this level.',
       '${formatChips(left)} players left after level $level ($tail).',
       'Level $level down. Survivors: ${formatChips(left)}. This level, $tail.',
+      'The clock ticks over on level $level: ${formatChips(left)} left, and $tail.',
+      '${formatChips(left)} still in their seats after level $level — $tail.',
+      'Level $level is history. ${formatChips(left)} players are left to fight it out; $tail.',
     ];
     final reentryClause = reentries == 0
         ? ''
@@ -556,6 +613,8 @@ class TournamentChronicle {
         'Hand-for-hand territory — just $fromMoney from the money!',
         'The bubble is here: $fromMoney to go until everyone left cashes.',
         'Gut-check time — $fromMoney spots from the money.',
+        'Every fold is a small victory now: $fromMoney from the cash.',
+        'Nobody wants to be the bubble boy — $fromMoney more to go.',
       ];
       return pool[salt % pool.length];
     }
@@ -563,6 +622,8 @@ class TournamentChronicle {
       'The money bubble looms — $fromMoney spots until the cash.',
       '$fromMoney to go until the money; stacks are tightening up.',
       'Pay jumps are in sight: $fromMoney from the money.',
+      'The cash line is getting close — $fromMoney spots away.',
+      'Short stacks are circling the money: $fromMoney to go.',
     ];
     return pool[salt % pool.length];
   }
@@ -638,6 +699,8 @@ class TournamentChronicle {
       '$_ph is on a heater; whispers of a deep run are already starting.',
       '$_ph\'s supporters are making arrangements to come rail their favorite.',
       '$_ph has a mountain of chips and a target on every back at the table.',
+      '$_ph is stacking chips like it is a hobby — nobody wants to be next.',
+      'Short stacks are folding their way out of $_ph\'s path.',
     ];
     const secondPerson = [
       'You are towering over the field — this is the stack everyone else is '
@@ -645,6 +708,8 @@ class TournamentChronicle {
       'You are on a heater, and the whole room can see it.',
       'You have a mountain of chips and a target on your back at every table.',
       'You are the one they are all going to have to go through.',
+      'You are stacking chips, and every table is adjusting around you.',
+      'Short stacks are folding their way out of your path.',
     ];
     out.add(
       lead.isHuman
@@ -692,8 +757,39 @@ class TournamentChronicle {
       'Down to the felt and fighting for a double: ',
       'Nursing short stacks: ',
       'On the ropes: ',
+      'Down to crumbs: ',
+      'Down to a chip and a chair: ',
+      'Running on fumes: ',
+      'Hanging by a thread: ',
+      'Looking for a miracle double: ',
+      'Barely a stack left between them: ',
+      'Staring down the rail: ',
     ];
     return ['${pool[salt % pool.length]}${ChronicleGrammar.nameList(names)}.'];
+  }
+
+  /// "X took the chip lead from Y" or "X has led N levels running". Must run
+  /// before `_prevLeaderId` is overwritten with this level's leader.
+  String? _leadChangeLine(String leaderId, int level) {
+    final prev = _prevLeaderId;
+    final consecutive = prev != null && _prevLeaderLevel == level - 1;
+    if (consecutive && prev == leaderId) {
+      _leadStreak++;
+    } else {
+      _leadStreak = 1;
+    }
+    final m = _meta[leaderId];
+    if (m == null || !m.isPersonality) return null;
+    if (consecutive && prev != leaderId) {
+      final from = _prevLeaderName ?? prev;
+      return '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.has(m)} '
+          'taken the chip lead from $from.';
+    }
+    if (_leadStreak >= 2) {
+      return '${ChronicleGrammar.who(m, capital: true)} ${ChronicleGrammar.has(m)} '
+          'now led the field for $_leadStreak levels running.';
+    }
+    return null;
   }
 
   String? _leaderFollowUp(
@@ -738,7 +834,7 @@ class TournamentChronicle {
               'this level.',
         ));
       }
-      if (m.luckyWinsL >= 2) {
+      if (m.luckyWinsL >= 3) {
         scored.add((
           score: bump + 90 + m.luckyWinsL,
           line:
@@ -795,7 +891,7 @@ class TournamentChronicle {
       buf.write(
         ' Your best pot: ${formatChips(you.biggestPotL)} with ${ChronicleGrammar.phrase(you.biggestPotHandL!)}.',
       );
-    } else if (you.knockoutsL > 0) {
+    } else if (you.knockoutsL >= 3) {
       buf.write(
         ' You scored ${you.knockoutsL} knockout'
         '${you.knockoutsL == 1 ? '' : 's'}.',
@@ -837,7 +933,7 @@ class TournamentChronicle {
       );
     }
 
-    if (you.luckyWinsL > 0) {
+    if (you.luckyWinsL >= 3) {
       out.add(
         'Cards have been kind: ${you.luckyWinsL} all-in'
         '${you.luckyWinsL == 1 ? '' : 's'} won from behind.',

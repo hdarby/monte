@@ -128,6 +128,77 @@ void main() {
     });
   });
 
+  group('knockout and from-behind reporting needs three or more', () {
+    HandDigest ko(String victim) => _hand(
+      pot: 300,
+      winners: const ['you'],
+      showdown: [
+        _e('you', 'You', 300, kind: StandingKind.human),
+        _e(victim, 'Victim', -300),
+      ],
+      busted: [victim],
+    );
+
+    test('two knockouts are not reported', () {
+      final c = fresh();
+      c.record(ko('a'), avgStack: 100);
+      c.record(ko('b'), avgStack: 100);
+      final recap = recapOf(
+        c,
+        level: 1,
+        playersLeft: 2,
+        currentChips: {'you': 700, 'gen': 100},
+      );
+      expect(recap.bountyLine, isNull);
+      expect(recap.yourStory ?? '', isNot(contains('knockout')));
+      expect(recap.notables.join(' '), isNot(contains('wrecking ball')));
+    });
+
+    test('two all-ins won from behind are not reported', () {
+      final c = fresh();
+      for (var i = 0; i < 2; i++) {
+        c.record(
+          _hand(
+            pot: 200,
+            winners: const ['you'],
+            showdown: [
+              _e('you', 'You', 100, kind: StandingKind.human, allIn: true),
+              _e('a', 'Al Pro', -100, allIn: true, aheadOnFlop: true),
+            ],
+          ),
+          avgStack: 100,
+        );
+      }
+      final recap = recapOf(
+        c,
+        level: 1,
+        playersLeft: 4,
+        currentChips: {'you': 300, 'a': 0 + 100, 'b': 100, 'gen': 100},
+      );
+      expect(recap.notables.join(' '), isNot(contains('running hot')));
+      expect(recap.yourPlayStyle.join(' '), isNot(contains('won from behind')));
+    });
+  });
+
+  group('short-stack phrasing', () {
+    test('the short-stack lines vary from level to level', () {
+      final seen = <String>{};
+      for (var level = 1; level <= 7; level++) {
+        final c = fresh();
+        final recap = recapOf(
+          c,
+          level: level,
+          playersLeft: 4,
+          currentChips: {'a': 10, 'b': 150, 'gen': 150, 'you': 150},
+        );
+        final line = recap.fallers.join(' ');
+        expect(line, contains('Al Pro'));
+        seen.add(line);
+      }
+      expect(seen.length, greaterThan(3));
+    });
+  });
+
   group('your best pot', () {
     test('counts a pot won on a fold, not only showdowns', () {
       final c = fresh();
@@ -661,7 +732,12 @@ void main() {
       final text = level4.notables.join(' ');
       expect(text, contains('Al Pro'));
       expect(text, contains('down to fumes back on level 2'));
-      expect(text, contains('clawed all the way back into contention'));
+      expect(
+        text,
+        contains(
+          'clawed all the way back — now 1st of 4, comfortably above the average',
+        ),
+      );
     });
   });
 
@@ -722,7 +798,7 @@ void main() {
 
     test('the human can be the bounty leader', () {
       final c = fresh();
-      for (final victim in ['a', 'b']) {
+      for (final victim in ['a', 'b', 'gen']) {
         c.record(
           _hand(
             pot: 300,
@@ -740,7 +816,7 @@ void main() {
         c,
         level: 1,
         playersLeft: 2,
-        currentChips: {'you': 700, 'gen': 100},
+        currentChips: {'you': 1000, 'gen': 100},
       );
       expect(recap.bountyLine, isNotNull);
       expect(recap.bountyLine, contains('You have sent'));
@@ -764,6 +840,7 @@ void main() {
       final text = recap.notables.join(' ');
       expect(text, contains('You were left for dead'));
       expect(text, contains('you have clawed'.replaceFirst('you ', '')));
+      expect(text, contains('now 1st of 4, more than double the average'));
       expect(text, isNot(contains('You was')));
     });
 

@@ -40,15 +40,16 @@ PokerGame _unopenedPotGame({
   var i = 0;
   final order = [for (var k = 0; k < 52; k++) placed[k] ?? rest[i++]];
   return PokerGame(
-    players: [
-      for (var k = 0; k < n; k++) Player(id: 'p$k', name: 'P$k', stack: 20000),
-    ],
-    smallBlind: 100,
-    bigBlind: 200,
-    deck: Deck.stacked(order),
-    rotateButton: false,
-    gameType: gameType,
-  )
+      players: [
+        for (var k = 0; k < n; k++)
+          Player(id: 'p$k', name: 'P$k', stack: 20000),
+      ],
+      smallBlind: 100,
+      bigBlind: 200,
+      deck: Deck.stacked(order),
+      rotateButton: false,
+      gameType: gameType,
+    )
     ..buttonIndex = 0
     ..startHand();
 }
@@ -85,25 +86,24 @@ PlayerProfile _profile({
   required double pfr,
   required double threeBet,
   double skill = 0.7,
-}) =>
-    PlayerProfile(
-      id: 'cal',
-      name: 'Calibration',
-      archetype: 'Test',
-      skill: skill,
-      strategicBaseline: StrategicBaseline(
-        vpipTarget: vpip,
-        pfrTarget: pfr,
-        threeBetFrequency: threeBet,
-        gtoAdherenceWeight: 0.7,
-      ),
-      behavioralModifiers: const BehavioralModifiers(
-        tiltResistance: 0.7,
-        exploitativeWeight: 0.1,
-        riskPremiumCoefficient: 1.0,
-        weightOnOpponentHistory: 0.0,
-      ),
-    );
+}) => PlayerProfile(
+  id: 'cal',
+  name: 'Calibration',
+  archetype: 'Test',
+  skill: skill,
+  strategicBaseline: StrategicBaseline(
+    vpipTarget: vpip,
+    pfrTarget: pfr,
+    threeBetFrequency: threeBet,
+    gtoAdherenceWeight: 0.7,
+  ),
+  behavioralModifiers: const BehavioralModifiers(
+    tiltResistance: 0.7,
+    exploitativeWeight: 0.1,
+    riskPremiumCoefficient: 1.0,
+    weightOnOpponentHistory: 0.0,
+  ),
+);
 
 void main() {
   const trials = 300;
@@ -119,31 +119,48 @@ void main() {
     // every hand or (almost) none — not a plausible opening frequency. This
     // doesn't need to hit the target precisely (no Omaha equivalent of
     // `ProfileCalibrator` exists yet); it needs to land somewhere sane.
-    test('ProfilePolicy opens a plausible (non-degenerate) share of Omaha hands', () {
-      final profile = _profile(vpip: 0.24, pfr: 0.20, threeBet: 0.08);
-      final policy = ProfilePolicy(profile, random: Random(1));
-      final rate = _openRate(
-        policy,
-        gameType: GameType.omahaHi,
-        trials: trials,
-        random: Random(2),
-      );
-      expect(rate, inInclusiveRange(0.03, 0.55),
-          reason: 'UTG open rate $rate is degenerate, not merely off-target');
-    });
+    test(
+      'ProfilePolicy opens a plausible (non-degenerate) share of Omaha hands',
+      () {
+        final profile = _profile(vpip: 0.24, pfr: 0.20, threeBet: 0.08);
+        final policy = ProfilePolicy(profile, random: Random(1));
+        final rate = _openRate(
+          policy,
+          gameType: GameType.omahaHi,
+          trials: trials,
+          random: Random(2),
+        );
+        expect(
+          rate,
+          inInclusiveRange(0.03, 0.55),
+          reason: 'UTG open rate $rate is degenerate, not merely off-target',
+        );
+      },
+    );
 
-    test('AmateurPolicy opens a plausible (non-degenerate) share of Omaha hands', () {
-      final profile = _profile(vpip: 0.34, pfr: 0.16, threeBet: 0.03, skill: 0.4);
-      final policy = AmateurPolicy(profile, random: Random(3));
-      final rate = _openRate(
-        policy,
-        gameType: GameType.omahaHi,
-        trials: trials,
-        random: Random(4),
-      );
-      expect(rate, inInclusiveRange(0.03, 0.65),
-          reason: 'UTG open rate $rate is degenerate, not merely off-target');
-    });
+    test(
+      'AmateurPolicy opens a plausible (non-degenerate) share of Omaha hands',
+      () {
+        final profile = _profile(
+          vpip: 0.34,
+          pfr: 0.16,
+          threeBet: 0.03,
+          skill: 0.4,
+        );
+        final policy = AmateurPolicy(profile, random: Random(3));
+        final rate = _openRate(
+          policy,
+          gameType: GameType.omahaHi,
+          trials: trials,
+          random: Random(4),
+        );
+        expect(
+          rate,
+          inInclusiveRange(0.03, 0.65),
+          reason: 'UTG open rate $rate is degenerate, not merely off-target',
+        );
+      },
+    );
 
     test('the same ProfilePolicy instance plays both variants of a Mixed table '
         'without crossing calibrations', () {
@@ -171,36 +188,38 @@ void main() {
       expect(omahaRate, inInclusiveRange(0.03, 0.55));
     });
 
-    test('a strong double-suited Omaha hand opens far more than a weak one',
-        () {
-      // A structural sanity check that the Omaha-calibrated cutoff is reading
-      // real equity, not just landing in-band by luck: AAKK double-suited is
-      // a standard "best starting hand"; 9-4-offsuit-rainbow-style junk is
-      // not.
-      final profile = _profile(vpip: 0.24, pfr: 0.20, threeBet: 0.08);
-      final policy = ProfilePolicy(profile, random: Random(7));
-      var strongOpens = 0, weakOpens = 0;
-      const n = 30;
-      for (var i = 0; i < n; i++) {
-        final strongGame = _unopenedPotGame(
-          heroHole: [card('Ah'), card('Kh'), card('Ac'), card('Kc')],
-          gameType: GameType.omahaHi,
-        );
-        if (policy.decide(strongGame, strongGame.players[3]).type ==
-            ActionType.raise) {
-          strongOpens++;
+    test(
+      'a strong double-suited Omaha hand opens far more than a weak one',
+      () {
+        // A structural sanity check that the Omaha-calibrated cutoff is reading
+        // real equity, not just landing in-band by luck: AAKK double-suited is
+        // a standard "best starting hand"; 9-4-offsuit-rainbow-style junk is
+        // not.
+        final profile = _profile(vpip: 0.24, pfr: 0.20, threeBet: 0.08);
+        final policy = ProfilePolicy(profile, random: Random(7));
+        var strongOpens = 0, weakOpens = 0;
+        const n = 30;
+        for (var i = 0; i < n; i++) {
+          final strongGame = _unopenedPotGame(
+            heroHole: [card('Ah'), card('Kh'), card('Ac'), card('Kc')],
+            gameType: GameType.omahaHi,
+          );
+          if (policy.decide(strongGame, strongGame.players[3]).type ==
+              ActionType.raise) {
+            strongOpens++;
+          }
+          final weakGame = _unopenedPotGame(
+            heroHole: [card('9d'), card('4h'), card('2c'), card('7s')],
+            gameType: GameType.omahaHi,
+          );
+          if (policy.decide(weakGame, weakGame.players[3]).type ==
+              ActionType.raise) {
+            weakOpens++;
+          }
         }
-        final weakGame = _unopenedPotGame(
-          heroHole: [card('9d'), card('4h'), card('2c'), card('7s')],
-          gameType: GameType.omahaHi,
-        );
-        if (policy.decide(weakGame, weakGame.players[3]).type ==
-            ActionType.raise) {
-          weakOpens++;
-        }
-      }
-      expect(strongOpens, greaterThan(weakOpens));
-      expect(strongOpens, greaterThan(n ~/ 2));
-    });
+        expect(strongOpens, greaterThan(weakOpens));
+        expect(strongOpens, greaterThan(n ~/ 2));
+      },
+    );
   });
 }

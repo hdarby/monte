@@ -121,30 +121,33 @@ void main() {
       expect(p.proficiencyOf('Tilt_Chase'), 0.0);
     });
 
-    test('every move the amateur brain reads is in the catalog and reachable',
-        () {
-      // The guard against re-introducing the same hole: a proficiency the
-      // amateur policy consults must be nameable by the creator (catalogued)
-      // and attachable to a recreational (forwarded by the factory).
-      const readByAmateurPolicy = [
-        'Tilt_Blowup',
-        'Tilt_Chase',
-        'Tilt_Shutdown',
-      ];
-      final known = characteristicCatalog.map((c) => c.id).toSet();
-      for (final id in readByAmateurPolicy) {
-        expect(known, contains(id), reason: '$id is read but not catalogued');
-        final p = PlayerFactory.recreational(
-          id: 'H903',
-          name: 'Carrier',
-          strength: 5,
-          characteristics: [
-            PlayerCharacteristic(id: id, proficiency: 0.5),
-          ],
-        );
-        expect(p.proficiencyOf(id), 0.5,
-            reason: '$id cannot be attached to a recreational');
-      }
-    });
+    test(
+      'every move the amateur brain reads is in the catalog and reachable',
+      () {
+        // The guard against re-introducing the same hole: a proficiency the
+        // amateur policy consults must be nameable by the creator (catalogued)
+        // and attachable to a recreational (forwarded by the factory).
+        const readByAmateurPolicy = [
+          'Tilt_Blowup',
+          'Tilt_Chase',
+          'Tilt_Shutdown',
+        ];
+        final known = characteristicCatalog.map((c) => c.id).toSet();
+        for (final id in readByAmateurPolicy) {
+          expect(known, contains(id), reason: '$id is read but not catalogued');
+          final p = PlayerFactory.recreational(
+            id: 'H903',
+            name: 'Carrier',
+            strength: 5,
+            characteristics: [PlayerCharacteristic(id: id, proficiency: 0.5)],
+          );
+          expect(
+            p.proficiencyOf(id),
+            0.5,
+            reason: '$id cannot be attached to a recreational',
+          );
+        }
+      },
+    );
   });
 }

@@ -138,6 +138,11 @@ class LevelRecap {
     required this.yourStory,
     this.yourPlayStyle = const [],
     this.favorites = const [],
+    this.highlights = const [],
+    this.rivalries = const [],
+    this.temperature = const [],
+    this.yourTable,
+    this.ladderLine,
     this.debugAvgHandsPerTable = 0,
     this.debugHumanHands = 0,
   });
@@ -213,4 +218,19 @@ class LevelRecap {
   /// The player's favorites still in, plus any who busted this level: alive by
   /// place first, then the busted by finish. Empty when none are entered.
   final List<FavoriteLine> favorites;
+
+  /// Bubble bullies, signature moves that fired, bluffs and hero plays.
+  final List<String> highlights;
+
+  /// Repeat showdowns between the same two players.
+  final List<String> rivalries;
+
+  /// Tilt, long-quiet players and win streaks.
+  final List<String> temperature;
+
+  /// Who the human is sitting with now (and whether they just moved).
+  final String? yourTable;
+
+  /// The pay ladder: what's at stake for the next bust.
+  final String? ladderLine;
 }

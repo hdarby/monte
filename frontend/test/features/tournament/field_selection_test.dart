@@ -22,8 +22,10 @@ void main() {
     expect(r.skill, isaacHaxton.skill);
     expect(r.generated, isFalse);
     // Same brain: a renamed pro still plays like a pro.
-    expect(deciderForProfile(r).runtimeType,
-        deciderForProfile(isaacHaxton).runtimeType);
+    expect(
+      deciderForProfile(r).runtimeType,
+      deciderForProfile(isaacHaxton).runtimeType,
+    );
   });
 
   test('both real and generated players are read within a session', () async {
@@ -33,11 +35,12 @@ void main() {
       danielNegreanu,
       danielNegreanu.renamed('Random Reg', generated: true),
     ];
-    final stats =
-        await OpponentStatsService.load(const NoopPlayerStatsStore());
+    final stats = await OpponentStatsService.load(const NoopPlayerStatsStore());
     final c = TournamentController.create(
       structure: TournamentStructure.turbo(
-          clockMode: LevelClockMode.hands, startingStack: 400),
+        clockMode: LevelClockMode.hands,
+        startingStack: 400,
+      ),
       entrants: field.length + 1,
       buyIn: 100,
       tableSize: 3,
@@ -63,7 +66,9 @@ void main() {
     ];
     final c = TournamentController.create(
       structure: TournamentStructure.turbo(
-          clockMode: LevelClockMode.hands, startingStack: 400),
+        clockMode: LevelClockMode.hands,
+        startingStack: 400,
+      ),
       entrants: field.length + 1,
       buyIn: 100,
       tableSize: 6,
@@ -83,6 +88,8 @@ void main() {
     expect(c.state.status, TournamentStatus.finished);
     expect(c.state.players.values.where((p) => p.finishPlace == 1).length, 1);
     expect(
-        c.state.players.values.fold(0, (a, p) => a + p.prizeWon), c.state.prizePool);
+      c.state.players.values.fold(0, (a, p) => a + p.prizeWon),
+      c.state.prizePool,
+    );
   });
 }

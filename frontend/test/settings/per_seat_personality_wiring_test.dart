@@ -27,7 +27,10 @@ void main() {
       seatBots: [
         BotSpec(brain: BotType.personality, style: PersonalityArchetype.nit),
         BotSpec(brain: BotType.personality, style: PersonalityArchetype.maniac),
-        BotSpec(brain: BotType.personality, style: PersonalityArchetype.balanced),
+        BotSpec(
+          brain: BotType.personality,
+          style: PersonalityArchetype.balanced,
+        ),
       ],
     );
     final container = ProviderContainer(

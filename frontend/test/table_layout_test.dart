@@ -242,7 +242,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Ivey wins — +\$70'), findsOneWidget);
-    expect(find.text('Ivey wins \$120'), findsNothing,
-        reason: 'the pot collected is mostly the winner\'s own money back');
+    expect(
+      find.text('Ivey wins \$120'),
+      findsNothing,
+      reason: 'the pot collected is mostly the winner\'s own money back',
+    );
   });
 }

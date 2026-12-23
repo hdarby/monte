@@ -85,8 +85,8 @@ class PostflopEquity {
   static double _wl(int cmp) => cmp > 0
       ? 1.0
       : cmp == 0
-          ? 0.5
-          : 0.0;
+      ? 0.5
+      : 0.0;
 
   /// Hero equity **share** against [opponents] independent hands, each drawn
   /// from the same [villain] range, on [board]. Returns the fraction of the pot
@@ -106,25 +106,63 @@ class PostflopEquity {
     Random? random,
   }) {
     if (opponents <= 1) {
-      return equity(hole, board, villain,
-          iterations: iterations, random: random);
+      return equity(
+        hole,
+        board,
+        villain,
+        iterations: iterations,
+        random: random,
+      );
+    }
+    return equityAgainst(
+      hole,
+      board,
+      List.filled(opponents, villain),
+      iterations: iterations,
+      random: random,
+    );
+  }
+
+  /// Like [equityMultiway], but each opponent has **their own** range — the
+  /// preflop raiser, the caller, and the player who checked do not hold the
+  /// same hands, and pretending they do is the biggest source of misread
+  /// multiway pots. One range delegates to the heads-up [equity].
+  static double equityAgainst(
+    List<Card> hole,
+    List<Card> board,
+    List<HandRange> ranges, {
+    int iterations = 400,
+    Random? random,
+  }) {
+    if (ranges.isEmpty) return 0.5;
+    if (ranges.length == 1) {
+      return equity(
+        hole,
+        board,
+        ranges.first,
+        iterations: iterations,
+        random: random,
+      );
     }
     final rng = random ?? Random();
     final dead = {...hole, ...board};
-    final combos = [
-      for (final c in villain.combos)
-        if (!dead.contains(c.$1) && !dead.contains(c.$2)) c,
+    final combosFor = [
+      for (final r in ranges)
+        [
+          for (final c in r.combos)
+            if (!dead.contains(c.$1) && !dead.contains(c.$2)) c,
+        ],
     ];
-    if (combos.isEmpty) return 0.5;
+    if (combosFor.any((c) => c.isEmpty)) return 0.5;
 
     final need = 5 - board.length;
     var score = 0.0;
     var valid = 0;
     for (var i = 0; i < iterations; i++) {
-      // Draw `opponents` non-colliding villain hands from the range.
+      // Draw one non-colliding hand per opponent from that opponent's range.
       final used = <Card>{...dead};
       final villains = <(Card, Card)>[];
-      for (var v = 0; v < opponents; v++) {
+      for (final combos in combosFor) {
         (Card, Card)? pick;
         for (var tries = 0; tries < 12; tries++) {
           final c = combos[rng.nextInt(combos.length)];
@@ -139,7 +177,7 @@ class PostflopEquity {
           ..add(pick.$2);
         villains.add(pick);
       }
-      if (villains.length < opponents) continue; // skip crowded sample
+      if (villains.length < ranges.length) continue; // skip crowded sample
 
       // Deal the runout from what's left.
       final pool = [

@@ -30,8 +30,7 @@ void main() {
     test('suited beats the same hand offsuit', () {
       for (final h in ['Ah Kh|Ad Kc', 'Th 9h|Td 9c', '7h 5h|7d 5c']) {
         final parts = h.split('|');
-        expect(_play(parts[0]), greaterThan(_play(parts[1])),
-            reason: h);
+        expect(_play(parts[0]), greaterThan(_play(parts[1])), reason: h);
       }
     });
 
@@ -49,8 +48,10 @@ void main() {
       // K4o genuinely does beat 76s all-in; that is not the bug.
       final k4 = cards('Kd 4c');
       final s76 = cards('7h 6h');
-      expect(HandStrength.preflopOf(k4[0], k4[1]),
-          greaterThan(HandStrength.preflopOf(s76[0], s76[1])));
+      expect(
+        HandStrength.preflopOf(k4[0], k4[1]),
+        greaterThan(HandStrength.preflopOf(s76[0], s76[1])),
+      );
     });
   });
 
@@ -60,7 +61,9 @@ void main() {
       String lbl(int hi, int lo, bool s) {
         String r(int v) =>
             const {14: 'A', 13: 'K', 12: 'Q', 11: 'J', 10: 'T'}[v] ?? '$v';
-        return hi == lo ? '${r(hi)}${r(lo)}' : '${r(hi)}${r(lo)}${s ? 's' : 'o'}';
+        return hi == lo
+            ? '${r(hi)}${r(lo)}'
+            : '${r(hi)}${r(lo)}${s ? 's' : 'o'}';
       }
 
       final rows = <(String, double)>[];
@@ -68,9 +71,13 @@ void main() {
         for (var lo = 2; lo <= hi; lo++) {
           for (final s in (hi == lo ? [false] : [false, true])) {
             final a = Card(
-                Rank.values.firstWhere((r) => r.value == hi), Suit.spades);
-            final b = Card(Rank.values.firstWhere((r) => r.value == lo),
-                s ? Suit.spades : Suit.hearts);
+              Rank.values.firstWhere((r) => r.value == hi),
+              Suit.spades,
+            );
+            final b = Card(
+              Rank.values.firstWhere((r) => r.value == lo),
+              s ? Suit.spades : Suit.hearts,
+            );
             rows.add((lbl(hi, lo, s), HandStrength.playabilityOf(a, b)));
           }
         }
@@ -87,8 +94,11 @@ void main() {
       }
       // Must be out: the junk that used to be in it.
       for (final h in ['K4o', 'K2o', 'Q7o', 'J5o', 'T6o', '72o']) {
-        expect(top30, isNot(contains(h)),
-            reason: '$h is not a hand anyone opens');
+        expect(
+          top30,
+          isNot(contains(h)),
+          reason: '$h is not a hand anyone opens',
+        );
       }
     });
 

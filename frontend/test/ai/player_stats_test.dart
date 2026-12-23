@@ -6,8 +6,11 @@ import 'package:monte/core/domain/hand_history.dart';
 
 /// Builds a 6-handed hand with the button at seat 0, so seats are
 /// [BTN, SB, BB, UTG, MP, CO] at indices 0..5.
-HandHistory _hand(List<ActionRecord> actions,
-    {List<String> board = const [], List<HandResultRecord> results = const []}) {
+HandHistory _hand(
+  List<ActionRecord> actions, {
+  List<String> board = const [],
+  List<HandResultRecord> results = const [],
+}) {
   const ids = ['btn', 'sb', 'bb', 'utg', 'mp', 'co'];
   return HandHistory(
     handNumber: 1,
@@ -31,8 +34,18 @@ HandHistory _hand(List<ActionRecord> actions,
   );
 }
 
-ActionRecord _a(String id, ActionType t, {int amount = 0, BettingRound street = BettingRound.preflop}) =>
-    ActionRecord(playerId: id, street: street, type: t, amount: amount, potAfter: 0);
+ActionRecord _a(
+  String id,
+  ActionType t, {
+  int amount = 0,
+  BettingRound street = BettingRound.preflop,
+}) => ActionRecord(
+  playerId: id,
+  street: street,
+  type: t,
+  amount: amount,
+  potAfter: 0,
+);
 
 PlayerStats _statsFor(HandHistory h, String id) {
   final book = PlayerStatsBook();
@@ -103,18 +116,21 @@ void main() {
   });
 
   test('a preflop aggressor c-bets the flop; a caller folds to it', () {
-    final h = _hand([
-      _a('co', ActionType.raise, amount: 300),
-      _a('btn', ActionType.fold),
-      _a('sb', ActionType.fold),
-      _a('bb', ActionType.call, amount: 200),
-      _a('utg', ActionType.fold),
-      _a('mp', ActionType.fold),
-      // Flop: BB checks, CO (preflop aggressor) c-bets, BB folds.
-      _a('bb', ActionType.check, street: BettingRound.flop),
-      _a('co', ActionType.bet, amount: 250, street: BettingRound.flop),
-      _a('bb', ActionType.fold, street: BettingRound.flop),
-    ], board: ['Ah', '7d', '2c']);
+    final h = _hand(
+      [
+        _a('co', ActionType.raise, amount: 300),
+        _a('btn', ActionType.fold),
+        _a('sb', ActionType.fold),
+        _a('bb', ActionType.call, amount: 200),
+        _a('utg', ActionType.fold),
+        _a('mp', ActionType.fold),
+        // Flop: BB checks, CO (preflop aggressor) c-bets, BB folds.
+        _a('bb', ActionType.check, street: BettingRound.flop),
+        _a('co', ActionType.bet, amount: 250, street: BettingRound.flop),
+        _a('bb', ActionType.fold, street: BettingRound.flop),
+      ],
+      board: ['Ah', '7d', '2c'],
+    );
     final co = _statsFor(h, 'co');
     expect(co.cbet, 1);
     expect(co.cbetOpp, 1);
@@ -127,13 +143,13 @@ void main() {
   test('reads accumulate over repeated hands and stay recency-weighted', () {
     final book = PlayerStatsBook();
     HandHistory steal() => _hand([
-          _a('utg', ActionType.fold),
-          _a('mp', ActionType.fold),
-          _a('co', ActionType.raise, amount: 300),
-          _a('btn', ActionType.fold),
-          _a('sb', ActionType.fold),
-          _a('bb', ActionType.fold),
-        ]);
+      _a('utg', ActionType.fold),
+      _a('mp', ActionType.fold),
+      _a('co', ActionType.raise, amount: 300),
+      _a('btn', ActionType.fold),
+      _a('sb', ActionType.fold),
+      _a('bb', ActionType.fold),
+    ]);
     for (var i = 0; i < 20; i++) {
       book.observe(steal(), (seat) => seat);
     }
@@ -148,17 +164,20 @@ void main() {
 
   test('fold-to-bet and won-at-showdown are recorded', () {
     // CO opens, BB calls; flop BB checks, CO bets, BB folds → BB folded to a bet.
-    final fold = _hand([
-      _a('co', ActionType.raise, amount: 300),
-      _a('btn', ActionType.fold),
-      _a('sb', ActionType.fold),
-      _a('bb', ActionType.call, amount: 200),
-      _a('utg', ActionType.fold),
-      _a('mp', ActionType.fold),
-      _a('bb', ActionType.check, street: BettingRound.flop),
-      _a('co', ActionType.bet, amount: 250, street: BettingRound.flop),
-      _a('bb', ActionType.fold, street: BettingRound.flop),
-    ], board: ['Ah', '7d', '2c']);
+    final fold = _hand(
+      [
+        _a('co', ActionType.raise, amount: 300),
+        _a('btn', ActionType.fold),
+        _a('sb', ActionType.fold),
+        _a('bb', ActionType.call, amount: 200),
+        _a('utg', ActionType.fold),
+        _a('mp', ActionType.fold),
+        _a('bb', ActionType.check, street: BettingRound.flop),
+        _a('co', ActionType.bet, amount: 250, street: BettingRound.flop),
+        _a('bb', ActionType.fold, street: BettingRound.flop),
+      ],
+      board: ['Ah', '7d', '2c'],
+    );
     final bb = _statsFor(fold, 'bb');
     expect(bb.betFaced, 1);
     expect(bb.foldToBet, 1);
@@ -166,24 +185,24 @@ void main() {
     expect(_statsFor(fold, 'co').wsdSeen, 0);
 
     // A hand that reaches showdown: CO and BB both check the whole way; CO wins.
-    final sd = _hand([
-      _a('co', ActionType.raise, amount: 300),
-      _a('btn', ActionType.fold),
-      _a('sb', ActionType.fold),
-      _a('bb', ActionType.call, amount: 200),
-      _a('utg', ActionType.fold),
-      _a('mp', ActionType.fold),
-      _a('bb', ActionType.check, street: BettingRound.flop),
-      _a('co', ActionType.check, street: BettingRound.flop),
-      _a('bb', ActionType.check, street: BettingRound.turn),
-      _a('co', ActionType.check, street: BettingRound.turn),
-      _a('bb', ActionType.check, street: BettingRound.river),
-      _a('co', ActionType.check, street: BettingRound.river),
-    ], board: [
-      'Ah', '7d', '2c', 'Ks', 'Qh'
-    ], results: [
-      HandResultRecord(playerId: 'co', amountWon: 620),
-    ]);
+    final sd = _hand(
+      [
+        _a('co', ActionType.raise, amount: 300),
+        _a('btn', ActionType.fold),
+        _a('sb', ActionType.fold),
+        _a('bb', ActionType.call, amount: 200),
+        _a('utg', ActionType.fold),
+        _a('mp', ActionType.fold),
+        _a('bb', ActionType.check, street: BettingRound.flop),
+        _a('co', ActionType.check, street: BettingRound.flop),
+        _a('bb', ActionType.check, street: BettingRound.turn),
+        _a('co', ActionType.check, street: BettingRound.turn),
+        _a('bb', ActionType.check, street: BettingRound.river),
+        _a('co', ActionType.check, street: BettingRound.river),
+      ],
+      board: ['Ah', '7d', '2c', 'Ks', 'Qh'],
+      results: [HandResultRecord(playerId: 'co', amountWon: 620)],
+    );
     final coSd = _statsFor(sd, 'co');
     expect(coSd.wsdSeen, 1);
     expect(coSd.wsdWon, 1);

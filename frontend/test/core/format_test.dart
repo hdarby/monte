@@ -78,8 +78,10 @@ void main() {
     test('displayName marks the human only', () {
       expect(displayName('Ada', isHuman: false), 'Ada');
       expect(displayName('Ada', isHuman: true), 'Ada (you)');
-      expect(displayName('Ada', isHuman: true, suffix: '  (you)'),
-          'Ada  (you)');
+      expect(
+        displayName('Ada', isHuman: true, suffix: '  (you)'),
+        'Ada  (you)',
+      );
     });
   });
 }

@@ -103,30 +103,30 @@ class PlayerStats {
   bool get established => hands >= baselineHands;
 
   Map<String, dynamic> toJson() => {
-        'hands': hands,
-        'vpip': vpip,
-        'pfr': pfr,
-        'threeBet': threeBet,
-        'threeBetOpp': threeBetOpp,
-        'foldTo3bet': foldTo3bet,
-        'faced3bet': faced3bet,
-        'squeeze': squeeze,
-        'squeezeOpp': squeezeOpp,
-        'steal': steal,
-        'stealOpp': stealOpp,
-        'foldBlindSteal': foldBlindSteal,
-        'blindStealFaced': blindStealFaced,
-        'cbet': cbet,
-        'cbetOpp': cbetOpp,
-        'foldToCbet': foldToCbet,
-        'cbetFaced': cbetFaced,
-        'foldToBet': foldToBet,
-        'betFaced': betFaced,
-        'postAggr': postAggr,
-        'postCalls': postCalls,
-        'wsdWon': wsdWon,
-        'wsdSeen': wsdSeen,
-      };
+    'hands': hands,
+    'vpip': vpip,
+    'pfr': pfr,
+    'threeBet': threeBet,
+    'threeBetOpp': threeBetOpp,
+    'foldTo3bet': foldTo3bet,
+    'faced3bet': faced3bet,
+    'squeeze': squeeze,
+    'squeezeOpp': squeezeOpp,
+    'steal': steal,
+    'stealOpp': stealOpp,
+    'foldBlindSteal': foldBlindSteal,
+    'blindStealFaced': blindStealFaced,
+    'cbet': cbet,
+    'cbetOpp': cbetOpp,
+    'foldToCbet': foldToCbet,
+    'cbetFaced': cbetFaced,
+    'foldToBet': foldToBet,
+    'betFaced': betFaced,
+    'postAggr': postAggr,
+    'postCalls': postCalls,
+    'wsdWon': wsdWon,
+    'wsdSeen': wsdSeen,
+  };
 
   static PlayerStats fromJson(Map<String, dynamic> j) {
     double g(String k) => (j[k] as num?)?.toDouble() ?? 0;
@@ -194,17 +194,18 @@ class PlayerStatsBook {
   /// A copy with ephemeral (generated-player) entries removed — what gets
   /// written to disk so a unique instance never leaks into a future session.
   PlayerStatsBook persistable() => PlayerStatsBook({
-        for (final e in _byId.entries)
-          if (!isEphemeral(e.key)) e.key: e.value,
-      });
+    for (final e in _byId.entries)
+      if (!isEphemeral(e.key)) e.key: e.value,
+  });
 
-  Map<String, dynamic> toJson() =>
-      {for (final e in _byId.entries) e.key: e.value.toJson()};
+  Map<String, dynamic> toJson() => {
+    for (final e in _byId.entries) e.key: e.value.toJson(),
+  };
 
   static PlayerStatsBook fromJson(Map<String, dynamic> j) => PlayerStatsBook({
-        for (final e in j.entries)
-          e.key: PlayerStats.fromJson(e.value as Map<String, dynamic>),
-      });
+    for (final e in j.entries)
+      e.key: PlayerStats.fromJson(e.value as Map<String, dynamic>),
+  });
 
   String encode() => jsonEncode(toJson());
   static PlayerStatsBook decode(String s) {
@@ -334,9 +335,8 @@ class _HandReplay {
     // button is the SB). "Steal seats" are the button and cutoff (n-1) — plus
     // the SB stealing the BB — where a first-in open is usually a steal.
     int offset(int idx) => (idx - btn + n) % n;
-    bool inBlinds(int idx) => n == 2
-        ? offset(idx) <= 1
-        : (offset(idx) == 1 || offset(idx) == 2);
+    bool inBlinds(int idx) =>
+        n == 2 ? offset(idx) <= 1 : (offset(idx) == 1 || offset(idx) == 2);
     bool isStealSeat(int idx) {
       final o = offset(idx);
       if (n == 2) return o == 0; // button/SB opens vs the BB
@@ -351,7 +351,9 @@ class _HandReplay {
     var callers = 0; // callers of the current open (for squeeze detection)
     String? lastRaiser;
     final acted = <String>{};
-    for (final a in hand.actions.where((a) => a.street == BettingRound.preflop)) {
+    for (final a in hand.actions.where(
+      (a) => a.street == BettingRound.preflop,
+    )) {
       final f = flags[a.playerId]!;
       final idx = seatOf[a.playerId]!;
       final facingOpen = raiseCount >= 1;
@@ -363,8 +365,9 @@ class _HandReplay {
         // second raise makes it a 4-bet spot, still "reraise" for our purposes).
         f.threeBetOpp = true;
         if (callers >= 1) f.squeezeOpp = true;
-        if (inBlinds(idx) && raiseCount == 1 && _openWasSteal(lastRaiser, seatOf,
-            isStealSeat)) {
+        if (inBlinds(idx) &&
+            raiseCount == 1 &&
+            _openWasSteal(lastRaiser, seatOf, isStealSeat)) {
           f.blindStealFaced = true;
         }
       }
@@ -409,9 +412,14 @@ class _HandReplay {
 
     // ---- Postflop (c-bet + aggression factor) -----------------------------
     final preflopAggressor = lastRaiser;
-    for (final street in [BettingRound.flop, BettingRound.turn, BettingRound.river]) {
-      final streetActions =
-          hand.actions.where((a) => a.street == street).toList();
+    for (final street in [
+      BettingRound.flop,
+      BettingRound.turn,
+      BettingRound.river,
+    ]) {
+      final streetActions = hand.actions
+          .where((a) => a.street == street)
+          .toList();
       if (streetActions.isEmpty) continue;
       var betOpened = false;
       String? aggressor;
@@ -428,8 +436,10 @@ class _HandReplay {
           if (a.type == ActionType.fold) f.foldToBet++;
         }
         // Flop c-bet: the preflop aggressor's first bet before anyone else bet.
-        if (street == BettingRound.flop && a.playerId == preflopAggressor &&
-            !f.cbetOpp && !betOpened) {
+        if (street == BettingRound.flop &&
+            a.playerId == preflopAggressor &&
+            !f.cbetOpp &&
+            !betOpened) {
           f.cbetOpp = true;
           if (a.type == ActionType.bet ||
               (a.type == ActionType.allIn && _isRaiseAllIn(a))) {
@@ -473,16 +483,16 @@ class _HandReplay {
     // and the pot winner(s) "won" it.
     final folded = {
       for (final a in hand.actions)
-        if (a.type == ActionType.fold) a.playerId
+        if (a.type == ActionType.fold) a.playerId,
     };
     final contenders = [
       for (final p in players)
-        if (!folded.contains(p.id)) p.id
+        if (!folded.contains(p.id)) p.id,
     ];
     if (contenders.length >= 2) {
       final winners = {
         for (final r in hand.results)
-          if (r.amountWon > 0) r.playerId
+          if (r.amountWon > 0) r.playerId,
       };
       for (final id in contenders) {
         final f = flags[id]!;

@@ -38,15 +38,14 @@ class TriggerContext {
     PlayerProfile profile, {
     PlayerStats? villainStats,
     PlayerKind? villainKind,
-  }) =>
-      TriggerContext(
-        game: game,
-        hero: hero,
-        profile: profile,
-        stack: StackContext.of(game, hero),
-        villainStats: villainStats,
-        villainKind: villainKind,
-      );
+  }) => TriggerContext(
+    game: game,
+    hero: hero,
+    profile: profile,
+    stack: StackContext.of(game, hero),
+    villainStats: villainStats,
+    villainKind: villainKind,
+  );
 
   final PokerGame game;
   final Player hero;
@@ -112,7 +111,9 @@ class TriggerContext {
   bool get hasTopPair {
     if (game.board.length < 3 || hero.hole.length < 2) return false;
     if (madeRank != HandRank.pair) return false;
-    final top = game.board.map((c) => c.rank.value).reduce((a, b) => a > b ? a : b);
+    final top = game.board
+        .map((c) => c.rank.value)
+        .reduce((a, b) => a > b ? a : b);
     return hero.hole.any((c) => c.rank.value == top);
   }
 

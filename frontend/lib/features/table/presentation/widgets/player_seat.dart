@@ -653,11 +653,7 @@ class _PlayerSeatState extends State<PlayerSeat> {
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        column(0, 1),
-        const SizedBox(width: 4),
-        column(2, 3),
-      ],
+      children: [column(0, 1), const SizedBox(width: 4), column(2, 3)],
     );
   }
 

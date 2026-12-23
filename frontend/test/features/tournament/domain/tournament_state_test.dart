@@ -11,7 +11,12 @@ TournamentState _state({
 }) {
   final players = <String, TournamentPlayer>{
     for (var i = 0; i < n; i++)
-      'p$i': TournamentPlayer(id: 'p$i', name: 'p$i', isHuman: i == 0, chips: stack),
+      'p$i': TournamentPlayer(
+        id: 'p$i',
+        name: 'p$i',
+        isHuman: i == 0,
+        chips: stack,
+      ),
   };
   return TournamentState(
     structure: structure ?? TournamentStructure.standard(),
@@ -73,7 +78,9 @@ void main() {
 
   group('TournamentState level clock', () {
     test('advances by hands and resets the counter', () {
-      final s = _state(structure: TournamentStructure.turbo(clockMode: LevelClockMode.hands));
+      final s = _state(
+        structure: TournamentStructure.turbo(clockMode: LevelClockMode.hands),
+      );
       final needed = s.structure.durationOf(0);
       s.handsThisLevel = needed - 1;
       expect(s.maybeAdvanceLevel(), isFalse);
@@ -84,7 +91,9 @@ void main() {
     });
 
     test('advances by minutes when in wall-clock mode', () {
-      final s = _state(structure: TournamentStructure.turbo(clockMode: LevelClockMode.minutes));
+      final s = _state(
+        structure: TournamentStructure.turbo(clockMode: LevelClockMode.minutes),
+      );
       s.clockElapsed = Duration(minutes: s.structure.durationOf(0));
       expect(s.maybeAdvanceLevel(), isTrue);
       expect(s.clockElapsed, Duration.zero);

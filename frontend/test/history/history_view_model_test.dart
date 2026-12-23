@@ -27,36 +27,41 @@ List<Card> _deal() {
 }
 
 void main() {
-  test('exposes recorded hands newest-first, reflecting the repository', () async {
-    final repo = LocalGameRepository(
-      config: TableConfig(
-        playerCount: 2,
-        botType: BotType.heuristic,
-        botThinkTime: Duration.zero,
-        deckBuilder: () => Deck.stacked(_deal()),
-      ),
-    );
-    addTearDown(repo.dispose);
+  test(
+    'exposes recorded hands newest-first, reflecting the repository',
+    () async {
+      final repo = LocalGameRepository(
+        config: TableConfig(
+          playerCount: 2,
+          botType: BotType.heuristic,
+          botThinkTime: Duration.zero,
+          deckBuilder: () => Deck.stacked(_deal()),
+        ),
+      );
+      addTearDown(repo.dispose);
 
-    final container = ProviderContainer(
-      overrides: [gameRepositoryProvider.overrideWithValue(repo)],
-    );
-    addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [gameRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
 
-    // Empty before any hand.
-    expect(container.read(historyViewModelProvider).isEmpty, isTrue);
+      // Empty before any hand.
+      expect(container.read(historyViewModelProvider).isEmpty, isTrue);
 
-    await repo.newGame();
-    await repo.submitAction(const GameAction.allIn()); // hand 1 resolves
-    await repo.startNextHand();
-    await repo.submitAction(const GameAction.allIn()); // hand 2 resolves
+      await repo.newGame();
+      await repo.submitAction(const GameAction.allIn()); // hand 1 resolves
+      await repo.startNextHand();
+      await repo.submitAction(const GameAction.allIn()); // hand 2 resolves
 
-    final state = container.read(historyViewModelProvider);
-    expect(state.hands, hasLength(repo.history.length));
-    expect(state.hands.length, greaterThanOrEqualTo(2));
-    // Newest first: the view's first hand is the repository's last.
-    expect(state.hands.first.handNumber, repo.history.last.handNumber);
-    expect(state.hands.first.handNumber,
-        greaterThan(state.hands.last.handNumber));
-  });
+      final state = container.read(historyViewModelProvider);
+      expect(state.hands, hasLength(repo.history.length));
+      expect(state.hands.length, greaterThanOrEqualTo(2));
+      // Newest first: the view's first hand is the repository's last.
+      expect(state.hands.first.handNumber, repo.history.last.handNumber);
+      expect(
+        state.hands.first.handNumber,
+        greaterThan(state.hands.last.handNumber),
+      );
+    },
+  );
 }

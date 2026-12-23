@@ -33,7 +33,8 @@ Future<NewGameChoice?> showNewGameDialog(
   required List<String> seatNames,
   required List<BotSpec> initial,
   String title = 'New game',
-  String explainer = 'Set each opponent, then deal — pick a named Pro or '
+  String explainer =
+      'Set each opponent, then deal — pick a named Pro or '
       'Home Game personality for every seat.',
   String confirmLabel = 'Deal',
   bool askGameFormat = true,
@@ -94,7 +95,10 @@ class _NewGameDialogState extends State<_NewGameDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.explainer, style: const TextStyle(color: Colors.white70)),
+            Text(
+              widget.explainer,
+              style: const TextStyle(color: Colors.white70),
+            ),
             if (widget.askGameFormat) ...[
               const SizedBox(height: 14),
               const Text(

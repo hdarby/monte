@@ -37,17 +37,26 @@ void main() {
       final masked = maskedByHand[eval.handNumber]!;
       for (final ep in eval.players) {
         // The tuning record always has the real two cards.
-        expect(ep.holeCards, hasLength(2),
-            reason: 'eval record should keep full cards for ${ep.id}');
+        expect(
+          ep.holeCards,
+          hasLength(2),
+          reason: 'eval record should keep full cards for ${ep.id}',
+        );
 
         final mp = masked.players.firstWhere((p) => p.id == ep.id);
         if (ep.folded) {
           foldedSeen++;
           // ...but the bot-facing record masks a folder: no cards, not revealed.
-          expect(mp.revealed, isFalse,
-              reason: 'masked history leaked a folder (${ep.id})');
-          expect(mp.holeCards, isEmpty,
-              reason: 'masked history exposed folded cards (${ep.id})');
+          expect(
+            mp.revealed,
+            isFalse,
+            reason: 'masked history leaked a folder (${ep.id})',
+          );
+          expect(
+            mp.holeCards,
+            isEmpty,
+            reason: 'masked history exposed folded cards (${ep.id})',
+          );
         }
       }
     }

@@ -69,9 +69,11 @@ class ActionAbstraction {
       for (final f in potFractions) {
         final raw = (game.currentBet + game.pot * f).round();
         // Snap to a human-style amount for the stake, then keep it legal.
-        final target =
-            snapBet(raw, smallBlind: game.smallBlind, bigBlind: game.bigBlind)
-                .clamp(minTo, maxTo);
+        final target = snapBet(
+          raw,
+          smallBlind: game.smallBlind,
+          bigBlind: game.bigBlind,
+        ).clamp(minTo, maxTo);
         // Skip sizes that collapse onto an all-in (handled below) or duplicate
         // an already-offered size (snapping can merge nearby fractions).
         if (target < maxTo && seen.add(target)) {

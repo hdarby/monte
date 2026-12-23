@@ -47,33 +47,41 @@ class OpponentRangeDialog extends StatelessWidget {
     final maxW = max(read.maxWeight, 0.0001);
 
     return AlertDialog(
-      title: Text("$opponentName — likely range", style: const TextStyle(fontSize: 16)),
+      title: Text(
+        "$opponentName — likely range",
+        style: const TextStyle(fontSize: 16),
+      ),
       content: SizedBox(
         width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(read.note,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.primary,
-                    fontStyle: FontStyle.italic)),
+            Text(
+              read.note,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.primary,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
             const SizedBox(height: 10),
-            LayoutBuilder(builder: (context, box) {
-              final cell = box.maxWidth / 13;
-              return Column(
-                children: [
-                  for (var row = 0; row < 13; row++)
-                    Row(
-                      children: [
-                        for (var col = 0; col < 13; col++)
-                          _cell(read.cells[row * 13 + col], cell, maxW),
-                      ],
-                    ),
-                ],
-              );
-            }),
+            LayoutBuilder(
+              builder: (context, box) {
+                final cell = box.maxWidth / 13;
+                return Column(
+                  children: [
+                    for (var row = 0; row < 13; row++)
+                      Row(
+                        children: [
+                          for (var col = 0; col < 13; col++)
+                            _cell(read.cells[row * 13 + col], cell, maxW),
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 10),
             _legend(),
           ],
@@ -81,8 +89,9 @@ class OpponentRangeDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
       ],
     );
   }
@@ -120,8 +129,7 @@ class OpponentRangeDialog extends StatelessWidget {
             fontSize: 9,
             color: Colors.white.withValues(alpha: c.negligible ? 0.35 : 0.95),
             fontWeight: FontWeight.w600,
-            decoration:
-                c.unlikelyPremium ? TextDecoration.lineThrough : null,
+            decoration: c.unlikelyPremium ? TextDecoration.lineThrough : null,
           ),
         ),
       ),
@@ -129,32 +137,43 @@ class OpponentRangeDialog extends StatelessWidget {
   }
 
   Widget _legend() => Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          _swatch(_ahead, 'You ahead'),
-          _swatch(_behind, 'You behind'),
-          _swatch(_split, 'Coin-flip'),
-          Row(mainAxisSize: MainAxisSize.min, children: const [
-            Text('A̶A̶',
-                style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.white70,
-                    decoration: TextDecoration.lineThrough)),
-            SizedBox(width: 4),
-            Text('unlikely', style: TextStyle(fontSize: 11, color: Colors.white70)),
-          ]),
-          const Text('· brighter = more likely',
-              style: TextStyle(fontSize: 11, color: Colors.white54)),
+    spacing: 12,
+    runSpacing: 4,
+    children: [
+      _swatch(_ahead, 'You ahead'),
+      _swatch(_behind, 'You behind'),
+      _swatch(_split, 'Coin-flip'),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: const [
+          Text(
+            'A̶A̶',
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.white70,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+          SizedBox(width: 4),
+          Text(
+            'unlikely',
+            style: TextStyle(fontSize: 11, color: Colors.white70),
+          ),
         ],
-      );
+      ),
+      const Text(
+        '· brighter = more likely',
+        style: TextStyle(fontSize: 11, color: Colors.white54),
+      ),
+    ],
+  );
 
   Widget _swatch(Color c, String label) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 12, height: 12, color: c),
-          const SizedBox(width: 4),
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 12, height: 12, color: c),
+      const SizedBox(width: 4),
+      Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+    ],
+  );
 }

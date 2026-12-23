@@ -58,15 +58,19 @@ void main() {
       expect(find.byType(ChipLegend), findsNothing);
     });
 
-    testWidgets('names every chip still in play, and its value',
-        (tester) async {
+    testWidgets('names every chip still in play, and its value', (
+      tester,
+    ) async {
       await pumpStack(tester, minDenomination: 1000);
       await hoverStack(tester);
 
       // Every denomination at or above the level's smallest chip.
       for (final d in wsop.where((d) => d >= 1000)) {
-        expect(find.text(_chips(d)), findsOneWidget,
-            reason: '$d is in play but missing from the legend');
+        expect(
+          find.text(_chips(d)),
+          findsOneWidget,
+          reason: '$d is in play but missing from the legend',
+        );
       }
       // A chip that has been coloured up is no longer in play.
       expect(find.text(_chips(100)), findsNothing);
@@ -79,16 +83,18 @@ void main() {
       expect(find.byType(ChipSwatch), findsNWidgets(inPlay));
     });
 
-    testWidgets('shows how many of each this stack actually holds',
-        (tester) async {
+    testWidgets('shows how many of each this stack actually holds', (
+      tester,
+    ) async {
       // The legend prints the same spread the stack draws beside it.
       await pumpStack(tester, amount: 275000, minDenomination: 1000);
       await hoverStack(tester);
       expect(find.textContaining('×'), findsWidgets);
     });
 
-    testWidgets('stays on screen even for a stack in the corner',
-        (tester) async {
+    testWidgets('stays on screen even for a stack in the corner', (
+      tester,
+    ) async {
       // Anchoring the popup to the stack ran it off the edge for the seats
       // around the rim of the felt — which is most of them — and there is no
       // good side to flip to when a seat is in a corner. It is centred instead.
@@ -192,8 +198,9 @@ void main() {
       expect(shown.every((d) => d >= 5000), isTrue);
     });
 
-    testWidgets('omits the holdings column when no amount is given',
-        (tester) async {
+    testWidgets('omits the holdings column when no amount is given', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

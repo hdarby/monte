@@ -18,7 +18,7 @@ part of 'local_game_repository.dart';
 /// settled.
 class StandUpTracker {
   StandUpTracker(this.originalParticipants, this.buyInPerPlayer)
-      : _onHook = {...originalParticipants};
+    : _onHook = {...originalParticipants};
 
   /// The identities the side bet started with — kept (not just the live
   /// on-hook set) so a settings rebuild can tell "the same bet, still
@@ -85,8 +85,13 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
   /// [PokerGame.startHand] to deal it that way. Called once per hand from
   /// [_beginHand], before the cards go out. Evaluation runs ([_evaluating])
   /// never see any of this — a tuning record assumes a standard hand.
-  ({bool bombPot, int bombPotAnte, String? straddlePlayerId, int straddleAmount})
-      _planVariantHand(PokerGame game) {
+  ({
+    bool bombPot,
+    int bombPotAnte,
+    String? straddlePlayerId,
+    int straddleAmount,
+  })
+  _planVariantHand(PokerGame game) {
     if (_evaluating) {
       return (
         bombPot: false,
@@ -158,8 +163,8 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
     if (spec == null) return 0.12;
     final aggression = spec.profile != null
         ? ((spec.profile!.behavioralModifiers.riskPremiumCoefficient - 0.6) /
-                1.0)
-            .clamp(0.0, 1.0)
+                  1.0)
+              .clamp(0.0, 1.0)
         : spec.style.profile.aggression;
     return 0.05 + 0.30 * aggression;
   }
@@ -192,7 +197,8 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
       return;
     }
     final current = _standUp;
-    final sameParticipants = current != null &&
+    final sameParticipants =
+        current != null &&
         current.originalParticipants.length == participants.length &&
         current.originalParticipants.containsAll(participants);
     if (!sameParticipants) {
@@ -260,8 +266,9 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
       game.log.add('Stand-up settled — everyone won a hand, nobody owes.');
       return;
     }
-    final loser =
-        game.players.where((p) => _identityOf(p.id) == loserIdentity).firstOrNull;
+    final loser = game.players
+        .where((p) => _identityOf(p.id) == loserIdentity)
+        .firstOrNull;
     if (loser == null) return;
     final winners = [
       for (final id in tracker.originalParticipants)
@@ -297,7 +304,9 @@ extension LocalGameRepositoryVariants on LocalGameRepository {
       final loserId = tracker.loser;
       final loser = loserId == null
           ? null
-          : _game?.players.where((p) => _identityOf(p.id) == loserId).firstOrNull;
+          : _game?.players
+                .where((p) => _identityOf(p.id) == loserId)
+                .firstOrNull;
       if (loser == null) {
         return 'Stand-up: settled — everyone won a hand, nobody owed.';
       }

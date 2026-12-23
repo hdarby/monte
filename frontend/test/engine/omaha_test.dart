@@ -58,8 +58,10 @@ void main() {
       game.board.addAll(cards('2h 3h 4h 5h 6s'));
       // Only 1 heart in p0's hole (Ah) — can never complete a flush in Omaha
       // however many hearts sit on the board (see hand_evaluator_test.dart).
-      expect(game.evaluateHole(game.players[0].hole).rank,
-          isNot(HandRank.flush));
+      expect(
+        game.evaluateHole(game.players[0].hole).rank,
+        isNot(HandRank.flush),
+      );
     });
   });
 
@@ -86,20 +88,22 @@ void main() {
       expect(game.maxRaiseTo(p), lessThan(game.players[0].stack));
     });
 
-    test('a no-limit Hold\'em game at the same spot allows shoving instead',
-        () {
-      final game = PokerGame(
-        players: [
-          Player(id: 'p0', name: 'A', stack: 1000, isHuman: true),
-          Player(id: 'p1', name: 'B', stack: 1000),
-        ],
-        smallBlind: 5,
-        bigBlind: 10,
-        deck: Deck(random: Random(3)),
-      )..startHand();
-      final p = game.currentPlayer!;
-      expect(game.maxRaiseTo(p), p.currentBet + p.stack); // the whole stack
-    });
+    test(
+      'a no-limit Hold\'em game at the same spot allows shoving instead',
+      () {
+        final game = PokerGame(
+          players: [
+            Player(id: 'p0', name: 'A', stack: 1000, isHuman: true),
+            Player(id: 'p1', name: 'B', stack: 1000),
+          ],
+          smallBlind: 5,
+          bigBlind: 10,
+          deck: Deck(random: Random(3)),
+        )..startHand();
+        final p = game.currentPlayer!;
+        expect(game.maxRaiseTo(p), p.currentBet + p.stack); // the whole stack
+      },
+    );
 
     test('raising beyond the pot-limit cap is silently clamped down', () {
       final game = plo();
@@ -129,41 +133,45 @@ void main() {
   });
 
   group('busted seats', () {
-    test('a busted seat never reaches an Omaha showdown as a ghost contender',
-        () {
-      // A busted (0-stack) seat is never removed outright — cash tables keep
-      // it seated (see `StandUpTracker`) — so it isn't among `startHand`'s
-      // dealt-in `active` players and never gets hole cards. Before
-      // `startHand` also folded it, it still read as `inHand` (not folded),
-      // so a hand reaching showdown with it still seated tried to evaluate
-      // its empty hole — harmless in Hold'em (an empty-hole evaluate just
-      // scores the board), but `evaluateOmaha` asserts at least 2 hole
-      // cards and crashed on it.
-      final game = PokerGame(
-        players: [
-          Player(id: 'p0', name: 'A', stack: 1000, isHuman: true),
-          Player(id: 'p1', name: 'B', stack: 1000),
-          Player(id: 'ghost', name: 'Busted', stack: 0),
-        ],
-        smallBlind: 5,
-        bigBlind: 10,
-        gameType: GameType.omahaHi,
-        deck: Deck(random: Random(7)),
-      )..startHand();
+    test(
+      'a busted seat never reaches an Omaha showdown as a ghost contender',
+      () {
+        // A busted (0-stack) seat is never removed outright — cash tables keep
+        // it seated (see `StandUpTracker`) — so it isn't among `startHand`'s
+        // dealt-in `active` players and never gets hole cards. Before
+        // `startHand` also folded it, it still read as `inHand` (not folded),
+        // so a hand reaching showdown with it still seated tried to evaluate
+        // its empty hole — harmless in Hold'em (an empty-hole evaluate just
+        // scores the board), but `evaluateOmaha` asserts at least 2 hole
+        // cards and crashed on it.
+        final game = PokerGame(
+          players: [
+            Player(id: 'p0', name: 'A', stack: 1000, isHuman: true),
+            Player(id: 'p1', name: 'B', stack: 1000),
+            Player(id: 'ghost', name: 'Busted', stack: 0),
+          ],
+          smallBlind: 5,
+          bigBlind: 10,
+          gameType: GameType.omahaHi,
+          deck: Deck(random: Random(7)),
+        )..startHand();
 
-      final ghost = game.players.firstWhere((p) => p.id == 'ghost');
-      expect(ghost.inHand, isFalse);
-      expect(ghost.hole, isEmpty);
+        final ghost = game.players.firstWhere((p) => p.id == 'ghost');
+        expect(ghost.inHand, isFalse);
+        expect(ghost.hole, isEmpty);
 
-      var guard = 0;
-      while (!game.isHandOver && guard++ < 200) {
-        final p = game.currentPlayer;
-        if (p == null) break;
-        game.applyAction(
-          game.canCheck(p) ? const GameAction.check() : const GameAction.call(),
-        );
-      }
-      expect(game.isHandOver, isTrue);
-    });
+        var guard = 0;
+        while (!game.isHandOver && guard++ < 200) {
+          final p = game.currentPlayer;
+          if (p == null) break;
+          game.applyAction(
+            game.canCheck(p)
+                ? const GameAction.check()
+                : const GameAction.call(),
+          );
+        }
+        expect(game.isHandOver, isTrue);
+      },
+    );
   });
 }

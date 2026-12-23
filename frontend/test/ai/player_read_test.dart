@@ -44,8 +44,9 @@ void main() {
     expect(r.stats.map((e) => e.$1), containsAll(['VPIP', 'PFR', '3B']));
   });
 
-  int vpipPct(PlayerRead r) =>
-      int.parse(r.stats.firstWhere((e) => e.$1 == 'VPIP').$2.replaceAll('%', ''));
+  int vpipPct(PlayerRead r) => int.parse(
+    r.stats.firstWhere((e) => e.$1 == 'VPIP').$2.replaceAll('%', ''),
+  );
 
   test('perceivedBy is biased by the observer style (contrast effect)', () {
     // A fixed loose-aggressive player, established sample.
@@ -58,7 +59,9 @@ void main() {
     // isaacHaxton is tighter (vpipTarget 0.24) than michaelAddamo (0.30), so the
     // tighter observer should over-read the same player as even looser.
     final tightObs = builtInProfiles.firstWhere((p) => p.id == isaacHaxton.id);
-    final looseObs = builtInProfiles.firstWhere((p) => p.id == michaelAddamo.id);
+    final looseObs = builtInProfiles.firstWhere(
+      (p) => p.id == michaelAddamo.id,
+    );
     final byTight = PlayerRead.perceivedBy(s, tightObs);
     final byLoose = PlayerRead.perceivedBy(s, looseObs);
     expect(vpipPct(byTight), greaterThan(vpipPct(byLoose)));

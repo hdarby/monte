@@ -2,8 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:monte/core/domain/engine/board_texture.dart';
 import 'package:monte/core/domain/engine/card.dart';
 
-List<Card> board(String codes) =>
-    [for (final c in codes.split(' ')) Card.fromCode(c)];
+List<Card> board(String codes) => [
+  for (final c in codes.split(' ')) Card.fromCode(c),
+];
 
 void main() {
   group('the six textures', () {
@@ -76,7 +77,10 @@ void main() {
 
   group('range advantage', () {
     test('ace-high boards favour the preflop raiser', () {
-      expect(BoardTexture.of(board('Ah Kd 4c')).raiserAdvantage, greaterThan(0));
+      expect(
+        BoardTexture.of(board('Ah Kd 4c')).raiserAdvantage,
+        greaterThan(0),
+      );
     });
 
     test('low connected boards favour the caller', () {

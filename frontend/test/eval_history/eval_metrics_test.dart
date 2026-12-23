@@ -27,7 +27,13 @@ EvalHandPlayer _pl(
 );
 
 ActionRecord _ac(String id, BettingRound street, ActionType type) =>
-    ActionRecord(playerId: id, street: street, type: type, amount: 0, potAfter: 0);
+    ActionRecord(
+      playerId: id,
+      street: street,
+      type: type,
+      amount: 0,
+      potAfter: 0,
+    );
 
 void main() {
   group('EvalMetrics.byModel', () {
@@ -47,9 +53,7 @@ void main() {
           _ac('p1', BettingRound.preflop, ActionType.fold),
           _ac('p2', BettingRound.preflop, ActionType.fold),
         ],
-        results: const [
-          HandResultRecord(playerId: 'p0', amountWon: 4),
-        ],
+        results: const [HandResultRecord(playerId: 'p0', amountWon: 4)],
       );
 
       final m = EvalMetrics.byModel([hand])['STEAL']!;
@@ -66,10 +70,7 @@ void main() {
         smallBlind: 1,
         bigBlind: 3,
         board: const ['Ah', 'Kd', '2c', '7s', '9h'],
-        players: [
-          _pl('p0', 'LIMP', 'UTG'),
-          _pl('p1', 'X', 'BB'),
-        ],
+        players: [_pl('p0', 'LIMP', 'UTG'), _pl('p1', 'X', 'BB')],
         actions: [
           _ac('p0', BettingRound.preflop, ActionType.call),
           _ac('p1', BettingRound.preflop, ActionType.check),
@@ -94,7 +95,14 @@ void main() {
         bigBlind: 3,
         board: const ['Ah', 'Kd', '2c', '7s', '9h'],
         players: [
-          _pl('p0', 'RVR', 'BB', folded: true, foldStreet: 'river', finalStack: 291),
+          _pl(
+            'p0',
+            'RVR',
+            'BB',
+            folded: true,
+            foldStreet: 'river',
+            finalStack: 291,
+          ),
           _pl('p1', 'X', 'BTN', finalStack: 309),
         ],
         actions: [
@@ -107,9 +115,7 @@ void main() {
           _ac('p1', BettingRound.river, ActionType.bet),
           _ac('p0', BettingRound.river, ActionType.fold),
         ],
-        results: const [
-          HandResultRecord(playerId: 'p1', amountWon: 18),
-        ],
+        results: const [HandResultRecord(playerId: 'p1', amountWon: 18)],
       );
 
       final m = EvalMetrics.byModel([hand])['RVR']!;

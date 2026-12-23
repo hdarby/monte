@@ -84,7 +84,10 @@ void main() {
 
   group('raiseSteps', () {
     test('gives one slider stop per chip increment', () {
-      expect(ctx(chipUnit: 100, minRaiseTo: 200, maxRaiseTo: 1200).raiseSteps, 10);
+      expect(
+        ctx(chipUnit: 100, minRaiseTo: 200, maxRaiseTo: 1200).raiseSteps,
+        10,
+      );
     });
 
     test('is at least 1 even when the player is already all-in-or-nothing', () {
@@ -92,20 +95,33 @@ void main() {
     });
 
     test('stays sane for a huge stack with tiny chips', () {
-      final steps = ctx(chipUnit: 1, minRaiseTo: 1, maxRaiseTo: 100000000)
-          .raiseSteps;
+      final steps = ctx(
+        chipUnit: 1,
+        minRaiseTo: 1,
+        maxRaiseTo: 100000000,
+      ).raiseSteps;
       expect(steps, lessThanOrEqualTo(1 << 20));
     });
   });
 
   group('end to end: the chip unit reaches the UI', () {
-    test('a 100/100 Main Event level puts nothing smaller than a 100 chip in play',
-        () {
-      final chips = ChipSet.wsop();
-      final unit = chips.smallestChip(smallBlind: 100, bigBlind: 100, ante: 0);
-      expect(unit, greaterThan(1));
-      expect(100 % unit, 0, reason: 'the blind must be payable in whole chips');
-    });
+    test(
+      'a 100/100 Main Event level puts nothing smaller than a 100 chip in play',
+      () {
+        final chips = ChipSet.wsop();
+        final unit = chips.smallestChip(
+          smallBlind: 100,
+          bigBlind: 100,
+          ante: 0,
+        );
+        expect(unit, greaterThan(1));
+        expect(
+          100 % unit,
+          0,
+          reason: 'the blind must be payable in whole chips',
+        );
+      },
+    );
 
     test('the projection hands the engine chip unit to the action context', () {
       final game = PokerGame(

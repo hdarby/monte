@@ -48,11 +48,11 @@ class FieldBuilder {
 
   PlayerProfile? byId(String id) => all.where((p) => p.id == id).firstOrNull;
 
-  /// Effective entrants for a lobby selection: the chosen [fieldSize], grown so
-  /// every explicitly selected player fits (each takes a seat, the human takes
-  /// one, the rest auto-fill).
-  int entrantsFor({required int fieldSize, required int selectedCount}) =>
-      max(fieldSize, selectedCount + 1);
+  /// Entrants for a lobby selection: exactly the chosen [fieldSize]. The field
+  /// size is the field size — a long pick list never grows it. When more
+  /// players are ticked than there are seats, [build] picks that many of them
+  /// at random.
+  int entrantsFor({required int fieldSize}) => fieldSize;
 
   /// Seats per table: short-handed only when the whole field fits on one table.
   int tableSizeFor(int entrants) => entrants <= 9 ? entrants.clamp(2, 9) : 9;
@@ -256,6 +256,12 @@ class FieldBuilder {
         (p) => !recIds.contains(p.id),
         keep: botsNeeded - wanted,
       );
+    }
+    // More picked than there are seats: the seats go to a random subset, not
+    // to whoever happens to come first in the selection.
+    if (field.length > botsNeeded) {
+      field.shuffle(_rng);
+      field.removeRange(max(0, botsNeeded), field.length);
     }
     final used = <String>{humanName, for (final p in field) p.name};
     final selectedAmateurs = field.where((p) => recIds.contains(p.id)).length;

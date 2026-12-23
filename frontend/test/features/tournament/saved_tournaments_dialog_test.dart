@@ -4,7 +4,8 @@ import 'package:monte/features/tournament/data/tournament_save_store.dart';
 import 'package:monte/features/tournament/domain/tournament_save.dart';
 import 'package:monte/features/tournament/presentation/widgets/saved_tournaments_dialog.dart';
 
-TournamentSave _save(String name, DateTime at, {int level = 0}) => TournamentSave(
+TournamentSave _save(String name, DateTime at, {int level = 0}) =>
+    TournamentSave(
       name: name,
       savedAt: at,
       structureName: 'standard',
@@ -97,17 +98,19 @@ void main() {
       expect(newer, lessThan(older), reason: 'newest first');
     });
 
-    testWidgets('load and delete stay disabled until something is picked',
-        (tester) async {
+    testWidgets('load and delete stay disabled until something is picked', (
+      tester,
+    ) async {
       final store = MemoryTournamentSaveStore();
       await store.save(_save('One', DateTime(2026, 8, 15)));
       await _open(tester, store);
 
-      FilledButton loadButton() =>
-          tester.widget<FilledButton>(find.ancestor(
-            of: find.text('Load'),
-            matching: find.byType(FilledButton),
-          ));
+      FilledButton loadButton() => tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Load'),
+          matching: find.byType(FilledButton),
+        ),
+      );
       expect(loadButton().onPressed, isNull);
 
       await tester.tap(find.text('One'));
@@ -210,8 +213,9 @@ void main() {
   });
 
   group('naming a save', () {
-    testWidgets('offers a sensible default and returns what was typed',
-        (tester) async {
+    testWidgets('offers a sensible default and returns what was typed', (
+      tester,
+    ) async {
       String? name;
       await tester.pumpWidget(
         MaterialApp(

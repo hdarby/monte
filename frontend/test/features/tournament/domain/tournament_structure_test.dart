@@ -13,7 +13,10 @@ void main() {
         expect(s.levels[2].ante, greaterThan(0)); // antes from level 3
         // Blinds are non-decreasing up the ladder.
         for (var i = 1; i < s.levels.length; i++) {
-          expect(s.levels[i].bigBlind, greaterThanOrEqualTo(s.levels[i - 1].bigBlind));
+          expect(
+            s.levels[i].bigBlind,
+            greaterThanOrEqualTo(s.levels[i - 1].bigBlind),
+          );
         }
       }
     });
@@ -49,9 +52,12 @@ void main() {
     });
 
     test('durationOf follows the clock mode', () {
-      final byHands = TournamentStructure.standard(clockMode: LevelClockMode.hands);
-      final byMinutes =
-          TournamentStructure.standard(clockMode: LevelClockMode.minutes);
+      final byHands = TournamentStructure.standard(
+        clockMode: LevelClockMode.hands,
+      );
+      final byMinutes = TournamentStructure.standard(
+        clockMode: LevelClockMode.minutes,
+      );
       expect(byHands.durationOf(0), byHands.levels.first.durationHands);
       expect(byMinutes.durationOf(0), byMinutes.levels.first.durationMinutes);
     });

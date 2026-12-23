@@ -15,19 +15,28 @@ void _feasibilityTests() {
     });
     test('rejects a collapsed open range (PFR almost all 3-bets)', () {
       // Jamie Gold's original 0.35 / 0.15 / 0.13 — open range 0.02.
-      final v =
-          PlayerProfile.preflopFeasibility(vpip: 0.35, pfr: 0.15, threeBet: 0.13);
+      final v = PlayerProfile.preflopFeasibility(
+        vpip: 0.35,
+        pfr: 0.15,
+        threeBet: 0.13,
+      );
       expect(v, isNotEmpty);
       expect(v.any((m) => m.contains('Open range')), isTrue);
     });
     test('rejects a too-small VPIP-PFR gap (VPIP would overshoot)', () {
-      final v =
-          PlayerProfile.preflopFeasibility(vpip: 0.29, pfr: 0.27, threeBet: 0.05);
+      final v = PlayerProfile.preflopFeasibility(
+        vpip: 0.29,
+        pfr: 0.27,
+        threeBet: 0.05,
+      );
       expect(v.any((m) => m.contains('gap')), isTrue);
     });
     test('rejects a 3-bet above the 6-max ceiling', () {
-      final v =
-          PlayerProfile.preflopFeasibility(vpip: 0.40, pfr: 0.30, threeBet: 0.18);
+      final v = PlayerProfile.preflopFeasibility(
+        vpip: 0.40,
+        pfr: 0.30,
+        threeBet: 0.18,
+      );
       expect(v.any((m) => m.contains('3-bet')), isTrue);
     });
   });
@@ -54,9 +63,7 @@ const _negreanuJson = {
   'engine_triggers': {
     'custom_mechanic': 'Soul_Read',
     'trigger_condition': {'in_position': true, 'min_street': 'FLOP'},
-    'action_modifier': {
-      'postflop_aggression_multiplier_ip': 1.30,
-    },
+    'action_modifier': {'postflop_aggression_multiplier_ip': 1.30},
   },
 };
 
@@ -225,8 +232,10 @@ void main() {
       PlayerProfile pro(String id) =>
           builtInProfiles.firstWhere((p) => p.id == id);
       // Haxton is the purest solver; Owen the most exploitative (lowest GTO).
-      expect(pro('P001').strategicBaseline.gtoAdherenceWeight,
-          greaterThan(pro('P002').strategicBaseline.gtoAdherenceWeight));
+      expect(
+        pro('P001').strategicBaseline.gtoAdherenceWeight,
+        greaterThan(pro('P002').strategicBaseline.gtoAdherenceWeight),
+      );
     });
 
     test('validate() flags PFR above VPIP', () {

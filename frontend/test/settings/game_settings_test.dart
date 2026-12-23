@@ -13,11 +13,16 @@ void main() {
 
     test('seatBotsFor pads with a Personality default', () {
       const s = GameSettings(
-        seatBots: [BotSpec(brain: BotType.mcts, style: PersonalityArchetype.nit)],
+        seatBots: [
+          BotSpec(brain: BotType.mcts, style: PersonalityArchetype.nit),
+        ],
       );
       final out = s.seatBotsFor(3);
       expect(out, hasLength(3));
-      expect(out[0], const BotSpec(brain: BotType.mcts, style: PersonalityArchetype.nit));
+      expect(
+        out[0],
+        const BotSpec(brain: BotType.mcts, style: PersonalityArchetype.nit),
+      );
       expect(out[1].brain, BotType.personality);
       expect(out[2].brain, BotType.personality);
     });

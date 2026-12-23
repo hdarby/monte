@@ -78,8 +78,8 @@ class PokerGame {
     this.rotateButton = true,
     this.gameType = GameType.holdem,
     Deck? deck,
-  })  : assert(chipUnit >= 1),
-        _deck = deck ?? Deck();
+  }) : assert(chipUnit >= 1),
+       _deck = deck ?? Deck();
 
   final List<Player> players;
   final int smallBlind;
@@ -643,7 +643,10 @@ class PokerGame {
   /// (burns are skipped, same as a real rabbit hunt), in deal order. Null
   /// once the board already reached the river.
   List<Card>? rabbitHunt() {
-    assert(isHandOver, 'rabbitHunt must never be called before the hand is over');
+    assert(
+      isHandOver,
+      'rabbitHunt must never be called before the hand is over',
+    );
     if (board.length >= 5) return null;
     final upcoming = _deck.peekRemaining();
     var i = 0;
@@ -731,14 +734,8 @@ class PokerGame {
   /// ([winnings]); the part of that which is their own **uncalled** over-bet
   /// coming back ([uncalled] — a layer only they funded); and whether any layer
   /// they won was a **chop** ([chopped] — tied with another player).
-  ({
-    Map<Player, int> winnings,
-    Map<Player, int> uncalled,
-    Set<Player> chopped,
-  }) _distributeSidePots(
-    List<Player> contenders,
-    Map<Player, HandValue> values,
-  ) {
+  ({Map<Player, int> winnings, Map<Player, int> uncalled, Set<Player> chopped})
+  _distributeSidePots(List<Player> contenders, Map<Player, HandValue> values) {
     final winnings = {for (final p in players) p: 0};
     final uncalled = {for (final p in players) p: 0};
     final chopped = <Player>{};
@@ -760,10 +757,12 @@ class PokerGame {
     // at all) — same award rule either way.
     void award(int potChunk, List<Player> eligible, {Player? soleContributor}) {
       if (eligible.isEmpty || potChunk <= 0) return;
-      HandValue best =
-          eligible.map((p) => values[p]!).reduce((a, b) => a > b ? a : b);
-      final winners =
-          eligible.where((p) => values[p]!.compareTo(best) == 0).toList();
+      HandValue best = eligible
+          .map((p) => values[p]!)
+          .reduce((a, b) => a > b ? a : b);
+      final winners = eligible
+          .where((p) => values[p]!.compareTo(best) == 0)
+          .toList();
       if (winners.length > 1) chopped.addAll(winners);
 
       // Split in whole chips of the smallest denomination in play, so no

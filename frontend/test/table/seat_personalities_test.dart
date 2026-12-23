@@ -64,7 +64,10 @@ void main() {
 
       await repo.newGameWithBots(const [
         BotSpec(brain: BotType.mcts, style: PersonalityArchetype.maniac),
-        BotSpec(brain: BotType.personality, style: PersonalityArchetype.station),
+        BotSpec(
+          brain: BotType.personality,
+          style: PersonalityArchetype.station,
+        ),
       ]);
 
       // Still a valid, dealt game with the same seat structure.
@@ -128,21 +131,23 @@ void main() {
       expect(names, ['Maniac 1', 'Maniac 2']);
     });
 
-    test('personality-less / balanced seats fall back to generic names',
-        () async {
-      final repo = _repo(
-        playerCount: 3,
-        seatBots: const [
-          BotSpec(brain: BotType.heuristic),
-          BotSpec(style: PersonalityArchetype.balanced),
-        ],
-      );
-      addTearDown(repo.dispose);
-      await repo.newGame();
+    test(
+      'personality-less / balanced seats fall back to generic names',
+      () async {
+        final repo = _repo(
+          playerCount: 3,
+          seatBots: const [
+            BotSpec(brain: BotType.heuristic),
+            BotSpec(style: PersonalityArchetype.balanced),
+          ],
+        );
+        addTearDown(repo.dispose);
+        await repo.newGame();
 
-      for (final s in _bots(repo)) {
-        expect(TableConfig.botNamePool, contains(s.name));
-      }
-    });
+        for (final s in _bots(repo)) {
+          expect(TableConfig.botNamePool, contains(s.name));
+        }
+      },
+    );
   });
 }

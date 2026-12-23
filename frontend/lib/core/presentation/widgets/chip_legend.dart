@@ -143,7 +143,11 @@ class ChipLegend extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.white24),
           boxShadow: const [
-            BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 4)),
+            BoxShadow(
+              color: Colors.black87,
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
           ],
         ),
         // Laid out as a wrap rather than one long column. Ten denominations in

@@ -53,6 +53,18 @@ class RecapDialog extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (recap.ladderLine != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    recap.ladderLine!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.3,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
               if (recap.leaderFollowUp != null) ...[
                 _RecapHeading('LAST LEVEL\'S LEADER', color: gold),
                 _RecapLine(recap.leaderFollowUp!),
@@ -91,6 +103,22 @@ class RecapDialog extends StatelessWidget {
                 _RecapHeading('BIGGEST POT', color: gold),
                 for (final p in recap.biggestPots.take(2))
                   _RecapLine(p.describe(recap.bigBlind)),
+              ],
+              if (recap.highlights.isNotEmpty) ...[
+                _RecapHeading('HIGHLIGHT REEL', color: gold),
+                for (final h in recap.highlights) _RecapLine(h),
+              ],
+              if (recap.rivalries.isNotEmpty) ...[
+                _RecapHeading('RIVALRIES', color: gold),
+                for (final r in recap.rivalries) _RecapLine(r),
+              ],
+              if (recap.temperature.isNotEmpty) ...[
+                _RecapHeading('TEMPERATURE CHECK', color: gold),
+                for (final t in recap.temperature) _RecapLine(t),
+              ],
+              if (recap.yourTable != null) ...[
+                _RecapHeading('YOUR TABLE', color: gold),
+                _RecapLine(recap.yourTable!),
               ],
               if (recap.risers.isNotEmpty) ...[
                 _RecapHeading('RUNNING DEEP', color: gold),

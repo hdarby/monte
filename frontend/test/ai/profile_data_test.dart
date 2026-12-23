@@ -14,8 +14,11 @@ void main() {
   group('shipped profile data', () {
     test('every profile has a unique id', () {
       final ids = all.map((p) => p.id).toList();
-      expect(ids.toSet().length, ids.length,
-          reason: 'duplicate ids collide in the roster and the reads book');
+      expect(
+        ids.toSet().length,
+        ids.length,
+        reason: 'duplicate ids collide in the roster and the reads book',
+      );
     });
 
     test('no scored value looks like a hundred-fold typo', () {
@@ -23,9 +26,13 @@ void main() {
         // A genuine dial is either 0 (off) or a real fraction. Anything in
         // (0, 0.02) is a percentage that got divided by 100 twice.
         void check(String field, double v) {
-          expect(v == 0 || v >= 0.02, isTrue,
-              reason: '${p.name} (${p.id}) has $field = $v — '
-                  'suspiciously small, likely entered as a fraction');
+          expect(
+            v == 0 || v >= 0.02,
+            isTrue,
+            reason:
+                '${p.name} (${p.id}) has $field = $v — '
+                'suspiciously small, likely entered as a fraction',
+          );
         }
 
         check('gtoAdherenceWeight', p.strategicBaseline.gtoAdherenceWeight);
@@ -42,11 +49,16 @@ void main() {
       // PlayerFactory.pro copies the GTO_Adherence proficiency into
       // gtoAdherenceWeight, so the two must never disagree.
       for (final p in all) {
-        for (final c in p.characteristics.where((c) => c.id == 'GTO_Adherence')) {
-          expect(c.proficiency,
-              closeTo(p.strategicBaseline.gtoAdherenceWeight, 1e-9),
-              reason: '${p.name} (${p.id}) has a GTO_Adherence proficiency '
-                  'that disagrees with its adherence weight');
+        for (final c in p.characteristics.where(
+          (c) => c.id == 'GTO_Adherence',
+        )) {
+          expect(
+            c.proficiency,
+            closeTo(p.strategicBaseline.gtoAdherenceWeight, 1e-9),
+            reason:
+                '${p.name} (${p.id}) has a GTO_Adherence proficiency '
+                'that disagrees with its adherence weight',
+          );
         }
       }
     });
@@ -92,8 +104,11 @@ void main() {
             .where((c) => styles.contains(c.id) && c.proficiency > 0)
             .map((c) => c.id)
             .toList();
-        expect(held.length, lessThanOrEqualTo(1),
-            reason: '${p.name} (${p.id}) holds $held');
+        expect(
+          held.length,
+          lessThanOrEqualTo(1),
+          reason: '${p.name} (${p.id}) holds $held',
+        );
       }
     });
 

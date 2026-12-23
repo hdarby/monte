@@ -41,7 +41,10 @@ void main() {
     });
 
     test('degrades gracefully with a zero small blind', () {
-      expect(snapBet(37, smallBlind: 0, bigBlind: 10), 40); // unit falls back to bb
+      expect(
+        snapBet(37, smallBlind: 0, bigBlind: 10),
+        40,
+      ); // unit falls back to bb
     });
   });
 }

@@ -43,7 +43,11 @@ void main() {
       var prev = -1.0;
       for (final r in ranks.split('')) {
         final s = _s('$r$r', suited: false);
-        expect(s, greaterThan(prev), reason: 'pair $r$r should exceed lower pairs');
+        expect(
+          s,
+          greaterThan(prev),
+          reason: 'pair $r$r should exceed lower pairs',
+        );
         prev = s;
       }
       final aa = _s('AA', suited: false);

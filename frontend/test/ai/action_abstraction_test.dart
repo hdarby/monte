@@ -76,8 +76,7 @@ void main() {
       expect(
         actions.any(
           (a) =>
-              a.type == ActionType.raise &&
-              a.amount == game.maxRaiseTo(short),
+              a.type == ActionType.raise && a.amount == game.maxRaiseTo(short),
         ),
         isTrue,
         reason: 'short stack should be able to jam',

@@ -11,8 +11,9 @@ import 'package:monte/features/tournament/domain/tournament_structure.dart';
 void main() {
   void runField({required int entrants}) {
     test('$entrants runners resolve headless, chips conserved every round', () {
-      final structure =
-          TournamentStructure.turbo(clockMode: LevelClockMode.hands);
+      final structure = TournamentStructure.turbo(
+        clockMode: LevelClockMode.hands,
+      );
       final c = TournamentController.create(
         structure: structure,
         entrants: entrants,
@@ -24,7 +25,12 @@ void main() {
       c.onRound = () {
         // Real hands only move chips between players at a table — the field
         // total never drifts.
-        expect(c.state.players.values.fold(0, (a, p) => a + p.chips), total);
+        // Chip races round each table's odd chips to the nearest new chip, so
+        // the only legitimate change is the controller's own tally of that.
+        expect(
+          c.state.players.values.fold(0, (a, p) => a + p.chips),
+          total + c.colorUpDrift,
+        );
       };
       c.runToCompletion();
 

@@ -34,6 +34,40 @@ class ShowdownEntry {
   final bool aheadOnFlop;
 }
 
+/// A signature move that fired during a hand (see `TriggerLog`).
+class MoveFiring {
+  const MoveFiring(this.triggerId, this.playerId);
+  final String triggerId;
+  final String playerId;
+}
+
+enum FeatKind { bluff, heroFold, heroCall }
+
+/// A showy moment worth a line in the recap, found from the real cards and
+/// action: a winner who held nothing, a strong hand laid down, a bluff caught.
+class HandFeat {
+  const HandFeat({
+    required this.kind,
+    required this.playerId,
+    required this.handLabel,
+    required this.street,
+    required this.pot,
+    this.otherId,
+  });
+  final FeatKind kind;
+  final String playerId;
+
+  /// The other party (the bluffer a hero call caught), if any.
+  final String? otherId;
+
+  /// The hand the player held at that moment, e.g. "High Card".
+  final String handLabel;
+
+  /// "flop" / "turn" / "river".
+  final String street;
+  final int pot;
+}
+
 /// A compact, fully-factual summary of one completed hand, handed to the
 /// [TournamentChronicle]. Everything here is real engine output — no invention.
 class HandDigest {
@@ -51,10 +85,22 @@ class HandDigest {
     this.rfiHuman = false,
     this.stealChanceHuman = false,
     this.stealAttemptHuman = false,
+    this.moves = const [],
+    this.participants = const [],
+    this.feats = const [],
   });
 
   final int levelIndex;
   final int tableId;
+
+  /// Signature moves that fired this hand.
+  final List<MoveFiring> moves;
+
+  /// Everyone dealt into the hand (for win streaks).
+  final List<String> participants;
+
+  /// Showy moments found in this hand.
+  final List<HandFeat> feats;
 
   /// Named personalities sitting at this table — the ones with a real player
   /// behind them, as opposed to the anonymous profiles that fill out a field.

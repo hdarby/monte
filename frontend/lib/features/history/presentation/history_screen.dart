@@ -100,10 +100,7 @@ class _HandCard extends StatelessWidget {
       }
       rows.add(_actionLine(names[a.playerId] ?? a.playerId, a));
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: rows,
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
   Widget _streetHeader(BettingRound street) {
@@ -116,7 +113,9 @@ class _HandCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: Text(
-        board.isEmpty ? street.label.toUpperCase() : '${street.label.toUpperCase()}  $board',
+        board.isEmpty
+            ? street.label.toUpperCase()
+            : '${street.label.toUpperCase()}  $board',
         style: const TextStyle(
           color: AppTheme.gold,
           fontSize: 11,
@@ -128,31 +127,31 @@ class _HandCard extends StatelessWidget {
   }
 
   Widget _actionLine(String name, ActionRecord a) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                '$name ${_describe(a)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ),
-            Text(
-              'pot ${a.potAfter}',
-              style: const TextStyle(color: Colors.white24, fontSize: 11),
-            ),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 1),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$name ${_describe(a)}',
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
         ),
-      );
+        Text(
+          'pot ${a.potAfter}',
+          style: const TextStyle(color: Colors.white24, fontSize: 11),
+        ),
+      ],
+    ),
+  );
 
   static String _describe(ActionRecord a) => switch (a.type) {
-        ActionType.fold => 'folds',
-        ActionType.check => 'checks',
-        ActionType.call => 'calls ${a.amount}',
-        ActionType.bet => 'bets ${a.amount}',
-        ActionType.raise => 'raises to ${a.amount}',
-        ActionType.allIn => 'all-in ${a.amount}',
-      };
+    ActionType.fold => 'folds',
+    ActionType.check => 'checks',
+    ActionType.call => 'calls ${a.amount}',
+    ActionType.bet => 'bets ${a.amount}',
+    ActionType.raise => 'raises to ${a.amount}',
+    ActionType.allIn => 'all-in ${a.amount}',
+  };
 
   Widget _board() {
     if (hand.board.isEmpty) {
@@ -195,10 +194,7 @@ class _HandCard extends StatelessWidget {
                   Text(
                     'wins ${result.amountWon}'
                     '${result.handRank != null ? ' (${result.handRank})' : ''}',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
               ],
             ),

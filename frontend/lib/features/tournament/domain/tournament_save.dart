@@ -165,76 +165,74 @@ class TournamentSave {
   PayoutStructure get payouts => PayoutStructure(payoutFractions);
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'savedAt': savedAt.toIso8601String(),
-        'structureName': structureName,
-        'startingStack': startingStack,
-        'buyIn': buyIn,
-        'tableSize': tableSize,
-        'seed': seed,
-        'humanId': humanId,
-        'humanName': humanName,
-        'levelIndex': levelIndex,
-        'handsThisLevel': handsThisLevel,
-        'clockElapsedMs': clockElapsedMs,
-        'prizePool': prizePool,
-        'finishOrder': finishOrder,
-        'status': status,
-        'players': [for (final p in players) p.toJson()],
-        'tables': [for (final t in tables) t.toJson()],
-        'profileIds': profileIds,
-        'payoutFractions': payoutFractions,
-        'clockMode': clockMode,
-        'levelMinutes': levelMinutes,
-        'generatedSeatIds': generatedSeatIds.toList(),
-        'tournamentId': tournamentId,
-        'gameFormat': gameFormat,
-      };
+    'name': name,
+    'savedAt': savedAt.toIso8601String(),
+    'structureName': structureName,
+    'startingStack': startingStack,
+    'buyIn': buyIn,
+    'tableSize': tableSize,
+    'seed': seed,
+    'humanId': humanId,
+    'humanName': humanName,
+    'levelIndex': levelIndex,
+    'handsThisLevel': handsThisLevel,
+    'clockElapsedMs': clockElapsedMs,
+    'prizePool': prizePool,
+    'finishOrder': finishOrder,
+    'status': status,
+    'players': [for (final p in players) p.toJson()],
+    'tables': [for (final t in tables) t.toJson()],
+    'profileIds': profileIds,
+    'payoutFractions': payoutFractions,
+    'clockMode': clockMode,
+    'levelMinutes': levelMinutes,
+    'generatedSeatIds': generatedSeatIds.toList(),
+    'tournamentId': tournamentId,
+    'gameFormat': gameFormat,
+  };
 
   static TournamentSave fromJson(Map<String, dynamic> j) => TournamentSave(
-        name: j['name'] as String? ?? 'Tournament',
-        savedAt:
-            DateTime.tryParse(j['savedAt'] as String? ?? '') ?? DateTime(2000),
-        structureName: j['structureName'] as String? ?? 'standard',
-        startingStack: (j['startingStack'] as num?)?.toInt() ?? 10000,
-        buyIn: (j['buyIn'] as num?)?.toInt() ?? 100,
-        tableSize: (j['tableSize'] as num?)?.toInt() ?? 9,
-        seed: (j['seed'] as num?)?.toInt() ?? 1,
-        humanId: j['humanId'] as String?,
-        humanName: j['humanName'] as String? ?? 'You',
-        levelIndex: (j['levelIndex'] as num?)?.toInt() ?? 0,
-        handsThisLevel: (j['handsThisLevel'] as num?)?.toInt() ?? 0,
-        clockElapsedMs: (j['clockElapsedMs'] as num?)?.toInt() ?? 0,
-        prizePool: (j['prizePool'] as num?)?.toInt() ?? 0,
-        finishOrder: [
-          for (final v in (j['finishOrder'] as List? ?? const [])) v as String,
-        ],
-        status: j['status'] as String? ?? 'running',
-        players: [
-          for (final v in (j['players'] as List? ?? const []))
-            SavedPlayer.fromJson(v as Map<String, dynamic>),
-        ],
-        tables: [
-          for (final v in (j['tables'] as List? ?? const []))
-            SavedTable.fromJson(v as Map<String, dynamic>),
-        ],
-        profileIds: {
-          for (final e in (j['profileIds'] as Map? ?? const {}).entries)
-            e.key as String: e.value as String,
-        },
-        payoutFractions: [
-          for (final v in (j['payoutFractions'] as List? ?? const []))
-            (v as num).toDouble(),
-        ],
-        clockMode: j['clockMode'] as String? ?? 'hands',
-        levelMinutes: (j['levelMinutes'] as num?)?.toInt(),
-        generatedSeatIds: {
-          for (final v in (j['generatedSeatIds'] as List? ?? const []))
-            v as String,
-        },
-        tournamentId: j['tournamentId'] as String? ?? '',
-        gameFormat: j['gameFormat'] as String? ?? 'holdem',
-      );
+    name: j['name'] as String? ?? 'Tournament',
+    savedAt: DateTime.tryParse(j['savedAt'] as String? ?? '') ?? DateTime(2000),
+    structureName: j['structureName'] as String? ?? 'standard',
+    startingStack: (j['startingStack'] as num?)?.toInt() ?? 10000,
+    buyIn: (j['buyIn'] as num?)?.toInt() ?? 100,
+    tableSize: (j['tableSize'] as num?)?.toInt() ?? 9,
+    seed: (j['seed'] as num?)?.toInt() ?? 1,
+    humanId: j['humanId'] as String?,
+    humanName: j['humanName'] as String? ?? 'You',
+    levelIndex: (j['levelIndex'] as num?)?.toInt() ?? 0,
+    handsThisLevel: (j['handsThisLevel'] as num?)?.toInt() ?? 0,
+    clockElapsedMs: (j['clockElapsedMs'] as num?)?.toInt() ?? 0,
+    prizePool: (j['prizePool'] as num?)?.toInt() ?? 0,
+    finishOrder: [
+      for (final v in (j['finishOrder'] as List? ?? const [])) v as String,
+    ],
+    status: j['status'] as String? ?? 'running',
+    players: [
+      for (final v in (j['players'] as List? ?? const []))
+        SavedPlayer.fromJson(v as Map<String, dynamic>),
+    ],
+    tables: [
+      for (final v in (j['tables'] as List? ?? const []))
+        SavedTable.fromJson(v as Map<String, dynamic>),
+    ],
+    profileIds: {
+      for (final e in (j['profileIds'] as Map? ?? const {}).entries)
+        e.key as String: e.value as String,
+    },
+    payoutFractions: [
+      for (final v in (j['payoutFractions'] as List? ?? const []))
+        (v as num).toDouble(),
+    ],
+    clockMode: j['clockMode'] as String? ?? 'hands',
+    levelMinutes: (j['levelMinutes'] as num?)?.toInt(),
+    generatedSeatIds: {
+      for (final v in (j['generatedSeatIds'] as List? ?? const [])) v as String,
+    },
+    tournamentId: j['tournamentId'] as String? ?? '',
+    gameFormat: j['gameFormat'] as String? ?? 'holdem',
+  );
 
   /// Captures [state] under [name].
   static TournamentSave from({
@@ -249,40 +247,37 @@ class TournamentSave {
     required Map<String, String> profileIds,
     Set<String> generatedSeatIds = const {},
     String tournamentId = '',
-  }) =>
-      TournamentSave(
-        name: name,
-        savedAt: savedAt,
-        structureName: structureName,
-        startingStack: state.structure.startingStack,
-        buyIn: state.buyIn,
-        tableSize: tableSize,
-        seed: seed,
-        humanId: humanId,
-        humanName: humanName,
-        levelIndex: state.levelIndex,
-        handsThisLevel: state.handsThisLevel,
-        clockElapsedMs: state.clockElapsed.inMilliseconds,
-        prizePool: state.prizePool,
-        finishOrder: List.of(state.finishOrder),
-        status: state.status.name,
-        players: [
-          for (final p in state.players.values) SavedPlayer.from(p),
-        ],
-        tables: [
-          for (final t in state.tables)
-            SavedTable(id: t.id, playerIds: List.of(t.playerIds)),
-        ],
-        profileIds: profileIds,
-        payoutFractions: List.of(state.payouts.fractions),
-        clockMode: state.structure.clockMode.name,
-        levelMinutes: state.structure.clockMode == LevelClockMode.minutes
-            ? state.structure.levels.firstOrNull?.durationMinutes
-            : null,
-        generatedSeatIds: generatedSeatIds,
-        tournamentId: tournamentId,
-        gameFormat: state.structure.gameFormat.name,
-      );
+  }) => TournamentSave(
+    name: name,
+    savedAt: savedAt,
+    structureName: structureName,
+    startingStack: state.structure.startingStack,
+    buyIn: state.buyIn,
+    tableSize: tableSize,
+    seed: seed,
+    humanId: humanId,
+    humanName: humanName,
+    levelIndex: state.levelIndex,
+    handsThisLevel: state.handsThisLevel,
+    clockElapsedMs: state.clockElapsed.inMilliseconds,
+    prizePool: state.prizePool,
+    finishOrder: List.of(state.finishOrder),
+    status: state.status.name,
+    players: [for (final p in state.players.values) SavedPlayer.from(p)],
+    tables: [
+      for (final t in state.tables)
+        SavedTable(id: t.id, playerIds: List.of(t.playerIds)),
+    ],
+    profileIds: profileIds,
+    payoutFractions: List.of(state.payouts.fractions),
+    clockMode: state.structure.clockMode.name,
+    levelMinutes: state.structure.clockMode == LevelClockMode.minutes
+        ? state.structure.levels.firstOrNull?.durationMinutes
+        : null,
+    generatedSeatIds: generatedSeatIds,
+    tournamentId: tournamentId,
+    gameFormat: state.structure.gameFormat.name,
+  );
 }
 
 /// One entrant's persisted state.
@@ -313,59 +308,59 @@ class SavedPlayer {
   final int prizeWon;
 
   static SavedPlayer from(TournamentPlayer p) => SavedPlayer(
-        id: p.id,
-        name: p.name,
-        isHuman: p.isHuman,
-        chips: p.chips,
-        tableId: p.tableId,
-        seatIndex: p.seatIndex,
-        status: p.status.name,
-        rebuysUsed: p.rebuysUsed,
-        finishPlace: p.finishPlace,
-        prizeWon: p.prizeWon,
-      );
+    id: p.id,
+    name: p.name,
+    isHuman: p.isHuman,
+    chips: p.chips,
+    tableId: p.tableId,
+    seatIndex: p.seatIndex,
+    status: p.status.name,
+    rebuysUsed: p.rebuysUsed,
+    finishPlace: p.finishPlace,
+    prizeWon: p.prizeWon,
+  );
 
   TournamentPlayer toPlayer() => TournamentPlayer(
-        id: id,
-        name: name,
-        isHuman: isHuman,
-        chips: chips,
-        tableId: tableId,
-        seatIndex: seatIndex,
-        status: PlayerStatus.values.firstWhere(
-          (s) => s.name == status,
-          orElse: () => PlayerStatus.active,
-        ),
-        rebuysUsed: rebuysUsed,
-        finishPlace: finishPlace,
-        prizeWon: prizeWon,
-      );
+    id: id,
+    name: name,
+    isHuman: isHuman,
+    chips: chips,
+    tableId: tableId,
+    seatIndex: seatIndex,
+    status: PlayerStatus.values.firstWhere(
+      (s) => s.name == status,
+      orElse: () => PlayerStatus.active,
+    ),
+    rebuysUsed: rebuysUsed,
+    finishPlace: finishPlace,
+    prizeWon: prizeWon,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'isHuman': isHuman,
-        'chips': chips,
-        'tableId': tableId,
-        'seatIndex': seatIndex,
-        'status': status,
-        'rebuysUsed': rebuysUsed,
-        'finishPlace': finishPlace,
-        'prizeWon': prizeWon,
-      };
+    'id': id,
+    'name': name,
+    'isHuman': isHuman,
+    'chips': chips,
+    'tableId': tableId,
+    'seatIndex': seatIndex,
+    'status': status,
+    'rebuysUsed': rebuysUsed,
+    'finishPlace': finishPlace,
+    'prizeWon': prizeWon,
+  };
 
   static SavedPlayer fromJson(Map<String, dynamic> j) => SavedPlayer(
-        id: j['id'] as String,
-        name: j['name'] as String? ?? '',
-        isHuman: j['isHuman'] as bool? ?? false,
-        chips: (j['chips'] as num?)?.toInt() ?? 0,
-        tableId: (j['tableId'] as num?)?.toInt() ?? -1,
-        seatIndex: (j['seatIndex'] as num?)?.toInt() ?? -1,
-        status: j['status'] as String? ?? 'active',
-        rebuysUsed: (j['rebuysUsed'] as num?)?.toInt() ?? 0,
-        finishPlace: (j['finishPlace'] as num?)?.toInt(),
-        prizeWon: (j['prizeWon'] as num?)?.toInt() ?? 0,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    isHuman: j['isHuman'] as bool? ?? false,
+    chips: (j['chips'] as num?)?.toInt() ?? 0,
+    tableId: (j['tableId'] as num?)?.toInt() ?? -1,
+    seatIndex: (j['seatIndex'] as num?)?.toInt() ?? -1,
+    status: j['status'] as String? ?? 'active',
+    rebuysUsed: (j['rebuysUsed'] as num?)?.toInt() ?? 0,
+    finishPlace: (j['finishPlace'] as num?)?.toInt(),
+    prizeWon: (j['prizeWon'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// One table's seating.
@@ -379,9 +374,9 @@ class SavedTable {
   Map<String, dynamic> toJson() => {'id': id, 'playerIds': playerIds};
 
   static SavedTable fromJson(Map<String, dynamic> j) => SavedTable(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        playerIds: [
-          for (final v in (j['playerIds'] as List? ?? const [])) v as String,
-        ],
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    playerIds: [
+      for (final v in (j['playerIds'] as List? ?? const [])) v as String,
+    ],
+  );
 }

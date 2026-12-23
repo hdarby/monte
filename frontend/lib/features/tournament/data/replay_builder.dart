@@ -85,7 +85,8 @@ class ReplayBuilder {
     ]..sort((a, b) => b.finalRank!.index.compareTo(a.finalRank!.index));
 
     final winner = seats.where((s) => s.won).firstOrNull ?? seats.first;
-    final loser = ranked.where((s) => !s.won).firstOrNull ??
+    final loser =
+        ranked.where((s) => !s.won).firstOrNull ??
         seats.where((s) => !s.won).firstOrNull ??
         seats.last;
 
@@ -261,9 +262,7 @@ class ReplayBuilder {
         ReplayStreet(
           name: label,
           round: round,
-          boardAfter: [
-            for (final c in game.board.take(boardCount)) c.code,
-          ],
+          boardAfter: [for (final c in game.board.take(boardCount)) c.code],
           actions: replayActions,
           potAfter: pot,
           triggers: [
@@ -285,7 +284,9 @@ class ReplayBuilder {
     Set<String> winners,
   ) {
     if (game.board.length < 5) return false;
-    final contenders = game.players.where((p) => p.inHand && p.isAllIn).toList();
+    final contenders = game.players
+        .where((p) => p.inHand && p.isAllIn)
+        .toList();
     if (contenders.length < 2) return false;
 
     final flop = game.board.take(3).toList();
@@ -345,8 +346,7 @@ class ReplayBuilder {
       random: Random(seed),
     );
     return {
-      for (var i = 0; i < contenders.length; i++)
-        contenders[i].id: equities[i],
+      for (var i = 0; i < contenders.length; i++) contenders[i].id: equities[i],
     };
   }
 

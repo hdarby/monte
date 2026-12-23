@@ -8,24 +8,23 @@ PlayerProfile _profile({
   double gtoAdherenceWeight = 0.5,
   double exploitativeWeight = 0.5,
   double riskPremiumCoefficient = 1.0,
-}) =>
-    PlayerProfile(
-      id: 'p',
-      name: 'P',
-      archetype: 'test',
-      strategicBaseline: StrategicBaseline(
-        vpipTarget: vpip,
-        pfrTarget: pfr,
-        threeBetFrequency: threeBet,
-        gtoAdherenceWeight: gtoAdherenceWeight,
-      ),
-      behavioralModifiers: BehavioralModifiers(
-        tiltResistance: 0.5,
-        exploitativeWeight: exploitativeWeight,
-        riskPremiumCoefficient: riskPremiumCoefficient,
-        weightOnOpponentHistory: 0.5,
-      ),
-    );
+}) => PlayerProfile(
+  id: 'p',
+  name: 'P',
+  archetype: 'test',
+  strategicBaseline: StrategicBaseline(
+    vpipTarget: vpip,
+    pfrTarget: pfr,
+    threeBetFrequency: threeBet,
+    gtoAdherenceWeight: gtoAdherenceWeight,
+  ),
+  behavioralModifiers: BehavioralModifiers(
+    tiltResistance: 0.5,
+    exploitativeWeight: exploitativeWeight,
+    riskPremiumCoefficient: riskPremiumCoefficient,
+    weightOnOpponentHistory: 0.5,
+  ),
+);
 
 void main() {
   group('PlayerProfile.toPersonalityProfile', () {
@@ -52,19 +51,25 @@ void main() {
 
     test('riskPremiumCoefficient at its floor (0.6) maps to risk-averse '
         '(tightness of risk, not hand selection)', () {
-      final p =
-          _profile(vpip: 0.25, pfr: 0.18, riskPremiumCoefficient: 0.6)
-              .toPersonalityProfile();
+      final p = _profile(
+        vpip: 0.25,
+        pfr: 0.18,
+        riskPremiumCoefficient: 0.6,
+      ).toPersonalityProfile();
       expect(p.riskTolerance, 0.0);
     });
 
-    test('riskPremiumCoefficient at its ceiling (1.6) maps to risk-seeking',
-        () {
-      final p =
-          _profile(vpip: 0.25, pfr: 0.18, riskPremiumCoefficient: 1.6)
-              .toPersonalityProfile();
-      expect(p.riskTolerance, 1.0);
-    });
+    test(
+      'riskPremiumCoefficient at its ceiling (1.6) maps to risk-seeking',
+      () {
+        final p = _profile(
+          vpip: 0.25,
+          pfr: 0.18,
+          riskPremiumCoefficient: 1.6,
+        ).toPersonalityProfile();
+        expect(p.riskTolerance, 1.0);
+      },
+    );
 
     test('a strictly GTO-adherent player bluffs less than an equally '
         'aggressive exploitative one', () {

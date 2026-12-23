@@ -9,22 +9,19 @@ import 'package:monte/features/tournament/domain/tournament_structure.dart';
 /// chips into one field-wide race, which conserved the grand total but left
 /// any single table's own race looking badly unbalanced.
 ///
-/// The one chip movement that's still allowed to cross a table line is the
-/// sub-`newUnit` leftover a table's own race couldn't convert alone (its own
-/// odd chips didn't happen to add up to a whole new chip) — necessary so
-/// every stack stays an exact multiple of the new unit (`whole_chips_test`),
-/// which strict per-table isolation can't always guarantee on its own. That
-/// residual is capped at under one new-unit chip per table, a world away
-/// from the old behaviour where the *entire* race crossed table lines.
+/// No chip crosses a table line at all. A table's own odd chips rarely add up
+/// to a whole number of new chips, so the sub-chip leftover is rounded to the
+/// nearest chip at that table (up for the biggest remainder when at least half
+/// a chip, else down) — which keeps every stack an exact multiple of the new
+/// unit (`whole_chips_test`). Each table therefore nets at most half a new
+/// chip from zero; `TournamentController.colorUpDrift` tallies the total.
 void main() {
   test(
-    'every color-up stays within one new-unit chip of zero-sum per table',
+    'every color-up stays within half a new-unit chip of zero-sum per table',
     () {
       for (final seed in [1, 2, 3, 4, 5]) {
         final c = TournamentController.create(
-          structure: TournamentStructure.turbo(
-            clockMode: LevelClockMode.hands,
-          ),
+          structure: TournamentStructure.turbo(clockMode: LevelClockMode.hands),
           entrants: 60,
           buyIn: 1000,
           tableSize: 9,
@@ -40,11 +37,12 @@ void main() {
         // to process each one exactly once, against the table layout at the
         // moment it actually fired.
         Object? lastSeen;
-        while (c.state.status != TournamentStatus.finished &&
-            guard++ < 20000) {
+        while (c.state.status != TournamentStatus.finished && guard++ < 20000) {
           c.step();
           final event = c.lastColorUp;
-          if (event == null || event.deltas.isEmpty || identical(event, lastSeen)) {
+          if (event == null ||
+              event.deltas.isEmpty ||
+              identical(event, lastSeen)) {
             continue;
           }
           lastSeen = event;
@@ -66,16 +64,20 @@ void main() {
           for (final entry in perTable.entries) {
             expect(
               entry.value.abs(),
-              lessThan(event.newUnit),
-              reason: 'seed $seed: table ${entry.key} crossed more than one '
+              lessThanOrEqualTo(event.newUnit ~/ 2),
+              reason:
+                  'seed $seed: table ${entry.key} crossed more than one '
                   'new-unit chip in its own race (${event.oldUnit} -> '
                   '${event.newUnit}) — that is far more than the tiny '
                   'uncreditable leftover is ever allowed to be',
             );
           }
         }
-        expect(sawAColorUp, isTrue,
-            reason: 'seed $seed: no color-up fired to actually test');
+        expect(
+          sawAColorUp,
+          isTrue,
+          reason: 'seed $seed: no color-up fired to actually test',
+        );
       }
     },
   );

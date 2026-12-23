@@ -14,23 +14,23 @@ import '../_helpers.dart';
 /// A recreational player at a given skill, with the default 0.5 position
 /// awareness that separates them from a pro's 0.9.
 PlayerProfile _rec({double skill = 0.45}) => PlayerProfile(
-      id: 'A1',
-      name: 'Rec',
-      archetype: 'Home_Game_Amateur',
-      skill: skill,
-      strategicBaseline: const StrategicBaseline(
-        vpipTarget: 0.34,
-        pfrTarget: 0.16,
-        threeBetFrequency: 0.03,
-        gtoAdherenceWeight: 0.4,
-      ),
-      behavioralModifiers: const BehavioralModifiers(
-        tiltResistance: 0.5,
-        exploitativeWeight: 0.25,
-        riskPremiumCoefficient: 1.0,
-        weightOnOpponentHistory: 0.3,
-      ),
-    );
+  id: 'A1',
+  name: 'Rec',
+  archetype: 'Home_Game_Amateur',
+  skill: skill,
+  strategicBaseline: const StrategicBaseline(
+    vpipTarget: 0.34,
+    pfrTarget: 0.16,
+    threeBetFrequency: 0.03,
+    gtoAdherenceWeight: 0.4,
+  ),
+  behavioralModifiers: const BehavioralModifiers(
+    tiltResistance: 0.5,
+    exploitativeWeight: 0.25,
+    riskPremiumCoefficient: 1.0,
+    weightOnOpponentHistory: 0.3,
+  ),
+);
 
 /// A 9-handed game with [hero] holding [cards] in the given seat.
 PokerGame _game({
@@ -48,15 +48,15 @@ PokerGame _game({
   var i = 0;
   final order = [for (var k = 0; k < 52; k++) placed[k] ?? rest[i++]];
   return PokerGame(
-    players: [
-      for (var k = 0; k < 9; k++)
-        Player(id: 'p$k', name: 'P$k', stack: 20000),
-    ],
-    smallBlind: 100,
-    bigBlind: 200,
-    deck: Deck.stacked(order),
-    rotateButton: false,
-  )
+      players: [
+        for (var k = 0; k < 9; k++)
+          Player(id: 'p$k', name: 'P$k', stack: 20000),
+      ],
+      smallBlind: 100,
+      bigBlind: 200,
+      deck: Deck.stacked(order),
+      rotateButton: false,
+    )
     ..buttonIndex = button
     ..startHand();
 }
@@ -87,8 +87,10 @@ void main() {
       var calls = 0;
       for (var i = 0; i < trials; i++) {
         final g = spot();
-        final a = AmateurPolicy(_rec(skill: skill), random: Random(100 + i))
-            .decide(g, _seat(g, 1));
+        final a = AmateurPolicy(
+          _rec(skill: skill),
+          random: Random(100 + i),
+        ).decide(g, _seat(g, 1));
         if (a.type == ActionType.call) calls++;
       }
       return calls / trials;
@@ -97,19 +99,27 @@ void main() {
     test('a rec completes with anything once the pot is multiway', () {
       // 7-2 offsuit. The price feels like enough on its own; that it plays every
       // street out of position against several opponents does not register.
-      expect(completeRate(() => limpedTo(limpers: 3)), greaterThan(0.5),
-          reason: 'the classic small-blind chip leak');
+      expect(
+        completeRate(() => limpedTo(limpers: 3)),
+        greaterThan(0.5),
+        reason: 'the classic small-blind chip leak',
+      );
     });
 
     test('but not when only one player limped', () {
-      expect(completeRate(() => limpedTo(limpers: 1)), lessThan(0.35),
-          reason: 'the pot-odds illusion needs a multiway pot to appear');
+      expect(
+        completeRate(() => limpedTo(limpers: 1)),
+        lessThan(0.35),
+        reason: 'the pot-odds illusion needs a multiway pot to appear',
+      );
     });
 
     test('a skilled player does not make the mistake', () {
-      expect(completeRate(() => limpedTo(limpers: 3), skill: 1.0),
-          lessThan(0.35),
-          reason: 'the leak scales with incompetence and vanishes at skill 1');
+      expect(
+        completeRate(() => limpedTo(limpers: 3), skill: 1.0),
+        lessThan(0.35),
+        reason: 'the leak scales with incompetence and vanishes at skill 1',
+      );
     });
   });
 
@@ -140,8 +150,10 @@ void main() {
       for (final h in marginal) {
         for (var i = 0; i < 40; i++) {
           final g = raisedTo(callers: callers, hole: cards(h));
-          final a = AmateurPolicy(_rec(), random: Random(200 + i))
-              .decide(g, _seat(g, 0));
+          final a = AmateurPolicy(
+            _rec(),
+            random: Random(200 + i),
+          ).decide(g, _seat(g, 0));
           if (a.type != ActionType.fold) on++;
           n++;
         }
@@ -153,8 +165,11 @@ void main() {
       // Backwards on both counts: heads-up in position is where the button is
       // worth defending, and a multiway pot is where a weak holding is
       // dominated by several people at once.
-      expect(continueRate(2), greaterThan(continueRate(0)),
-          reason: 'a rec continues more the more people are already in');
+      expect(
+        continueRate(2),
+        greaterThan(continueRate(0)),
+        reason: 'a rec continues more the more people are already in',
+      );
     });
   });
 }

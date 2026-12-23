@@ -54,9 +54,13 @@ List<Card> _stack({
   List<Card> turnRiver = const [],
 }) {
   final placed = <int, Card>{
-    0: p0[0], 2: p0[1],
-    1: p1[0], 3: p1[1],
-    5: flop[0], 6: flop[1], 7: flop[2],
+    0: p0[0],
+    2: p0[1],
+    1: p1[0],
+    3: p1[1],
+    5: flop[0],
+    6: flop[1],
+    7: flop[2],
     if (turnRiver.length == 2) ...{9: turnRiver[0], 11: turnRiver[1]},
   };
   final used = placed.values.toSet();
@@ -70,18 +74,19 @@ List<Card> _stack({
 }
 
 PokerGame _game(List<Card> order, {int stack = 1000}) => PokerGame(
-      players: [
-        Player(id: 'p0', name: 'P0', stack: stack, isHuman: true),
-        Player(id: 'p1', name: 'P1', stack: stack),
-      ],
-      deck: Deck.stacked(order),
-    )..startHand();
+  players: [
+    Player(id: 'p0', name: 'P0', stack: stack, isHuman: true),
+    Player(id: 'p1', name: 'P1', stack: stack),
+  ],
+  deck: Deck.stacked(order),
+)..startHand();
 
 void _toFlop(PokerGame g) {
   while (g.round == BettingRound.preflop) {
     final p = g.currentPlayer!;
     g.applyAction(
-        g.canCheck(p) ? const GameAction.check() : const GameAction.call());
+      g.canCheck(p) ? const GameAction.check() : const GameAction.call(),
+    );
   }
 }
 
@@ -108,11 +113,9 @@ void main() {
 
   group('search backend — Slow_Play_Trap', () {
     PokerGame spot() {
-      final g = _game(_stack(
-        p0: cards('Ah Qd'),
-        p1: cards('8c 8d'),
-        flop: cards('Kh 8s 3c'),
-      ));
+      final g = _game(
+        _stack(p0: cards('Ah Qd'), p1: cards('8c 8d'), flop: cards('Kh 8s 3c')),
+      );
       _toFlop(g);
       return g;
     }
@@ -123,8 +126,11 @@ void main() {
       final g2 = spot();
       double checkRate(PlayerProfile prof, PokerGame g) {
         final mix = _mix(
-          ProfilePostflopPolicy(prof,
-              random: Random(7), tableCountProvider: () => 1),
+          ProfilePostflopPolicy(
+            prof,
+            random: Random(7),
+            tableCountProvider: () => 1,
+          ),
           g,
           _p(g, 'p1'),
           trials,
@@ -142,12 +148,14 @@ void main() {
 
   group('search backend — Sticky_Showdown', () {
     PokerGame spot(double potFraction) {
-      final g = _game(_stack(
-        p0: cards('7h 6s'),
-        p1: cards('Kc 2d'),
-        flop: cards('Kh Qs Jd'),
-        turnRiver: cards('9c 5h'),
-      ));
+      final g = _game(
+        _stack(
+          p0: cards('7h 6s'),
+          p1: cards('Kc 2d'),
+          flop: cards('Kh Qs Jd'),
+          turnRiver: cards('9c 5h'),
+        ),
+      );
       _toFlop(g);
       while (g.round != BettingRound.river) {
         g.applyAction(const GameAction.check());
@@ -156,27 +164,33 @@ void main() {
       g.applyAction(const GameAction.check());
       final villain = g.currentPlayer!;
       g.applyAction(
-          GameAction.bet(villain.currentBet + (g.pot * potFraction).round()));
+        GameAction.bet(villain.currentBet + (g.pot * potFraction).round()),
+      );
       return g;
     }
 
     test('the move still fires under the search backend', () {
       final g = spot(1.0);
       final observer = CountingTriggerObserver();
-      final pol = ProfilePostflopPolicy(_pro([_c('Sticky_Showdown', 0.9)]),
-          random: Random(3),
-          triggers: observer,
-          tableCountProvider: () => 1);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Sticky_Showdown', 0.9)]),
+        random: Random(3),
+        triggers: observer,
+        tableCountProvider: () => 1,
+      );
       for (var i = 0; i < trials; i++) {
         pol.decide(g, _p(g, 'p1'));
       }
-      expect(observer.count('Sticky_Showdown'), greaterThan(0),
-          reason: 'a sticky player should still look up top pair no kicker '
-              'under the search backend');
+      expect(
+        observer.count('Sticky_Showdown'),
+        greaterThan(0),
+        reason:
+            'a sticky player should still look up top pair no kicker '
+            'under the search backend',
+      );
     });
 
-    test(
-        'does not disable the commitment gate under the search backend '
+    test('does not disable the commitment gate under the search backend '
         'either', () {
       // Mirrors signature_moves_test.dart's identically-named heuristic
       // test. PostflopSearchEvaluator's own search reward used to be the
@@ -204,15 +218,22 @@ void main() {
       final hero = _p(g, 'p1');
       expect(g.callAmount(hero), greaterThan(hero.stack ~/ 2));
 
-      final pol = ProfilePostflopPolicy(_pro([_c('Sticky_Showdown', 1.0)]),
-          random: Random(3), tableCountProvider: () => 1);
+      final pol = ProfilePostflopPolicy(
+        _pro([_c('Sticky_Showdown', 1.0)]),
+        random: Random(3),
+        tableCountProvider: () => 1,
+      );
       var stackOffs = 0;
       for (var i = 0; i < trials; i++) {
         if (pol.decide(g, hero).type != ActionType.fold) stackOffs++;
       }
-      expect(stackOffs, 0,
-          reason: 'sticky must not become a call-off under the search '
-              'backend either');
+      expect(
+        stackOffs,
+        0,
+        reason:
+            'sticky must not become a call-off under the search '
+            'backend either',
+      );
     });
   });
 }

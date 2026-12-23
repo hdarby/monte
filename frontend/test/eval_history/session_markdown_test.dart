@@ -10,48 +10,53 @@ SessionReport _r({
   double allIn = -85,
   double nonShowdown = 418,
   int limps = 0,
-}) =>
-    SessionReport(
-      playerId: 'e0',
-      hands: 103,
-      netBb: net,
-      allInEvBb: allIn,
-      showdownBb: -502,
-      nonShowdownBb: nonShowdown,
-      sawFlop: 27,
-      wonWhenSawFlop: 12,
-      vpip: 31,
-      pfr: 18,
-      threeBet: 1,
-      limpFirstIn: limps,
-      firstInSpots: 35,
-      sbFirstIn: 9,
-      sbComplete: 4,
-      rfiBySeat: const {'UTG': (14, 11, 3), 'BTN': (5, 2, 2), 'BB': (12, 0, 0)},
-      foldToThreeBet: 0,
-      faced3Bet: 1,
-      fourBet: 0,
-      fiveBet: 0,
-      squeeze: 0,
-      bbDefend: 4,
-      bbFacedSteal: 10,
-      stealChances: 20,
-      stealAttempts: 7,
-      stealWins: 4,
-      sbFacedSteal: 8,
-      sbDefend: 2,
-      sbThreeBet: 1,
-      bbThreeBet: 2,
-      limpFolded: 0,
-      riverFoldBySize: const {'1/3-2/3': (4, 1)},
-      evLostByStreet: const {'preflop': 1.0, 'flop': 2.0, 'turn': 3.0, 'river': 4.0},
-      evLostByAction: const {'call': 7.0, 'bet': 3.0},
-      bustout: null,
-      sessionId: 'T123',
-      decisionCount: 177,
-    );
+}) => SessionReport(
+  playerId: 'e0',
+  hands: 103,
+  netBb: net,
+  allInEvBb: allIn,
+  showdownBb: -502,
+  nonShowdownBb: nonShowdown,
+  sawFlop: 27,
+  wonWhenSawFlop: 12,
+  vpip: 31,
+  pfr: 18,
+  threeBet: 1,
+  limpFirstIn: limps,
+  firstInSpots: 35,
+  sbFirstIn: 9,
+  sbComplete: 4,
+  rfiBySeat: const {'UTG': (14, 11, 3), 'BTN': (5, 2, 2), 'BB': (12, 0, 0)},
+  foldToThreeBet: 0,
+  faced3Bet: 1,
+  fourBet: 0,
+  fiveBet: 0,
+  squeeze: 0,
+  bbDefend: 4,
+  bbFacedSteal: 10,
+  stealChances: 20,
+  stealAttempts: 7,
+  stealWins: 4,
+  sbFacedSteal: 8,
+  sbDefend: 2,
+  sbThreeBet: 1,
+  bbThreeBet: 2,
+  limpFolded: 0,
+  riverFoldBySize: const {'1/3-2/3': (4, 1)},
+  evLostByStreet: const {
+    'preflop': 1.0,
+    'flop': 2.0,
+    'turn': 3.0,
+    'river': 4.0,
+  },
+  evLostByAction: const {'call': 7.0, 'bet': 3.0},
+  bustout: null,
+  sessionId: 'T123',
+  decisionCount: 177,
+);
 
-const _sample = '# Title\n\n## Section\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n- a **bold** point and an _aside_\n';
+const _sample =
+    '# Title\n\n## Section\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n- a **bold** point and an _aside_\n';
 
 void main() {
   group('this event\'s own finish', () {
@@ -97,14 +102,18 @@ void main() {
 
   test('names the luck verdict rather than leaving it to the reader', () {
     expect(SessionMarkdown.of(_r()), contains('this result is real'));
-    expect(SessionMarkdown.of(_r(net: -200, allIn: -85)),
-        contains('ran below expectation'));
+    expect(
+      SessionMarkdown.of(_r(net: -200, allIn: -85)),
+      contains('ran below expectation'),
+    );
   });
 
   test('reads the blue line for the player', () {
     expect(SessionMarkdown.of(_r()), contains('aggression paying'));
-    expect(SessionMarkdown.of(_r(nonShowdown: -109)),
-        contains('not taking pots away'));
+    expect(
+      SessionMarkdown.of(_r(nonShowdown: -109)),
+      contains('not taking pots away'),
+    );
   });
 
   test('prints every metric beside the band it should be in', () {
@@ -124,16 +133,19 @@ void main() {
     // 23% VPIP nine-handed and 80% heads-up average to something describing
     // neither, and the average looks like a mild leak rather than two games
     // played correctly.
-    final md = SessionMarkdown.of(_r(), bands: [
-      ('9-10 handed', _r()),
-      ('Heads-up', _r()),
-    ]);
+    final md = SessionMarkdown.of(
+      _r(),
+      bands: [('9-10 handed', _r()), ('Heads-up', _r())],
+    );
     expect(md, contains('## By table size'));
     expect(md, contains('| 9-10 handed | 103 |'));
     expect(md, contains('| Heads-up | 103 |'));
     expect(md, contains('## All tables pooled'));
-    expect(md.indexOf('By table size'), lessThan(md.indexOf('All tables pooled')),
-        reason: 'the trustworthy split must come before the pooled figures');
+    expect(
+      md.indexOf('By table size'),
+      lessThan(md.indexOf('All tables pooled')),
+      reason: 'the trustworthy split must come before the pooled figures',
+    );
   });
 
   test('a band with too few hands is hidden rather than shown as noise', () {
@@ -146,10 +158,26 @@ void main() {
     // You are reading this to find out how *you* are doing; hunting for your
     // own row among two hundred personalities would be absurd.
     const rows = [
-      CareerRow(profileId: 'P1', name: 'Ivey', played: 9, cashes: 5,
-          buyIns: 900, won: 4000, bestPlace: 1, facedYou: 3),
-      CareerRow(profileId: 'human', name: 'You', played: 9, cashes: 1,
-          buyIns: 900, won: 300, bestPlace: 14, facedYou: 9),
+      CareerRow(
+        profileId: 'P1',
+        name: 'Ivey',
+        played: 9,
+        cashes: 5,
+        buyIns: 900,
+        won: 4000,
+        bestPlace: 1,
+        facedYou: 3,
+      ),
+      CareerRow(
+        profileId: 'human',
+        name: 'You',
+        played: 9,
+        cashes: 1,
+        buyIns: 900,
+        won: 300,
+        bestPlace: 14,
+        facedYou: 9,
+      ),
     ];
     final md = SessionMarkdown.of(_r(), career: rows);
     expect(md, contains('## Career'));
@@ -181,10 +209,10 @@ void main() {
   test('reports both sides of the blind battle', () {
     final md = SessionMarkdown.of(_r());
     expect(md, contains('Steal attempt'));
-    expect(md, contains('35% of 20'));      // 7 of 20
-    expect(md, contains('60% of 10'));      // BB folded 6 of 10
-    expect(md, contains('75% of 8'));       // SB folded 6 of 8
-    expect(md, contains('worse odds'));     // says why SB folds more
+    expect(md, contains('35% of 20')); // 7 of 20
+    expect(md, contains('60% of 10')); // BB folded 6 of 10
+    expect(md, contains('75% of 8')); // SB folded 6 of 8
+    expect(md, contains('worse odds')); // says why SB folds more
   });
 
   test('shows every seat sat in, including ones never opened from', () {
@@ -199,20 +227,22 @@ void main() {
     expect(md.indexOf('| BTN |'), lessThan(md.indexOf('| BB |')));
   });
 
-  testWidgets('the reader renders markdown rather than showing its markers',
-      (tester) async {
+  testWidgets('the reader renders markdown rather than showing its markers', (
+    tester,
+  ) async {
     // Rendered directly rather than through the screen: the review is long and
     // the screen's list is lazy, so anything below the fold is never built and
     // an assertion on it would prove nothing either way.
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ListView(
-            children: renderMarkdown(context, _sample),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) =>
+                ListView(children: renderMarkdown(context, _sample)),
           ),
         ),
       ),
-    ));
+    );
     expect(find.text('Title'), findsOneWidget);
     expect(find.text('Section'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
@@ -221,10 +251,11 @@ void main() {
   });
 
   testWidgets('the review screen leads with the verdict', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: SessionReviewScreen(markdown: SessionMarkdown.of(_r())),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessionReviewScreen(markdown: SessionMarkdown.of(_r())),
+      ),
+    );
     expect(find.text('The verdict'), findsOneWidget);
   });
-
 }

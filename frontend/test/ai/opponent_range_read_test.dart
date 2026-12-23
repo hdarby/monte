@@ -78,17 +78,19 @@ void main() {
 
   test('early position is tighter than late for the same open', () {
     OpponentRangeRead open(RangePosition pos) => OpponentRangeRead.estimate(
-          heroHole: h('9d', '8d'),
-          board: const [],
-          vpip: true,
-          preflopRaiseLevel: 1,
-          raisedPostflop: false,
-          position: pos,
-          random: Random(1),
-        );
+      heroHole: h('9d', '8d'),
+      board: const [],
+      vpip: true,
+      preflopRaiseLevel: 1,
+      raisedPostflop: false,
+      position: pos,
+      random: Random(1),
+    );
     // A marginal opener (KTo) is played less from early position than late.
-    expect(_cell(open(RangePosition.early), 'KTo').weight,
-        lessThan(_cell(open(RangePosition.late), 'KTo').weight));
+    expect(
+      _cell(open(RangePosition.early), 'KTo').weight,
+      lessThan(_cell(open(RangePosition.late), 'KTo').weight),
+    );
   });
 
   test('ahead/behind reflects the board vs the hero', () {
@@ -103,11 +105,15 @@ void main() {
     );
     // The hero's set beats essentially everything: no live class should be a
     // confident favourite over top set (allow the odd coin-flip draw as split).
-    final behind = r.cells.where((c) => c.combos > 0 && c.stance == RangeStance.behind);
+    final behind = r.cells.where(
+      (c) => c.combos > 0 && c.stance == RangeStance.behind,
+    );
     expect(behind, isEmpty);
     // And plenty of the opponent's holdings are behind (hero ahead).
-    expect(r.cells.where((c) => c.stance == RangeStance.ahead).length,
-        greaterThan(100));
+    expect(
+      r.cells.where((c) => c.stance == RangeStance.ahead).length,
+      greaterThan(100),
+    );
   });
 
   test('every one of the 169 classes is present', () {

@@ -22,8 +22,8 @@ final evalHistoryStoreProvider = Provider<EvalHistoryStore>(
 /// auto-tuner. Hydrated from SharedPreferences; empty until the owner tunes.
 final profileOverridesProvider =
     NotifierProvider<ProfileOverridesController, ProfileOverrides>(
-  ProfileOverridesController.new,
-);
+      ProfileOverridesController.new,
+    );
 
 class ProfileOverridesController extends Notifier<ProfileOverrides> {
   static const _key = 'profile_overrides';

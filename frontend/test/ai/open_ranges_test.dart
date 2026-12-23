@@ -9,15 +9,14 @@ double _d({
   double dead = 1.5,
   double pos = 0,
   double awareness = 1.0,
-}) =>
-    OpenRanges.positionalDelta(
-      playersBehind: behind,
-      tableSize: tableSize,
-      isSmallBlind: sb,
-      deadMoneyBb: dead,
-      positionAwareness: awareness,
-      positionalProficiency: pos,
-    );
+}) => OpenRanges.positionalDelta(
+  playersBehind: behind,
+  tableSize: tableSize,
+  isSmallBlind: sb,
+  deadMoneyBb: dead,
+  positionAwareness: awareness,
+  positionalProficiency: pos,
+);
 
 /// The resulting opening frequency for a 20% baseline.
 double _m({
@@ -26,15 +25,14 @@ double _m({
   bool sb = false,
   double dead = 1.5,
   double pos = 0,
-}) =>
-    OpenRanges.openFrequency(
-      base: 0.20,
-      playersBehind: behind,
-      tableSize: tableSize,
-      isSmallBlind: sb,
-      deadMoneyBb: dead,
-      positionalProficiency: pos,
-    );
+}) => OpenRanges.openFrequency(
+  base: 0.20,
+  playersBehind: behind,
+  tableSize: tableSize,
+  isSmallBlind: sb,
+  deadMoneyBb: dead,
+  positionalProficiency: pos,
+);
 
 /// Opening frequency was flat across the table — measured at button 19%, small
 /// blind 15%, under the gun 17%, against a real spread of roughly 15% early to
@@ -53,8 +51,11 @@ void main() {
       var previous = double.infinity;
       for (var behind = 2; behind <= 8; behind++) {
         final m = _m(behind: behind);
-        expect(m, lessThan(previous),
-            reason: 'opening must tighten with more players behind');
+        expect(
+          m,
+          lessThan(previous),
+          reason: 'opening must tighten with more players behind',
+        );
         previous = m;
       }
     });
@@ -64,10 +65,16 @@ void main() {
       final sb = _m(behind: 1, sb: true);
       final co = _m(behind: 3);
       expect(btn, greaterThan(sb));
-      expect(sb, greaterThan(co),
-          reason: 'the small blind still opens wider than the cutoff');
-      expect(btn - sb, closeTo(0.02, 0.02),
-          reason: 'the small blind sits about a step below the button');
+      expect(
+        sb,
+        greaterThan(co),
+        reason: 'the small blind still opens wider than the cutoff',
+      );
+      expect(
+        btn - sb,
+        closeTo(0.02, 0.02),
+        reason: 'the small blind sits about a step below the button',
+      );
     });
 
     test('a fully aware player gains ~4.8 points per position', () {
@@ -76,35 +83,46 @@ void main() {
       // compounding curve.
       for (var behind = 8; behind >= 3; behind--) {
         final step = _d(behind: behind - 1) - _d(behind: behind);
-        expect(step, closeTo(0.048, 0.005),
-            reason: 'step into the seat with ${behind - 1} behind was $step');
+        expect(
+          step,
+          closeTo(0.048, 0.005),
+          reason: 'step into the seat with ${behind - 1} behind was $step',
+        );
       }
     });
 
     test('under the gun to the button spans about 29 points', () {
-      expect(_d(behind: 2) - _d(behind: 8), closeTo(0.29, 0.02),
-          reason: '13% to 42% is six positions at ~4.8 points each');
+      expect(
+        _d(behind: 2) - _d(behind: 8),
+        closeTo(0.29, 0.02),
+        reason: '13% to 42% is six positions at ~4.8 points each',
+      );
     });
 
     test('a less aware player plays a much flatter curve', () {
       // The published curve belongs to someone completely position-aware; a
       // recreational player barely notices where they are sitting.
       final aware = _d(behind: 2) - _d(behind: 8);
-      final oblivious = _d(behind: 2, awareness: 0.5) -
-          _d(behind: 8, awareness: 0.5);
+      final oblivious =
+          _d(behind: 2, awareness: 0.5) - _d(behind: 8, awareness: 0.5);
       expect(oblivious, closeTo(aware / 2, 0.02));
-      final none =
-          _d(behind: 2, awareness: 0) - _d(behind: 8, awareness: 0);
-      expect(none, closeTo(0.0, 0.001),
-          reason: 'no awareness means the same range from every seat');
+      final none = _d(behind: 2, awareness: 0) - _d(behind: 8, awareness: 0);
+      expect(
+        none,
+        closeTo(0.0, 0.001),
+        reason: 'no awareness means the same range from every seat',
+      );
     });
 
     test('the small blind is a stealing seat, not the tightest one', () {
       // The bug in one assertion: the small blind acts first postflop, which is
       // why it was ranked earliest, but preflop only the big blind is left.
       expect(_d(behind: 1, sb: true), greaterThan(_d(behind: 8)));
-      expect(_d(behind: 1, sb: true), greaterThan(0.0),
-          reason: 'it should open wider than its own baseline, not tighter');
+      expect(
+        _d(behind: 1, sb: true),
+        greaterThan(0.0),
+        reason: 'it should open wider than its own baseline, not tighter',
+      );
     });
 
     test('but it trails the button, being out of position afterwards', () {
@@ -117,8 +135,11 @@ void main() {
         for (var b = 1; b <= n - 1; b++) {
           sum += _d(behind: b, tableSize: n, sb: b <= 1);
         }
-        expect(sum / (n - 1), closeTo(0.0, 0.001),
-            reason: '$n-handed: this redistributes aggression, not adds it');
+        expect(
+          sum / (n - 1),
+          closeTo(0.0, 0.001),
+          reason: '$n-handed: this redistributes aggression, not adds it',
+        );
       }
     });
 
@@ -135,21 +156,31 @@ void main() {
       expect(_m(behind: 2, dead: 2.5), greaterThan(_m(behind: 2, dead: 1.5)));
     });
 
-    test('it lifts every seat, since the dead money is there for all of them', () {
-      for (final behind in [1, 2, 5, 8]) {
-        expect(_m(behind: behind, dead: 2.5),
+    test(
+      'it lifts every seat, since the dead money is there for all of them',
+      () {
+        for (final behind in [1, 2, 5, 8]) {
+          expect(
+            _m(behind: behind, dead: 2.5),
             greaterThan(_m(behind: behind, dead: 1.5)),
-            reason: 'seat with $behind behind ignored the ante');
-      }
-    });
+            reason: 'seat with $behind behind ignored the ante',
+          );
+        }
+      },
+    );
 
     test('the widening is meaningful but bounded', () {
       final added = _d(behind: 2, dead: 2.5) - _d(behind: 2, dead: 1.5);
-      expect(added, inInclusiveRange(0.015, 0.05),
-          reason: 'antes widen ranges; they do not make everyone a maniac');
+      expect(
+        added,
+        inInclusiveRange(0.015, 0.05),
+        reason: 'antes widen ranges; they do not make everyone a maniac',
+      );
       // A pathological ante cannot open the range without limit.
-      expect(_d(behind: 2, dead: 40) - _d(behind: 2, dead: 1.5),
-          lessThan(0.10));
+      expect(
+        _d(behind: 2, dead: 40) - _d(behind: 2, dead: 1.5),
+        lessThan(0.10),
+      );
     });
 
     test('below the no-ante baseline nothing changes', () {

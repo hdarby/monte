@@ -58,14 +58,13 @@ class MentalModel {
     required PlayerProfile profile,
     required HandHistory hand,
     required String playerId,
-  }) =>
-      afterResult(
-        state: state,
-        profile: profile,
-        net: hand.netFor(playerId),
-        bigBlind: hand.bigBlind,
-        enteredPot: _voluntarilyEntered(hand, playerId),
-      );
+  }) => afterResult(
+    state: state,
+    profile: profile,
+    net: hand.netFor(playerId),
+    bigBlind: hand.bigBlind,
+    enteredPot: _voluntarilyEntered(hand, playerId),
+  );
 
   /// The same rules from a bare result, for callers with no [HandHistory] to
   /// hand — simulated tables in a large field never build one, and constructing
@@ -77,8 +76,10 @@ class MentalModel {
     required int bigBlind,
     required bool enteredPot,
   }) {
-    final resistance =
-        profile.behavioralModifiers.tiltResistance.clamp(0.0, 1.0);
+    final resistance = profile.behavioralModifiers.tiltResistance.clamp(
+      0.0,
+      1.0,
+    );
     final bb = bigBlind <= 0 ? 1 : bigBlind;
 
     // Decay first, so a bad hand's own contribution is not immediately eroded.

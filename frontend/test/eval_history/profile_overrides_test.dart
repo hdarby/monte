@@ -21,20 +21,23 @@ void main() {
       expect(decoded.byModel[frankDouglas.id]!.threeBetFrequency, 0.01);
     });
 
-    test('apply swaps only the baseline, preserving identity/skill/modifiers', () {
-      final o = ProfileOverrides({frankDouglas.id: _baseline});
-      final tuned = o.apply(frankDouglas);
+    test(
+      'apply swaps only the baseline, preserving identity/skill/modifiers',
+      () {
+        final o = ProfileOverrides({frankDouglas.id: _baseline});
+        final tuned = o.apply(frankDouglas);
 
-      expect(tuned.id, frankDouglas.id);
-      expect(tuned.name, frankDouglas.name);
-      expect(tuned.skill, frankDouglas.skill);
-      expect(
-        tuned.behavioralModifiers.exploitativeWeight,
-        frankDouglas.behavioralModifiers.exploitativeWeight,
-      );
-      // ...but the preflop baseline is the tuned one.
-      expect(tuned.strategicBaseline.vpipTarget, 0.40);
-    });
+        expect(tuned.id, frankDouglas.id);
+        expect(tuned.name, frankDouglas.name);
+        expect(tuned.skill, frankDouglas.skill);
+        expect(
+          tuned.behavioralModifiers.exploitativeWeight,
+          frankDouglas.behavioralModifiers.exploitativeWeight,
+        );
+        // ...but the preflop baseline is the tuned one.
+        expect(tuned.strategicBaseline.vpipTarget, 0.40);
+      },
+    );
 
     test('apply leaves an unlisted profile (e.g. a pro) unchanged', () {
       final o = ProfileOverrides({frankDouglas.id: _baseline});

@@ -14,6 +14,7 @@ import 'package:monte/core/domain/ai/postflop_search_evaluator.dart';
 import 'package:monte/core/domain/ai/stack_context.dart';
 import 'package:monte/core/domain/ai/trigger_context.dart';
 import 'package:monte/core/domain/ai/trigger_observer.dart';
+import 'package:monte/core/domain/ai/villain_range.dart';
 import 'package:monte/core/domain/engine/actions.dart';
 import 'package:monte/core/domain/engine/board_texture.dart';
 import 'package:monte/core/domain/engine/decision_policy.dart';
@@ -110,7 +111,6 @@ class ProfilePostflopPolicy implements DecisionPolicy {
 
     final toCall = game.callAmount(p);
     final bb = game.bigBlind;
-    final raises = game.raiseCountThisRound;
     final canRaise = p.stack > toCall;
 
     // Multiway + stack depth. Equity vs a single villain range is a heads-up
@@ -130,8 +130,10 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     final exploit =
         ((1 - adherence) * profile.behavioralModifiers.exploitativeWeight)
             .clamp(0.0, 1.0);
-    final sizeScale =
-        profile.behavioralModifiers.riskPremiumCoefficient.clamp(0.6, 1.6);
+    final sizeScale = profile.behavioralModifiers.riskPremiumCoefficient.clamp(
+      0.6,
+      1.6,
+    );
 
     // Data-driven exploit: instead of deviating on a fixed population prior, an
     // exploitative pro adjusts to the *specific* opponent's observed tendencies,
@@ -148,8 +150,8 @@ class ProfilePostflopPolicy implements DecisionPolicy {
       // Blend the c-bet-specific and the broad postflop fold-to-bet signals: a
       // player who folds to aggression generally (not just c-bets) is a prime
       // bluff target; one who shows down weak pays off thin value.
-      final foldy = (0.6 * (st.foldToCbetRate - 0.45) +
-          0.4 * (st.foldToBetRate - 0.42));
+      final foldy =
+          (0.6 * (st.foldToCbetRate - 0.45) + 0.4 * (st.foldToBetRate - 0.42));
       rBluffMore = (foldy * 2.0 * w).clamp(-0.30, 0.30);
       // Station read from both calling tendency and a low won-at-showdown.
       final station = (-foldy) + 0.5 * (0.5 - st.wonAtShowdownRate);
@@ -181,12 +183,13 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     // equity against it — so it ranges opponents better than a baseline pro.
     final soul = profile.proficiencyOf('Soul_Read');
     final scale = equityIterationScale(
-        (_equityTableCountProvider ?? _tableCountProvider)?.call());
-    final equityIters =
-        (_equityIterations * (1 + soul) * scale).round().clamp(20, 1 << 30);
+      (_equityTableCountProvider ?? _tableCountProvider)?.call(),
+    );
+    final equityIters = (_equityIterations * (1 + soul) * scale).round().clamp(
+      20,
+      1 << 30,
+    );
     final dead = {...p.hole, ...game.board};
-    final perceivedTop =
-        0.40 * (1 - 0.35 * soul * (betFraction > 0 ? 1.0 : 0.0));
     // Bet size sets how much of the betting range is air. Minimum-defence gives
     // the balanced number for the size the villain chose (½ pot ⇒ 25%, pot ⇒
     // 33%), but real pools under-bluff big sizings, so overbets damp toward
@@ -211,36 +214,61 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     final bettor = toCall > 0 ? barrel.currentBettor(game, p, toCall) : null;
     final barrelBonus =
         0.05 * (barrel.barrelStreets(game, bettor) - 1).clamp(0, 2);
-    final assumedBluffs =
-        (mdf * bigBetDamp - rRespect + barrelBonus).clamp(0.02, 0.45);
-    // No `betFraction` on narrowedBy any more: size is expressed through
-    // `assumedBluffs` below, and narrowing on it as well counted it twice.
-    var range = HandRange.top(perceivedTop, dead: dead).narrowedBy(
-      raiseCount: raises,
-      street: game.round,
+    final assumedBluffs = (mdf * bigBetDamp - rRespect + barrelBonus).clamp(
+      0.02,
+      0.45,
     );
-    if (toCall > 0) {
-      // Facing a bet, read the villain for a *betting* range, not a continuing
-      // range — the fix that stops the bot beating a pile of unpaired big cards
-      // with third pair and calling on the price.
-      // Size narrows the range as well as its bluff share. A normal bet is made
-      // with a wide range; an overbet is a narrow, value-heavy one, so the whole
-      // betting range collapses toward the top as the size grows. Without this a
-      // bluff-catcher prices in against a 3×-pot jam, because the extra bluffs
-      // that minimum-defence credits an overbet with cancel out its extra value.
-      final width = (0.85 / (1 + 0.5 * max(0.0, betFraction - 1.0)))
-          .clamp(0.35, 0.85);
-      range = range.polarisedOn(
-        game.board,
-        bluffFraction: assumedBluffs,
-        betRangeFraction: width,
+    // Bet size also sets how *polarised* the range is: a small bet is a merged
+    // range (thin value and protection), a pot-sized one polarised, and each
+    // extra consecutive barrel pushes it further.
+    final polarity = VillainRanges.polarityOfBet(
+      betFraction,
+      barrels: barrel.barrelStreets(game, bettor),
+    );
+    // Size narrows the range as well as its bluff share. A normal bet is made
+    // with a wide range; an overbet is a narrow, value-heavy one, so the whole
+    // betting range collapses toward the top as the size grows. Without this a
+    // bluff-catcher prices in against a 3×-pot jam, because the extra bluffs
+    // that minimum-defence credits an overbet with cancel out its extra value.
+    final width = (0.85 / (1 + 0.5 * max(0.0, betFraction - 1.0))).clamp(
+      0.35,
+      0.85,
+    );
+
+    // One range per opponent, read from how *they* played this hand: their
+    // preflop line and position, what they did on each street, the size of the
+    // bet being faced, and what the reads say about how loose they are. Players
+    // who played identically share one computation.
+    final ranges = <HandRange>[];
+    final cache = <String, HandRange>{};
+    for (final opp in liveOpps) {
+      final isBettor = toCall > 0 && identical(opp, bettor);
+      final stats = _reads?.forSeat(opp.id);
+      final key = VillainRanges.signature(
+        game,
+        opp,
+        isBettor: isBettor,
+        stats: stats,
+      );
+      ranges.add(
+        cache[key] ??= VillainRanges.build(
+          game: game,
+          villain: opp,
+          dead: dead,
+          isBettor: isBettor,
+          stats: stats,
+          bluffFraction: assumedBluffs,
+          betWidth: width,
+          polarity: polarity,
+          soulTighten: 0.35 * soul,
+        ),
       );
     }
-    final eq = PostflopEquity.equityMultiway(
+    if (ranges.isEmpty) ranges.add(HandRange.top(0.40, dead: dead));
+    final eq = PostflopEquity.equityAgainst(
       p.hole,
       game.board,
-      range,
-      opponents: liveOpp,
+      ranges,
       iterations: equityIters,
       random: _random,
     );
@@ -255,15 +283,18 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     // continue. It ramps aggression and bluffs and sizes up toward the
     // opponent's stack (a jam threat), scaled by the characteristic's proficiency.
     final lev = profile.proficiencyOf('Leverage_Pressure');
-    final minOppStack =
-        liveOpps.isEmpty ? 1 << 30 : liveOpps.map((x) => x.stack).reduce(min);
+    final minOppStack = liveOpps.isEmpty
+        ? 1 << 30
+        : liveOpps.map((x) => x.stack).reduce(min);
     final canJam = minOppStack <= game.pot; // a pot-ish bet puts them all-in
     // Leverage is a *spot*, not a default. It used to fire on `liveCount == 2`
     // alone — but heads-up is the ordinary state of a poker hand, not a special
     // one, so every leverage pro ramped sizing and bluffs on almost every pot.
     // That is the shove-fest: pressure has to mean a bet that genuinely threatens
     // a stack. And don't ramp when deep unless the hand wants stacks in anyway.
-    final pv = (lev > 0 && canJam && (deepFactor < 0.5 || eq > 0.80)) ? lev : 0.0;
+    final pv = (lev > 0 && canJam && (deepFactor < 0.5 || eq > 0.80))
+        ? lev
+        : 0.0;
 
     // Soul read is also an in-position gear shift. When the action is checked to
     // the pro (a weakness signal) and every live opponent has already acted — so
@@ -289,7 +320,7 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     // (`tableCountProvider` null outside a tournament).
     final atFinalTable =
         (_tableCountProvider?.call() ?? finalTableCutoff + 1) <=
-            finalTableCutoff;
+        finalTableCutoff;
 
     final evaluator = atFinalTable
         ? _searchEvaluator.decide
@@ -335,7 +366,6 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     return candidate.action;
   }
 
-
   /// The single opponent this decision is most about: the bettor when facing a
   /// bet (largest committed opponent), else the opponent who will face our
   /// action. Returns their accumulated stats, or null with no read.
@@ -345,6 +375,4 @@ class ProfilePostflopPolicy implements DecisionPolicy {
     if (bettor == null) return null;
     return _reads.forSeat(bettor.id);
   }
-
-
 }

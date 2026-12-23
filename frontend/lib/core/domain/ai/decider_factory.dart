@@ -26,10 +26,7 @@ enum BotType {
 
   /// The brains a player can actually pick for a seat. The heuristic is
   /// deliberately absent — it exists only for testing/evaluation (see above).
-  static const List<BotType> selectable = [
-    BotType.personality,
-    BotType.mcts,
-  ];
+  static const List<BotType> selectable = [BotType.personality, BotType.mcts];
 
   /// A compact label for tight spots like a seat badge.
   String get shortLabel => switch (this) {

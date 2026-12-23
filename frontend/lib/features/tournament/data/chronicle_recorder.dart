@@ -56,8 +56,13 @@ class ChronicleRecorder {
       final prof = profileForSeat(p.id);
       if (prof != null && !prof.generated) personalities.add(p.id);
     }
-    chronicle.beginLevel(chips, names, kinds, personalities,
-        rebuysUsed: rebuysUsed);
+    chronicle.beginLevel(
+      chips,
+      names,
+      kinds,
+      personalities,
+      rebuysUsed: rebuysUsed,
+    );
   }
 
   /// Builds a [HandDigest] from a completed [game] (pre-hand chips in [pre]) and
@@ -115,10 +120,139 @@ class ChronicleRecorder {
         rfiHuman: preflop.rfi,
         stealChanceHuman: preflop.stealChance,
         stealAttemptHuman: preflop.stealAttempt,
+        moves: [
+          for (final t in firedTriggers) MoveFiring(t.triggerId, t.playerId),
+        ],
+        participants: [
+          for (final p in game.players)
+            if (p.hole.isNotEmpty) p.id,
+        ],
+        feats: _feats(game, actions, showdown, winners),
       ),
       avgStack: averageStack,
     );
     return replay;
+  }
+
+  /// "king-high": the player's own highest hole card, not the board's.
+  static String _highCardLabel(Player p) {
+    final best = p.hole
+        .map((c) => c.rank)
+        .reduce((a, b) => a.value >= b.value ? a : b);
+    return '${best.name}-high';
+  }
+
+  static int _boardCount(BettingRound r) => switch (r) {
+    BettingRound.flop => 3,
+    BettingRound.turn => 4,
+    BettingRound.river => 5,
+    _ => 0,
+  };
+
+  /// A player's made hand given the first [n] board cards, or null before a
+  /// flop exists / when the hole is incomplete.
+  HandRank? _rankAt(PokerGame game, Player p, int n) {
+    if (n < 3 || p.hole.length != game.gameType.holeCards) return null;
+    final board = game.board.take(n).toList();
+    return switch (game.gameType) {
+      GameType.holdem => HandEvaluator.evaluate([...p.hole, ...board]).rank,
+      GameType.omahaHi => HandEvaluator.evaluateOmaha(p.hole, board).rank,
+    };
+  }
+
+  /// Showy moments, from the real cards: a pot won holding nothing (a bluff
+  /// that worked), a strong hand laid down, and a bluff caught by a modest
+  /// hand. Whether they were *big* enough to mention is the chronicle's call.
+  List<HandFeat> _feats(
+    PokerGame game,
+    List<ActionRecord> actions,
+    List<ShowdownEntry> showdown,
+    List<String> winners,
+  ) {
+    if (actions.isEmpty) return const [];
+    final byId = {for (final p in game.players) p.id: p};
+    final feats = <HandFeat>[];
+
+    // Hero folds: two pair or better, thrown away postflop.
+    for (final a in actions) {
+      if (a.type != ActionType.fold || a.street == BettingRound.preflop) {
+        continue;
+      }
+      final p = byId[a.playerId];
+      if (p == null) continue;
+      final r = _rankAt(game, p, _boardCount(a.street));
+      if (r != null && r.index >= HandRank.twoPair.index) {
+        feats.add(
+          HandFeat(
+            kind: FeatKind.heroFold,
+            playerId: p.id,
+            handLabel: r.label,
+            street: a.street.name,
+            pot: a.potAfter,
+          ),
+        );
+      }
+    }
+
+    if (winners.length != 1) return feats;
+    final winner = byId[winners.single];
+    final last = actions.last.street;
+    final boardN = _boardCount(last);
+    if (winner == null || boardN == 0) return feats;
+    final wRank = _rankAt(game, winner, boardN);
+    final pot = actions.last.potAfter;
+
+    // A bluff that worked: took the pot with nothing but a high card.
+    if (wRank == HandRank.highCard) {
+      feats.add(
+        HandFeat(
+          kind: FeatKind.bluff,
+          playerId: winner.id,
+          handLabel: _highCardLabel(winner),
+          street: last.name,
+          pot: game.results.fold<int>(
+            0,
+            (a, r) => a + (r.netWon > 0 ? r.netWon : 0),
+          ),
+        ),
+      );
+    }
+
+    // A hero call: called the river with a modest hand and caught a bluff.
+    if (showdown.length >= 2 &&
+        wRank != null &&
+        wRank.index <= HandRank.pair.index &&
+        actions.any(
+          (a) =>
+              a.playerId == winner.id &&
+              a.street == BettingRound.river &&
+              a.type == ActionType.call,
+        )) {
+      for (final s in showdown) {
+        if (s.id == winner.id || s.rank != HandRank.highCard) continue;
+        final bet = actions.any(
+          (a) =>
+              a.playerId == s.id &&
+              a.street == BettingRound.river &&
+              (a.type == ActionType.bet ||
+                  a.type == ActionType.raise ||
+                  a.type == ActionType.allIn),
+        );
+        if (!bet) continue;
+        feats.add(
+          HandFeat(
+            kind: FeatKind.heroCall,
+            playerId: winner.id,
+            otherId: s.id,
+            handLabel: wRank.label,
+            street: 'river',
+            pot: pot,
+          ),
+        );
+        break;
+      }
+    }
+    return feats;
   }
 
   /// The human's preflop play this hand, for "how you played this level" —
@@ -133,7 +267,7 @@ class ChronicleRecorder {
   /// live fold state, which by the time a hand is fully recorded no longer
   /// reflects who was live when the human actually acted.
   ({bool vpip, bool rfi, bool stealChance, bool stealAttempt})
-      _humanPreflopFacts(PokerGame game, List<ActionRecord> actions) {
+  _humanPreflopFacts(PokerGame game, List<ActionRecord> actions) {
     Player? human;
     for (final p in game.players) {
       if (p.isHuman) {
@@ -164,7 +298,8 @@ class ChronicleRecorder {
     var seenHuman = false;
     for (final a in actions) {
       if (a.street != BettingRound.preflop || seenHuman) continue;
-      final isRaiseType = a.type == ActionType.raise ||
+      final isRaiseType =
+          a.type == ActionType.raise ||
           a.type == ActionType.bet ||
           a.type == ActionType.allIn;
       final isVoluntary = isRaiseType || a.type == ActionType.call;
@@ -184,7 +319,7 @@ class ChronicleRecorder {
       vpip: vpip,
       rfi: rfi,
       stealChance: stealChance,
-      stealAttempt: stealAttempt
+      stealAttempt: stealAttempt,
     );
   }
 
@@ -227,5 +362,4 @@ class ChronicleRecorder {
         ),
     ];
   }
-
 }

@@ -15,7 +15,9 @@ List<PlayerProfile> _field(int n) =>
 TournamentController _mtt(int seed, {int entrants = 10}) =>
     TournamentController.create(
       structure: TournamentStructure.turbo(
-          clockMode: LevelClockMode.hands, startingStack: 1500),
+        clockMode: LevelClockMode.hands,
+        startingStack: 1500,
+      ),
       entrants: entrants,
       buyIn: 100,
       tableSize: 6,
@@ -53,7 +55,8 @@ void main() {
         final players = c.state.players.values.toList()
           ..sort((a, b) => a.id.compareTo(b.id));
         return [
-          for (final p in players) '${p.id}:${p.finishPlace}:${p.prizeWon}:${p.chips}',
+          for (final p in players)
+            '${p.id}:${p.finishPlace}:${p.prizeWon}:${p.chips}',
         ];
       }
 
@@ -62,23 +65,29 @@ void main() {
       expect(a, b);
     });
 
-    test('a heads-up final table (tableCount == 1) actually plays hands out',
-        () {
-      // 12 entrants at a table size of 9 guarantees a genuine final-table
-      // consolidation to a single table before the tournament ends, which is
-      // exactly where the search cutover (tableCount <= 1) activates.
-      final c = _mtt(17, entrants: 12);
-      var sawSingleTable = false;
-      c.onRound = () {
-        if (c.state.tables.length <= 1 && c.state.playersRemaining > 1) {
-          sawSingleTable = true;
-        }
-      };
-      c.runToCompletion();
-      expect(sawSingleTable, isTrue,
-          reason: 'the tournament should genuinely reach a one-table finish '
-              'before it ends, so the cutover is exercised, not just legal');
-      expect(c.state.status, TournamentStatus.finished);
-    });
+    test(
+      'a heads-up final table (tableCount == 1) actually plays hands out',
+      () {
+        // 12 entrants at a table size of 9 guarantees a genuine final-table
+        // consolidation to a single table before the tournament ends, which is
+        // exactly where the search cutover (tableCount <= 1) activates.
+        final c = _mtt(17, entrants: 12);
+        var sawSingleTable = false;
+        c.onRound = () {
+          if (c.state.tables.length <= 1 && c.state.playersRemaining > 1) {
+            sawSingleTable = true;
+          }
+        };
+        c.runToCompletion();
+        expect(
+          sawSingleTable,
+          isTrue,
+          reason:
+              'the tournament should genuinely reach a one-table finish '
+              'before it ends, so the cutover is exercised, not just legal',
+        );
+        expect(c.state.status, TournamentStatus.finished);
+      },
+    );
   });
 }

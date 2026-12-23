@@ -13,6 +13,32 @@ class ChronicleGrammar {
 
   /// How to refer to a player: their name, or "you" for the human.
   /// [capital] for sentence-initial use.
+  /// Where a stack sits in the field, e.g. "now 12th of 87 and comfortably
+  /// above the 40,000 average". [rank] may be null when it isn't known, in
+  /// which case only the stack-vs-average half is written.
+  static String standing({
+    required int chips,
+    required int avgStack,
+    int? rank,
+    int? playersLeft,
+  }) {
+    final ratio = avgStack <= 0 ? 1.0 : chips / avgStack;
+    final vs = ratio >= 2.0
+        ? 'more than double the average'
+        : ratio >= 1.4
+        ? 'comfortably above the average'
+        : ratio >= 1.1
+        ? 'a little above the average'
+        : ratio >= 0.9
+        ? 'right around the average'
+        : 'still below the average';
+    if (rank == null) return vs;
+    final place = playersLeft == null
+        ? ordinal(rank)
+        : '${ordinal(rank)} of $playersLeft';
+    return 'now $place, $vs';
+  }
+
   static String who(PlayerMeta m, {bool capital = false}) =>
       m.isHuman ? (capital ? 'You' : 'you') : m.name;
 

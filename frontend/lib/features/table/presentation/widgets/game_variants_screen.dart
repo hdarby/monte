@@ -47,12 +47,15 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     // past the actual seat count ("11 of 19 still on the hook" on a
     // 10-handed table).
     final cleanedStandUp = _draft.standUp.copyWith(
-      participantIds: _draft.standUp.participantIds
-          .intersection(widget.currentSeats.keys.toSet()),
+      participantIds: _draft.standUp.participantIds.intersection(
+        widget.currentSeats.keys.toSet(),
+      ),
     );
     ref
         .read(settingsControllerProvider.notifier)
-        .save(settings.copyWith(variants: _draft.copyWith(standUp: cleanedStandUp)));
+        .save(
+          settings.copyWith(variants: _draft.copyWith(standUp: cleanedStandUp)),
+        );
     Navigator.of(context).pop();
   }
 
@@ -131,10 +134,13 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     final bp = _draft.bombPot;
     return _Section(
       title: 'Bomb pots',
-      subtitle: 'Everyone antes a fixed amount and the betting starts on '
+      subtitle:
+          'Everyone antes a fixed amount and the betting starts on '
           'the flop — no preflop round at all.',
       enabled: bp.enabled,
-      onChanged: (v) => setState(() => _draft = _draft.copyWith(bombPot: bp.copyWith(enabled: v))),
+      onChanged: (v) => setState(
+        () => _draft = _draft.copyWith(bombPot: bp.copyWith(enabled: v)),
+      ),
       children: [
         _Question(
           label: 'What triggers one?',
@@ -161,14 +167,16 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
               divisions: 28,
               label: '${bp.everyNHands}',
               onChanged: (v) => setState(
-                () => _draft =
-                    _draft.copyWith(bombPot: bp.copyWith(everyNHands: v.round())),
+                () => _draft = _draft.copyWith(
+                  bombPot: bp.copyWith(everyNHands: v.round()),
+                ),
               ),
             ),
           ),
         if (bp.trigger == BombPotTrigger.randomChance)
           _Question(
-            label: 'Chance per hand? '
+            label:
+                'Chance per hand? '
                 '(currently ${(bp.chancePerHand * 100).round()}%)',
             child: Slider(
               value: bp.chancePerHand,
@@ -177,13 +185,15 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
               divisions: 28,
               label: '${(bp.chancePerHand * 100).round()}%',
               onChanged: (v) => setState(
-                () => _draft =
-                    _draft.copyWith(bombPot: bp.copyWith(chancePerHand: v)),
+                () => _draft = _draft.copyWith(
+                  bombPot: bp.copyWith(chancePerHand: v),
+                ),
               ),
             ),
           ),
         _Question(
-          label: 'Ante size, as a multiple of the big blind '
+          label:
+              'Ante size, as a multiple of the big blind '
               '(currently ${bp.anteMultiplier}x)',
           child: Slider(
             value: bp.anteMultiplier.toDouble(),
@@ -192,8 +202,9 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
             divisions: 28,
             label: '${bp.anteMultiplier}x',
             onChanged: (v) => setState(
-              () => _draft =
-                  _draft.copyWith(bombPot: bp.copyWith(anteMultiplier: v.round())),
+              () => _draft = _draft.copyWith(
+                bombPot: bp.copyWith(anteMultiplier: v.round()),
+              ),
             ),
           ),
         ),
@@ -207,7 +218,8 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
           ),
           value: bp.doubleBoard,
           onChanged: (v) => setState(
-            () => _draft = _draft.copyWith(bombPot: bp.copyWith(doubleBoard: v)),
+            () =>
+                _draft = _draft.copyWith(bombPot: bp.copyWith(doubleBoard: v)),
           ),
         ),
       ],
@@ -220,17 +232,20 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     final st = _draft.straddle;
     return _Section(
       title: 'Straddles',
-      subtitle: 'The seat left of the big blind can post an extra forced '
+      subtitle:
+          'The seat left of the big blind can post an extra forced '
           'bet before the deal, which buys them last action preflop '
           "instead of the big blind. You'll get a checkbox at the table "
           "to declare it the hand before you're in that seat; bots "
           'volunteer on their own, more often the looser they play.',
       enabled: st.enabled,
-      onChanged: (v) =>
-          setState(() => _draft = _draft.copyWith(straddle: st.copyWith(enabled: v))),
+      onChanged: (v) => setState(
+        () => _draft = _draft.copyWith(straddle: st.copyWith(enabled: v)),
+      ),
       children: [
         _Question(
-          label: 'Straddle size, as a multiple of the big blind '
+          label:
+              'Straddle size, as a multiple of the big blind '
               '(currently ${st.amountMultiplier}x)',
           child: Slider(
             value: st.amountMultiplier.toDouble(),
@@ -239,8 +254,9 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
             divisions: 8,
             label: '${st.amountMultiplier}x',
             onChanged: (v) => setState(
-              () => _draft =
-                  _draft.copyWith(straddle: st.copyWith(amountMultiplier: v.round())),
+              () => _draft = _draft.copyWith(
+                straddle: st.copyWith(amountMultiplier: v.round()),
+              ),
             ),
           ),
         ),
@@ -254,7 +270,8 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     final sd = _draft.sevenDeuce;
     return _Section(
       title: 'The 7-2 game ("the Hammer")',
-      subtitle: 'Show down a winning hand holding 7-2 offsuit — the worst '
+      subtitle:
+          'Show down a winning hand holding 7-2 offsuit — the worst '
           'hand in hold\'em — and collect a bounty from everyone else at '
           'the table. Never fires on a bomb pot (everyone sees the flop '
           'there regardless of their cards).',
@@ -264,7 +281,8 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
       ),
       children: [
         _Question(
-          label: 'Bounty paid by *each* other player, as a multiple of the '
+          label:
+              'Bounty paid by *each* other player, as a multiple of the '
               'big blind (currently ${sd.bountyMultiplier}x)',
           child: Slider(
             value: sd.bountyMultiplier.toDouble(),
@@ -290,8 +308,8 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
           ),
           value: sd.riverOnly,
           onChanged: (v) => setState(
-            () => _draft =
-                _draft.copyWith(sevenDeuce: sd.copyWith(riverOnly: v)),
+            () =>
+                _draft = _draft.copyWith(sevenDeuce: sd.copyWith(riverOnly: v)),
           ),
         ),
       ],
@@ -304,17 +322,20 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
     final su = _draft.standUp;
     return _Section(
       title: 'The stand-up game',
-      subtitle: 'A side wager among players you pick: everyone\'s "on the '
+      subtitle:
+          'A side wager among players you pick: everyone\'s "on the '
           'hook" for a buy-in until they win a single hand — busting '
           'doesn\'t get you off it. Bust without ever rebuying and winning '
           'one, and you still owe when the game ends; rebuy and you keep '
           'your chance.',
       enabled: su.enabled,
-      onChanged: (v) =>
-          setState(() => _draft = _draft.copyWith(standUp: su.copyWith(enabled: v))),
+      onChanged: (v) => setState(
+        () => _draft = _draft.copyWith(standUp: su.copyWith(enabled: v)),
+      ),
       children: [
         _Question(
-          label: 'Buy-in per player, as a multiple of the big blind '
+          label:
+              'Buy-in per player, as a multiple of the big blind '
               '(currently ${su.buyInMultiplier}x)',
           child: Slider(
             value: su.buyInMultiplier.toDouble(),
@@ -323,8 +344,9 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
             divisions: 19,
             label: '${su.buyInMultiplier}x',
             onChanged: (v) => setState(
-              () => _draft =
-                  _draft.copyWith(standUp: su.copyWith(buyInMultiplier: v.round())),
+              () => _draft = _draft.copyWith(
+                standUp: su.copyWith(buyInMultiplier: v.round()),
+              ),
             ),
           ),
         ),
@@ -344,7 +366,9 @@ class _GameVariantsScreenState extends ConsumerState<GameVariantsScreen> {
               } else {
                 ids.remove(entry.key);
               }
-              _draft = _draft.copyWith(standUp: su.copyWith(participantIds: ids));
+              _draft = _draft.copyWith(
+                standUp: su.copyWith(participantIds: ids),
+              );
             }),
           ),
         if (su.participantIds.length < 2)
@@ -396,10 +420,7 @@ class _Section extends StatelessWidget {
           value: enabled,
           onChanged: onChanged,
         ),
-        if (enabled) ...[
-          const SizedBox(height: 8),
-          ...children,
-        ],
+        if (enabled) ...[const SizedBox(height: 8), ...children],
       ],
     );
   }
@@ -419,7 +440,10 @@ class _Question extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
           child,
         ],
       ),

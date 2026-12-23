@@ -96,11 +96,14 @@ class PlayerProfile {
         ? 0.5
         : (b.pfrTarget / b.vpipTarget).clamp(0.0, 1.0);
     final riskTolerance =
-        ((m.riskPremiumCoefficient.clamp(0.6, 1.6) - 0.6) / 1.0)
+        ((m.riskPremiumCoefficient.clamp(0.6, 1.6) - 0.6) / 1.0).clamp(
+          0.0,
+          1.0,
+        );
+    final bluffFrequency =
+        (0.5 * aggression +
+                0.5 * (1 - b.gtoAdherenceWeight) * m.exploitativeWeight)
             .clamp(0.0, 1.0);
-    final bluffFrequency = (0.5 * aggression +
-            0.5 * (1 - b.gtoAdherenceWeight) * m.exploitativeWeight)
-        .clamp(0.0, 1.0);
     return PersonalityProfile(
       aggression: aggression,
       bluffFrequency: bluffFrequency,
@@ -114,18 +117,18 @@ class PlayerProfile {
   /// its id, skill and every stat, so it plays identically. Pass
   /// [generated] = true for an anonymous field-filler (see [generated]).
   PlayerProfile renamed(String name, {bool generated = false}) => PlayerProfile(
-        id: id,
-        name: name,
-        archetype: archetype,
-        strategicBaseline: strategicBaseline,
-        behavioralModifiers: behavioralModifiers,
-        engineTriggers: engineTriggers,
-        skill: skill,
-        generalTraits: generalTraits,
-        characteristics: characteristics,
-        description: description,
-        generated: generated,
-      );
+    id: id,
+    name: name,
+    archetype: archetype,
+    strategicBaseline: strategicBaseline,
+    behavioralModifiers: behavioralModifiers,
+    engineTriggers: engineTriggers,
+    skill: skill,
+    generalTraits: generalTraits,
+    characteristics: characteristics,
+    description: description,
+    generated: generated,
+  );
 
   /// A copy of this player as they play at a **bigger buy-in**, where
   /// [pressure] runs 0 (a small local event) to 1 (the Main Event).
@@ -169,8 +172,8 @@ class PlayerProfile {
         tiltResistance: (m.tiltResistance + (1 - m.tiltResistance) * 0.25 * t)
             .clamp(0.0, 1.0),
         exploitativeWeight: m.exploitativeWeight,
-        riskPremiumCoefficient:
-            (m.riskPremiumCoefficient * (1 - 0.12 * t)).clamp(0.1, 3.0),
+        riskPremiumCoefficient: (m.riskPremiumCoefficient * (1 - 0.12 * t))
+            .clamp(0.1, 3.0),
         weightOnOpponentHistory: m.weightOnOpponentHistory,
       ),
       engineTriggers: engineTriggers,
@@ -210,7 +213,9 @@ class PlayerProfile {
     id: _str(json, 'id'),
     name: _str(json, 'name'),
     archetype: _str(json, 'archetype'),
-    strategicBaseline: StrategicBaseline.fromJson(_obj(json, 'strategic_baseline')),
+    strategicBaseline: StrategicBaseline.fromJson(
+      _obj(json, 'strategic_baseline'),
+    ),
     behavioralModifiers: BehavioralModifiers.fromJson(
       _obj(json, 'behavioral_modifiers'),
     ),
@@ -268,17 +273,23 @@ class PlayerProfile {
     }
     const eps = 1e-9; // tolerate float boundaries (0.18-0.10 != exactly 0.08)
     if (threeBet > 0.14 + eps) {
-      v.add('3-bet ($threeBet) above 0.14 — not reachable at 6-max; cap ~0.14.');
+      v.add(
+        '3-bet ($threeBet) above 0.14 — not reachable at 6-max; cap ~0.14.',
+      );
     }
     final open = pfr - threeBet;
     if (open < 0.08 - eps) {
-      v.add('Open range PFR−3-bet (${open.toStringAsFixed(2)}) below 0.08 — PFR '
-          'collapses (too few opens). Raise PFR or lower 3-bet.');
+      v.add(
+        'Open range PFR−3-bet (${open.toStringAsFixed(2)}) below 0.08 — PFR '
+        'collapses (too few opens). Raise PFR or lower 3-bet.',
+      );
     }
     final gap = vpip - pfr;
     if (gap < 0.06 - eps) {
-      v.add('VPIP−PFR gap (${gap.toStringAsFixed(2)}) below 0.06 — VPIP '
-          'overshoots (opens+flats exceed it). Raise VPIP or lower PFR.');
+      v.add(
+        'VPIP−PFR gap (${gap.toStringAsFixed(2)}) below 0.06 — VPIP '
+        'overshoots (opens+flats exceed it). Raise VPIP or lower PFR.',
+      );
     }
     if (vpip < 0.10 - eps || vpip > 0.55 + eps) {
       v.add('VPIP ($vpip) outside the reachable 0.10–0.55 range.');
@@ -292,10 +303,14 @@ class PlayerProfile {
     final w = <String>[];
     final b = strategicBaseline;
     if (b.pfrTarget > b.vpipTarget) {
-      w.add('PFR target (${b.pfrTarget}) exceeds VPIP target (${b.vpipTarget}).');
+      w.add(
+        'PFR target (${b.pfrTarget}) exceeds VPIP target (${b.vpipTarget}).',
+      );
     }
     if (b.threeBetFrequency > b.pfrTarget) {
-      w.add('3-bet frequency (${b.threeBetFrequency}) exceeds PFR (${b.pfrTarget}).');
+      w.add(
+        '3-bet frequency (${b.threeBetFrequency}) exceeds PFR (${b.pfrTarget}).',
+      );
     }
     final ids = characteristics.map((c) => c.id).toList();
     if (ids.toSet().length != ids.length) {
@@ -316,9 +331,9 @@ class GeneralTraits {
     this.positionAwareness = 0.5,
     this.potOdds = 0.5,
     this.impliedOdds = 0.5,
-  })  : assert(positionAwareness >= 0 && positionAwareness <= 1),
-        assert(potOdds >= 0 && potOdds <= 1),
-        assert(impliedOdds >= 0 && impliedOdds <= 1);
+  }) : assert(positionAwareness >= 0 && positionAwareness <= 1),
+       assert(potOdds >= 0 && potOdds <= 1),
+       assert(impliedOdds >= 0 && impliedOdds <= 1);
 
   /// Awareness of position when choosing hands and lines (0–1).
   final double positionAwareness;
@@ -330,16 +345,16 @@ class GeneralTraits {
   final double impliedOdds;
 
   factory GeneralTraits.fromJson(Map<String, dynamic> j) => GeneralTraits(
-        positionAwareness: _unitOr(j, 'position_awareness', 0.5),
-        potOdds: _unitOr(j, 'pot_odds', 0.5),
-        impliedOdds: _unitOr(j, 'implied_odds', 0.5),
-      );
+    positionAwareness: _unitOr(j, 'position_awareness', 0.5),
+    potOdds: _unitOr(j, 'pot_odds', 0.5),
+    impliedOdds: _unitOr(j, 'implied_odds', 0.5),
+  );
 
   Map<String, dynamic> toJson() => {
-        'position_awareness': positionAwareness,
-        'pot_odds': potOdds,
-        'implied_odds': impliedOdds,
-      };
+    'position_awareness': positionAwareness,
+    'pot_odds': potOdds,
+    'implied_odds': impliedOdds,
+  };
 }
 
 /// One special characteristic (by catalog [id]) a player uses, and how well
@@ -347,7 +362,7 @@ class GeneralTraits {
 @immutable
 class PlayerCharacteristic {
   const PlayerCharacteristic({required this.id, this.proficiency = 1.0})
-      : assert(proficiency >= 0 && proficiency <= 1);
+    : assert(proficiency >= 0 && proficiency <= 1);
 
   final String id;
   final double proficiency;
@@ -387,12 +402,13 @@ class StrategicBaseline {
   /// ignore opponent tendencies entirely).
   final double gtoAdherenceWeight;
 
-  factory StrategicBaseline.fromJson(Map<String, dynamic> j) => StrategicBaseline(
-    vpipTarget: _unit(j, 'vpip_target'),
-    pfrTarget: _unit(j, 'pfr_target'),
-    threeBetFrequency: _unit(j, 'three_bet_frequency'),
-    gtoAdherenceWeight: _unit(j, 'gto_adherence_weight'),
-  );
+  factory StrategicBaseline.fromJson(Map<String, dynamic> j) =>
+      StrategicBaseline(
+        vpipTarget: _unit(j, 'vpip_target'),
+        pfrTarget: _unit(j, 'pfr_target'),
+        threeBetFrequency: _unit(j, 'three_bet_frequency'),
+        gtoAdherenceWeight: _unit(j, 'gto_adherence_weight'),
+      );
 
   Map<String, dynamic> toJson() => {
     'vpip_target': vpipTarget,
@@ -524,8 +540,14 @@ class ActionModifier {
 
   factory ActionModifier.fromJson(Map<String, dynamic> j) => ActionModifier(
     trappingFrequencyFlopTurn: _mult(j, 'trapping_frequency_flop_turn'),
-    postflopAggressionMultiplierIp: _mult(j, 'postflop_aggression_multiplier_ip'),
-    betSizeMultiplierFlopTurnRiver: _mult(j, 'bet_size_multiplier_flop_turn_river'),
+    postflopAggressionMultiplierIp: _mult(
+      j,
+      'postflop_aggression_multiplier_ip',
+    ),
+    betSizeMultiplierFlopTurnRiver: _mult(
+      j,
+      'bet_size_multiplier_flop_turn_river',
+    ),
   );
 
   Map<String, dynamic> toJson() => {

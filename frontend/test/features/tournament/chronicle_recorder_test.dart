@@ -19,12 +19,12 @@ PokerGame _sixMax(int button) {
       Player(id: 'p$i', name: 'P$i', stack: 20000, isHuman: i == 0),
   ];
   return PokerGame(
-    players: players,
-    smallBlind: 100,
-    bigBlind: 200,
-    deck: Deck(random: Random(1)),
-    rotateButton: false,
-  )
+      players: players,
+      smallBlind: 100,
+      bigBlind: 200,
+      deck: Deck(random: Random(1)),
+      rotateButton: false,
+    )
     ..buttonIndex = button
     ..startHand();
 }
@@ -32,7 +32,10 @@ PokerGame _sixMax(int button) {
 /// Drives the hand to completion via [choose] (called with the current
 /// player each turn), recording an [ActionRecord] per action exactly the way
 /// `TournamentController` does.
-List<ActionRecord> _drive(PokerGame game, GameAction Function(Player cur) choose) {
+List<ActionRecord> _drive(
+  PokerGame game,
+  GameAction Function(Player cur) choose,
+) {
   final actions = <ActionRecord>[];
   while (!game.isHandOver) {
     final cur = game.currentPlayer;
@@ -40,13 +43,15 @@ List<ActionRecord> _drive(PokerGame game, GameAction Function(Player cur) choose
     final street = game.round;
     final action = choose(cur);
     game.applyAction(action);
-    actions.add(ActionRecord(
-      playerId: cur.id,
-      street: street,
-      type: action.type,
-      amount: action.amount,
-      potAfter: game.pot,
-    ));
+    actions.add(
+      ActionRecord(
+        playerId: cur.id,
+        street: street,
+        type: action.type,
+        amount: action.amount,
+        potAfter: game.pot,
+      ),
+    );
   }
   return actions;
 }
@@ -62,7 +67,8 @@ void main() {
     return (kinds: kinds, names: names);
   }();
 
-  ChronicleRecorder recorder(TournamentChronicle chronicle) => ChronicleRecorder(
+  ChronicleRecorder recorder(TournamentChronicle chronicle) =>
+      ChronicleRecorder(
         chronicle: chronicle,
         enabled: true,
         kindForSeat: (id) => kindsAndNames.kinds[id] ?? StandingKind.pro,
@@ -122,7 +128,12 @@ void main() {
   test('a walk (blinds only) is dealt but never counts as VPIP', () {
     // button = 4 => p0 is the big blind (rank 1). Folding around gives p0 a
     // walk: no action ever recorded for them.
-    final lines = playStyleAfter(4, () => (cur) => const GameAction.fold(), times: 5);
+    final lines = playStyleAfter(
+      4,
+      () =>
+          (cur) => const GameAction.fold(),
+      times: 5,
+    );
     expect(lines.join(' '), contains('0 of 5 hands'));
   });
 
@@ -142,7 +153,10 @@ void main() {
 
     final lines = playStyleAfter(0, makeChoose, times: 5);
     expect(lines.join(' '), contains('5 of 5'));
-    expect(lines.join(' '), contains('taken 5 of 5 late-position steal chances'));
+    expect(
+      lines.join(' '),
+      contains('taken 5 of 5 late-position steal chances'),
+    );
   });
 
   test('raising over a live limper is not a steal chance', () {
@@ -165,9 +179,13 @@ void main() {
 
     final lines = playStyleAfter(0, makeChoose, times: 5).join(' ');
     expect(lines, contains('5 of 5')); // still VPIP — it's a real raise
-    expect(lines, isNot(contains('steal chances')),
-        reason: 'a limper already entered — this is an isolation raise, not '
-            'a steal');
+    expect(
+      lines,
+      isNot(contains('steal chances')),
+      reason:
+          'a limper already entered — this is an isolation raise, not '
+          'a steal',
+    );
   });
 
   test('an early-position raise is never a steal chance, regardless of '
@@ -187,7 +205,10 @@ void main() {
 
     final lines = playStyleAfter(3, makeChoose, times: 5).join(' ');
     expect(lines, contains('5 of 5')); // VPIP via RFI
-    expect(lines, isNot(contains('steal chances')),
-        reason: 'UTG has nobody behind to steal from');
+    expect(
+      lines,
+      isNot(contains('steal chances')),
+      reason: 'UTG has nobody behind to steal from',
+    );
   });
 }

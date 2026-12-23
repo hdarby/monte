@@ -78,7 +78,9 @@ class BotLineupEditor extends StatelessWidget {
       while (next < pool.length && used.contains(pool[next].id)) {
         next++;
       }
-      final profile = next < pool.length ? pool[next] : pool[next % pool.length];
+      final profile = next < pool.length
+          ? pool[next]
+          : pool[next % pool.length];
       used.add(profile.id);
       return profile;
     }
@@ -169,15 +171,17 @@ class _ProDropdown extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       items: [
         _header('PROS'),
-        for (final p in [...builtInProfiles]
-          ..sort((a, b) => compareByLastName(a.name, b.name)))
+        for (final p in [
+          ...builtInProfiles,
+        ]..sort((a, b) => compareByLastName(a.name, b.name)))
           DropdownMenuItem<PlayerProfile>(
             value: p,
             child: Text(p.name, style: const TextStyle(fontSize: 14)),
           ),
         _header('HOME GAME'),
-        for (final p in [...homeGameProfiles]
-          ..sort((a, b) => compareByLastName(a.name, b.name)))
+        for (final p in [
+          ...homeGameProfiles,
+        ]..sort((a, b) => compareByLastName(a.name, b.name)))
           DropdownMenuItem<PlayerProfile>(
             value: p,
             child: Text(p.name, style: const TextStyle(fontSize: 14)),

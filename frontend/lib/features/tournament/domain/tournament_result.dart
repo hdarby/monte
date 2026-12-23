@@ -41,30 +41,29 @@ class TournamentResult {
   final String tournamentId;
 
   /// The human's finish, or null for an all-bots event.
-  TournamentFinish? get human =>
-      finishes.where((f) => f.isHuman).firstOrNull;
+  TournamentFinish? get human => finishes.where((f) => f.isHuman).firstOrNull;
 
   factory TournamentResult.fromJson(Map<String, dynamic> j) => TournamentResult(
-        timestampMs: j['timestampMs'] as int,
-        structureName: j['structureName'] as String? ?? '',
-        buyIn: j['buyIn'] as int? ?? 0,
-        entrants: j['entrants'] as int? ?? 0,
-        finishes: [
-          for (final f in (j['finishes'] as List? ?? const [])
-              .cast<Map<String, dynamic>>())
-            TournamentFinish.fromJson(f),
-        ],
-        tournamentId: j['tournamentId'] as String? ?? '',
-      );
+    timestampMs: j['timestampMs'] as int,
+    structureName: j['structureName'] as String? ?? '',
+    buyIn: j['buyIn'] as int? ?? 0,
+    entrants: j['entrants'] as int? ?? 0,
+    finishes: [
+      for (final f
+          in (j['finishes'] as List? ?? const []).cast<Map<String, dynamic>>())
+        TournamentFinish.fromJson(f),
+    ],
+    tournamentId: j['tournamentId'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'timestampMs': timestampMs,
-        'structureName': structureName,
-        'buyIn': buyIn,
-        'entrants': entrants,
-        'finishes': [for (final f in finishes) f.toJson()],
-        'tournamentId': tournamentId,
-      };
+    'timestampMs': timestampMs,
+    'structureName': structureName,
+    'buyIn': buyIn,
+    'entrants': entrants,
+    'finishes': [for (final f in finishes) f.toJson()],
+    'tournamentId': tournamentId,
+  };
 }
 
 /// Where one entrant finished, and what it paid.
@@ -108,26 +107,26 @@ class TournamentFinish {
   final int rebuysUsed;
 
   factory TournamentFinish.fromJson(Map<String, dynamic> j) => TournamentFinish(
-        profileId: j['profileId'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        place: j['place'] as int? ?? 0,
-        prize: j['prize'] as int? ?? 0,
-        isHuman: j['isHuman'] as bool? ?? false,
-        facedHuman: j['facedHuman'] as bool? ?? false,
-        generated: j['generated'] as bool? ?? false,
-        rebuysUsed: j['rebuysUsed'] as int? ?? 0,
-      );
+    profileId: j['profileId'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    place: j['place'] as int? ?? 0,
+    prize: j['prize'] as int? ?? 0,
+    isHuman: j['isHuman'] as bool? ?? false,
+    facedHuman: j['facedHuman'] as bool? ?? false,
+    generated: j['generated'] as bool? ?? false,
+    rebuysUsed: j['rebuysUsed'] as int? ?? 0,
+  );
 
   Map<String, dynamic> toJson() => {
-        'profileId': profileId,
-        'name': name,
-        'place': place,
-        'prize': prize,
-        if (isHuman) 'isHuman': true,
-        if (facedHuman) 'facedHuman': true,
-        if (generated) 'generated': true,
-        if (rebuysUsed > 0) 'rebuysUsed': rebuysUsed,
-      };
+    'profileId': profileId,
+    'name': name,
+    'place': place,
+    'prize': prize,
+    if (isHuman) 'isHuman': true,
+    if (facedHuman) 'facedHuman': true,
+    if (generated) 'generated': true,
+    if (rebuysUsed > 0) 'rebuysUsed': rebuysUsed,
+  };
 }
 
 /// A personality's career across many events.
@@ -180,7 +179,9 @@ class CareerRow {
         final key = f.isHuman ? 'human' : f.profileId;
         if (key.isEmpty || !seenThisEvent.add(key)) continue;
         final a = acc.putIfAbsent(
-            key, () => [f.name, 0, 0, 0, 0, 1 << 30, 0, 0]);
+          key,
+          () => [f.name, 0, 0, 0, 0, 1 << 30, 0, 0],
+        );
         a[0] = f.name;
         a[1] = (a[1] as int) + 1;
         if (f.prize > 0) a[2] = (a[2] as int) + 1;
@@ -205,7 +206,7 @@ class CareerRow {
           bestPlace: e.value[5] as int,
           facedYou: e.value[6] as int,
           wins: e.value[7] as int,
-        )
+        ),
     ];
     rows.sort((a, b) {
       final byRoi = b.roi.compareTo(a.roi);

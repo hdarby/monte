@@ -148,8 +148,11 @@ class IsmctsEngine implements DecisionPolicy {
   /// [IsmctsConfig.iterations] playouts so it's never weaker than [decide].
   /// Not seed-deterministic (iteration count depends on wall-clock), so it's
   /// used only for live play, never in tests or batch simulation.
-  Future<GameAction> decideTimed(PokerGame game, Player hero,
-      {required Duration budget}) async {
+  Future<GameAction> decideTimed(
+    PokerGame game,
+    Player hero, {
+    required Duration budget,
+  }) async {
     final root = _prepareRoot(game, hero);
     final sw = Stopwatch()..start();
     const batch = 64;
@@ -249,9 +252,7 @@ class IsmctsEngine implements DecisionPolicy {
     var bestVal = -double.infinity;
     for (var k = 0; k < actions.length; k++) {
       final e = node.edges[k]!;
-      final bias = k == recommended
-          ? _config.biasWeight / (1 + e.visits)
-          : 0.0;
+      final bias = k == recommended ? _config.biasWeight / (1 + e.visits) : 0.0;
       final value =
           e.totalReward / e.visits +
           _config.explorationConstant * sqrt(logN / e.visits) +
@@ -287,8 +288,7 @@ class IsmctsEngine implements DecisionPolicy {
   /// is the hero's turn or the hand is over.
   void _autoPlayToHero(PokerGame state) {
     var guard = 0;
-    while (state.currentPlayer != null &&
-        state.currentPlayer!.id != _heroId) {
+    while (state.currentPlayer != null && state.currentPlayer!.id != _heroId) {
       final p = state.currentPlayer!;
       state.applyAction(_policyFor(p).decide(state, p));
       if (++guard > _config.rolloutGuard) break;
@@ -310,8 +310,9 @@ class IsmctsEngine implements DecisionPolicy {
   /// The policy that plays seat [p] inside the search: the hero uses the default
   /// rollout policy; opponents use their exploit-modelled policy when one was
   /// built, else the default.
-  DecisionPolicy _policyFor(Player p) =>
-      p.id == _heroId ? _rolloutPolicy : (_opponentPolicies[p.id] ?? _rolloutPolicy);
+  DecisionPolicy _policyFor(Player p) => p.id == _heroId
+      ? _rolloutPolicy
+      : (_opponentPolicies[p.id] ?? _rolloutPolicy);
 
   /// Builds an opponent's rollout policy by lerping a neutral style toward their
   /// observed style by `exploitBase × confidence` — so a high-exploit, confident
@@ -329,8 +330,10 @@ class IsmctsEngine implements DecisionPolicy {
       final obs = model.of(p.id);
       final w = (_exploitBase * obs.confidence).clamp(0.0, 1.0);
       if (w < 0.02) continue; // not enough signal to bother modelling
-      out[p.id] = PersonalityPolicy(_lerpToNeutral(obs.readProfile(), w),
-          random: _random);
+      out[p.id] = PersonalityPolicy(
+        _lerpToNeutral(obs.readProfile(), w),
+        random: _random,
+      );
     }
     return out;
   }

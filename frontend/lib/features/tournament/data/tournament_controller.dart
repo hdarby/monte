@@ -104,7 +104,8 @@ class TournamentController {
        _mental = mental ?? MentalTable(),
        _enginePlayers = Map.of(enginePlayers),
        _triggerLog = triggerLog ?? TriggerLog(),
-       tournamentId = tournamentId ??
+       tournamentId =
+           tournamentId ??
            'E${seed}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}' {
     // Seed the "which table is each player already at" map from the initial
     // seating (fresh draw or restored save) before any hand plays. Without
@@ -345,9 +346,10 @@ class TournamentController {
   /// choice is persisted, but which hand of the current orbit a table was on
   /// is not, so a resumed Mixed tournament restarts each table's orbit count
   /// rather than picking up mid-orbit.
-  GameFormatSchedule _scheduleFor(int tableId) =>
-      _formatSchedules.putIfAbsent(
-          tableId, () => GameFormatSchedule(state.structure.gameFormat));
+  GameFormatSchedule _scheduleFor(int tableId) => _formatSchedules.putIfAbsent(
+    tableId,
+    () => GameFormatSchedule(state.structure.gameFormat),
+  );
 
   // ---- Live play (M5) -------------------------------------------------------
   final _tableCtrl = StreamController<TableSnapshot>.broadcast();
@@ -544,7 +546,10 @@ class TournamentController {
     if (winner == null) return 'No pot was won this hand.';
     final folded = actions
         .where((a) => a.type == ActionType.fold)
-        .map((a) => game.players.where((p) => p.id == a.playerId).firstOrNull?.name)
+        .map(
+          (a) =>
+              game.players.where((p) => p.id == a.playerId).firstOrNull?.name,
+        )
         .whereType<String>()
         .toList();
     final pot = winner.netWon;
@@ -573,6 +578,11 @@ class TournamentController {
 
   /// The most recent color-up (chip race), for the snapshot/UI to display once.
   ColorUpEvent? lastColorUp;
+
+  /// Net chips created (+) or dropped (−) by chip races so far. Each table's
+  /// leftover odd chips are rounded to the nearest new chip at that table, so
+  /// the field's total is `entrants × startingStack + colorUpDrift`.
+  int colorUpDrift = 0;
 
   /// The physical chips in play. Every wager is snapped to `_chipUnitFor` the
   /// current level, and a color-up (chip race) runs when that unit rises.
@@ -662,10 +672,12 @@ class TournamentController {
         // Restoring the raw template silently turned every filler seat
         // "bright" again, which is what made a restored large field look
         // like the pro/rec distinction had been lost.
-        (byId[save.profileIds[p.id]] ?? builtInProfiles.first)
-            .renamed(p.name, generated: save.generatedSeatIds.contains(p.id)),
+        (byId[save.profileIds[p.id]] ?? builtInProfiles.first).renamed(
+          p.name,
+          generated: save.generatedSeatIds.contains(p.id),
+        ),
     ];
-    return TournamentController.create(
+    final restored = TournamentController.create(
       structure: structure,
       entrants: save.players.length,
       buyIn: save.buyIn,
@@ -682,6 +694,12 @@ class TournamentController {
       restoreFrom: save,
       yieldToFrame: yieldToFrame,
     );
+    // Chip races before the save moved the field's total off
+    // entrants × stack; carry that forward instead of "correcting" it.
+    restored.colorUpDrift =
+        restored.state.players.values.fold<int>(0, (a, p) => a + p.chips) -
+        restored.state.entrants * restored.state.structure.startingStack;
+    return restored;
   }
 
   factory TournamentController.create({
@@ -898,9 +916,7 @@ class TournamentController {
             ? names[0]
             : '',
       ),
-      usedNames: {
-        for (final p in players.values) p.name,
-      },
+      usedNames: {for (final p in players.values) p.name},
       tournamentId: restoreFrom == null || restoreFrom.tournamentId.isEmpty
           ? null
           : restoreFrom.tournamentId,
@@ -940,7 +956,8 @@ class TournamentController {
       paidPlaces: state.paidPlaces,
       inMoney: state.inMoney,
       ladderPressure: _ladderPressure(state, stackInBb),
-      reentryAvailable: player != null &&
+      reentryAvailable:
+          player != null &&
           state.structure.allowsRebuys &&
           player.rebuysUsed < state.structure.maxRebuys &&
           state.currentLevel.level <= state.structure.reentryLevelCutoff,

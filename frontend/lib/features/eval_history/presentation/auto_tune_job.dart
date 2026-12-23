@@ -76,8 +76,9 @@ class AutoTuneJob extends Notifier<AutoTuneJobStatus> {
       final total = await store.count();
       if (total < minHands) return 0; // not enough history to bring in yet
       final hands = await store.loadAll();
-      final changed =
-          await ref.read(profileOverridesProvider.notifier).autoTune(hands);
+      final changed = await ref
+          .read(profileOverridesProvider.notifier)
+          .autoTune(hands);
       if (changed > 0) {
         // Consumed: the next window collects a fresh sample under the new params.
         await store.wipe();
@@ -92,5 +93,6 @@ class AutoTuneJob extends Notifier<AutoTuneJobStatus> {
 
 /// The background auto-tune job. Started from the app entrypoint; not `autoDispose`
 /// so it lives for the session while the game runs.
-final autoTuneJobProvider =
-    NotifierProvider<AutoTuneJob, AutoTuneJobStatus>(AutoTuneJob.new);
+final autoTuneJobProvider = NotifierProvider<AutoTuneJob, AutoTuneJobStatus>(
+  AutoTuneJob.new,
+);

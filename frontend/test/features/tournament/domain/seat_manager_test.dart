@@ -15,7 +15,12 @@ TournamentState _stateWithTables(List<int> tableSizes) {
     final ids = <String>[];
     for (var s = 0; s < tableSizes[t]; s++) {
       final id = 'p${n++}';
-      players[id] = TournamentPlayer(id: id, name: id, isHuman: false, chips: 1000);
+      players[id] = TournamentPlayer(
+        id: id,
+        name: id,
+        isHuman: false,
+        chips: 1000,
+      );
       ids.add(id);
     }
     tables.add(TournamentTable(id: t, playerIds: ids));
@@ -29,7 +34,8 @@ TournamentState _stateWithTables(List<int> tableSizes) {
   );
 }
 
-List<int> _sizes(TournamentState s) => [for (final t in s.tables) t.size]..sort();
+List<int> _sizes(TournamentState s) =>
+    [for (final t in s.tables) t.size]..sort();
 
 void main() {
   group('SeatManager.seatDraw', () {

@@ -18,9 +18,7 @@ void main() {
     test('a preflop all-in uses an empty board (AA vs KK, ~82/18)', () {
       // P0 has AA, P1 has KK; P0 shoves preflop, P1 calls all-in. Runout is
       // irrelevant to the equity number, only to who actually wins.
-      final deck = Deck.stacked(
-        cards('As Ks Ah Kh 2c 3d 4h 5s 6c 7d 8h 9s'),
-      );
+      final deck = Deck.stacked(cards('As Ks Ah Kh 2c 3d 4h 5s 6c 7d 8h 9s'));
       final players = [
         Player(id: 'p0', name: 'P0', stack: 100),
         Player(id: 'p1', name: 'P1', stack: 100),
@@ -68,9 +66,7 @@ void main() {
 
     test('nobody all-in pre-showdown leaves equityWhenAllIn null', () {
       // Both players just check/call it down — nobody ever goes all-in.
-      final deck = Deck.stacked(
-        cards('2c 4h 3d 5s 6c As Kd Qh 8c Jc 9c Ts'),
-      );
+      final deck = Deck.stacked(cards('2c 4h 3d 5s 6c As Kd Qh 8c Jc 9c Ts'));
       final players = [
         Player(id: 'p0', name: 'P0', stack: 100),
         Player(id: 'p1', name: 'P1', stack: 100),

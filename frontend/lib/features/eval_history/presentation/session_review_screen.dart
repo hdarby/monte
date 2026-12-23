@@ -13,33 +13,33 @@ class SessionReviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Session review'),
-          actions: [
-            IconButton(
-              tooltip: 'Copy markdown',
-              icon: const Icon(Icons.copy_all),
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: markdown));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Review copied')),
-                  );
-                }
-              },
-            ),
-          ],
+    appBar: AppBar(
+      title: const Text('Session review'),
+      actions: [
+        IconButton(
+          tooltip: 'Copy markdown',
+          icon: const Icon(Icons.copy_all),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: markdown));
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Review copied')));
+            }
+          },
         ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: renderMarkdown(context, markdown),
-            ),
-          ),
+      ],
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: renderMarkdown(context, markdown),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Turns the report's markdown into widgets. Public so it can be tested and
@@ -54,33 +54,44 @@ List<Widget> renderMarkdown(BuildContext context, String md) {
     // A leading row of dashes is markdown's header separator, not data.
     final body = [
       for (final r in rows)
-        if (!r.every((c) => c.replaceAll(RegExp(r'[-: ]'), '').isEmpty)) r
+        if (!r.every((c) => c.replaceAll(RegExp(r'[-: ]'), '').isEmpty)) r,
     ];
     if (body.isNotEmpty) {
-      out.add(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          children: [
-            for (var i = 0; i < body.length; i++)
-              TableRow(
-                decoration: i == 0
-                    ? BoxDecoration(color: Colors.white.withValues(alpha: 0.06))
-                    : null,
-                children: [
-                  for (final cell in body[i])
-                    Padding(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      child: _inline(cell, i == 0
-                          ? text.bodyMedium!.copyWith(fontWeight: FontWeight.w700)
-                          : text.bodyMedium!),
-                    ),
-                ],
-              ),
-          ],
+      out.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Table(
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            children: [
+              for (var i = 0; i < body.length; i++)
+                TableRow(
+                  decoration: i == 0
+                      ? BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.06),
+                        )
+                      : null,
+                  children: [
+                    for (final cell in body[i])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        child: _inline(
+                          cell,
+                          i == 0
+                              ? text.bodyMedium!.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                )
+                              : text.bodyMedium!,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
-      ));
+      );
     }
     rows.clear();
   }
@@ -88,11 +99,13 @@ List<Widget> renderMarkdown(BuildContext context, String md) {
   for (final raw in md.split('\n')) {
     final line = raw.trimRight();
     if (line.startsWith('|')) {
-      rows.add(line
-          .substring(1, line.endsWith('|') ? line.length - 1 : line.length)
-          .split('|')
-          .map((c) => c.trim())
-          .toList());
+      rows.add(
+        line
+            .substring(1, line.endsWith('|') ? line.length - 1 : line.length)
+            .split('|')
+            .map((c) => c.trim())
+            .toList(),
+      );
       continue;
     }
     flushTable();
@@ -105,16 +118,18 @@ List<Widget> renderMarkdown(BuildContext context, String md) {
     } else if (line.startsWith('# ')) {
       out.add(_h(context, line.substring(2), text.headlineSmall));
     } else if (line.startsWith('- ')) {
-      out.add(Padding(
-        padding: const EdgeInsets.only(left: 8, bottom: 3),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('•  '),
-            Expanded(child: _inline(line.substring(2), text.bodyMedium!)),
-          ],
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(left: 8, bottom: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('•  '),
+              Expanded(child: _inline(line.substring(2), text.bodyMedium!)),
+            ],
+          ),
         ),
-      ));
+      );
     } else {
       out.add(_inline(line, text.bodyMedium!));
     }
@@ -124,9 +139,9 @@ List<Widget> renderMarkdown(BuildContext context, String md) {
 }
 
 Widget _h(BuildContext context, String s, TextStyle? style) => Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 4),
-      child: Text(s, style: style?.copyWith(fontWeight: FontWeight.w700)),
-    );
+  padding: const EdgeInsets.only(top: 14, bottom: 4),
+  child: Text(s, style: style?.copyWith(fontWeight: FontWeight.w700)),
+);
 
 /// Handles `**bold**`, `_italic_` and `` `code` `` within a line.
 Widget _inline(String s, TextStyle base) {
@@ -136,19 +151,29 @@ Widget _inline(String s, TextStyle base) {
   for (final m in re.allMatches(s)) {
     if (m.start > i) spans.add(TextSpan(text: s.substring(i, m.start)));
     if (m.group(1) != null) {
-      spans.add(TextSpan(
+      spans.add(
+        TextSpan(
           text: m.group(1),
-          style: const TextStyle(fontWeight: FontWeight.w700)));
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
     } else if (m.group(2) != null) {
-      spans.add(TextSpan(
+      spans.add(
+        TextSpan(
           text: m.group(2),
           style: TextStyle(
-              fontStyle: FontStyle.italic,
-              color: base.color?.withValues(alpha: 0.75))));
+            fontStyle: FontStyle.italic,
+            color: base.color?.withValues(alpha: 0.75),
+          ),
+        ),
+      );
     } else {
-      spans.add(TextSpan(
+      spans.add(
+        TextSpan(
           text: m.group(3),
-          style: const TextStyle(fontFamily: 'monospace', letterSpacing: 0.4)));
+          style: const TextStyle(fontFamily: 'monospace', letterSpacing: 0.4),
+        ),
+      );
     }
     i = m.end;
   }

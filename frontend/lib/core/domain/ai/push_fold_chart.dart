@@ -24,7 +24,12 @@ class PushFoldChart {
     // cutoff (tighter). Centered so ~12bb, chip-neutral opens the top ~half.
     final stackAdj = (12 - ctx.stackInBb).clamp(0.0, 12.0) * 0.02;
     final bubbleAdj = (ctx.bubbleFactor - 1) * 0.15;
-    final cutoff = (0.52 - stackAdj + bubbleAdj).clamp(0.18, 0.9);
+    // Fewer seats behind means a shove steals more often, so the first-in range
+    // is far wider short-handed (heads-up Nash shoves are most of the deck).
+    // One chart for every table size had heads-up playing like a full ring.
+    final seats = game.players.length;
+    final shortAdj = seats <= 2 ? 0.10 : (seats == 3 ? 0.04 : 0.0);
+    final cutoff = (0.52 - stackAdj - shortAdj + bubbleAdj).clamp(0.18, 0.9);
 
     // Pot-odds floor. `Icm.bubbleFactor` legitimately caps at 5.0 (a real,
     // intentional ceiling — see `icm.dart`), and at that ceiling `bubbleAdj`
