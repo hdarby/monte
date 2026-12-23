@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/presentation/widgets/adaptive_player_name.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/util/format.dart';
@@ -446,7 +446,11 @@ class _StandingsRowState extends State<_StandingsRow>
               child: Row(
                 children: [
                   Expanded(child: nameSlot),
-                  ChampionBadges(bracelets: r.bracelets, rings: r.rings),
+                  ChampionBadges(
+                    bracelets: r.bracelets,
+                    rings: r.rings,
+                    crowns: r.crowns,
+                  ),
                 ],
               ),
             ),
@@ -490,20 +494,29 @@ class _StandingsRowState extends State<_StandingsRow>
 
 /// Past large-field championships, flagged small enough that a stacked
 /// handful still fit next to a standings name: a gold star per WSOP Main
-/// Event bracelet, a gold ring per WSOP Circuit ring. Capped per type so a
+/// Event bracelet, a gold ring per WSOP Circuit ring, a gold crown per Super High Roller
+/// title. Capped per type so a
 /// prolific champion's row doesn't blow out the panel's fixed width — past
 /// the cap it folds into a single "×N" instead of repeating the icon.
 class ChampionBadges extends StatelessWidget {
-  const ChampionBadges({super.key, this.bracelets = 0, this.rings = 0});
+  const ChampionBadges({
+    super.key,
+    this.bracelets = 0,
+    this.rings = 0,
+    this.crowns = 0,
+  });
   final int bracelets;
   final int rings;
+  final int crowns;
 
   static const _maxIcons = 3;
   static const _gold = Color(0xFFFFC857);
 
   @override
   Widget build(BuildContext context) {
-    if (bracelets == 0 && rings == 0) return const SizedBox.shrink();
+    if (bracelets == 0 && rings == 0 && crowns == 0) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Row(
@@ -511,12 +524,18 @@ class ChampionBadges extends StatelessWidget {
         children: [
           ..._icons(Icons.star, bracelets, 'bracelet'),
           ..._icons(Icons.trip_origin, rings, 'ring'),
+          ..._icons(null, crowns, 'crown', glyph: '\u{1F451}'),
         ],
       ),
     );
   }
 
-  List<Widget> _icons(IconData icon, int count, String label) {
+  List<Widget> _icons(
+    IconData? icon,
+    int count,
+    String label, {
+    String? glyph,
+  }) {
     if (count == 0) return const [];
     final shown = count > _maxIcons ? 1 : count;
     return [
@@ -527,7 +546,9 @@ class ChampionBadges extends StatelessWidget {
             message: count > _maxIcons
                 ? '$count ${label}s'
                 : '$label${count > 1 ? 's' : ''}',
-            child: Icon(icon, size: 9, color: _gold),
+            child: glyph != null
+                ? Text(glyph, style: const TextStyle(fontSize: 9))
+                : Icon(icon, size: 9, color: _gold),
           ),
         ),
       if (count > _maxIcons)

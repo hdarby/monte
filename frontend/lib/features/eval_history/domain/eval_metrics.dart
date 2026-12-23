@@ -63,8 +63,9 @@ class ModelMetrics {
 
   /// Postflop aggression factor: (bets+raises)/calls.
   double get aggressionFactor {
-    if (postflopCalls == 0)
+    if (postflopCalls == 0) {
       return postflopAggressive == 0 ? 0 : double.infinity;
+    }
     return postflopAggressive / postflopCalls;
   }
 

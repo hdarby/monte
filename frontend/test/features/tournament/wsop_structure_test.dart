@@ -4,6 +4,7 @@ import 'package:monte/features/tournament/domain/tournament_structure.dart';
 /// The Main Event structure mirrors the real event. These are facts about the
 /// live tournament, not preferences, so they get pinned down.
 void main() {
+  _superHighRollerTests();
   final main = TournamentStructure.wsopMainEvent();
 
   group('WSOP Main Event', () {
@@ -72,6 +73,36 @@ void main() {
       );
       expect(hands.durationOf(0), 50);
       expect(minutes.durationOf(0), 120);
+    });
+  });
+}
+
+void _superHighRollerTests() {
+  final shr = TournamentStructure.wsopSuperHighRoller();
+  group('WSOP Super High Roller', () {
+    test('starts 100 big blinds deep with a big-blind ante from level 1', () {
+      final first = shr.levels.first;
+      expect(shr.startingStack, 100000);
+      expect(shr.startingStack / first.bigBlind, 100);
+      expect(first.ante, first.bigBlind);
+    });
+
+    test('runs hour-long levels, ~25 hands of live play, with no re-entry', () {
+      for (final l in shr.levels) {
+        expect(l.durationMinutes, 60);
+        expect(l.durationHands, 25);
+      }
+      expect(shr.allowsRebuys, isFalse);
+    });
+
+    test('is reachable by name and blinds only ever rise', () {
+      expect(
+        TournamentStructure.presetByName('superhighroller')?.name,
+        'WSOP Super High Roller',
+      );
+      for (var i = 1; i < shr.levels.length; i++) {
+        expect(shr.levels[i].bigBlind, greaterThan(shr.levels[i - 1].bigBlind));
+      }
     });
   });
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A small triangular marker for a seat still "on the hook" in the stand-up
 /// side game — the same casino-button visual language as the round dealer

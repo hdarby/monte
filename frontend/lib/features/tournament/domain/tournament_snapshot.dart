@@ -61,6 +61,7 @@ class StandingRow {
     this.generated = false,
     this.bracelets = 0,
     this.rings = 0,
+    this.crowns = 0,
   });
   final int place;
   final String name;
@@ -72,6 +73,9 @@ class StandingRow {
 
   /// Past WSOP Circuit wins — shown as a small gold ring per title.
   final int rings;
+
+  /// Super High Roller wins — shown as a small gold crown per title.
+  final int crowns;
 
   /// The player's brain class (human / pro / amateur), for the standings tint.
   final StandingKind kind;

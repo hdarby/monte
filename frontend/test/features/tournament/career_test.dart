@@ -48,6 +48,7 @@ TournamentFinish _genFinish(String id, int place, int prize) =>
     );
 
 void main() {
+  _crownTests();
   test('ROI is measured against money in, not events played', () {
     // Two $100 events, one 500 cash: 200 in, 500 out, +150%.
     final rows = CareerRow.from([
@@ -123,5 +124,33 @@ void main() {
     ]);
     expect(rows, hasLength(1));
     expect(rows.single.profileId, 'P1');
+  });
+}
+
+void _crownTests() {
+  group('WinDecorations crowns', () {
+    test('a Super High Roller win earns a crown; a cheaper one does not', () {
+      final deco = WinDecorations.fromResults([
+        _ev(100000, [('P1', 1, 5000000, true), ('P2', 2, 2000000, true)]),
+        _ev(1000, [('P2', 1, 50000, true), ('P3', 2, 20000, true)]),
+      ]);
+      expect(deco['P1']?.crowns, 1);
+      expect(
+        deco['P2']?.crowns ?? 0,
+        0,
+        reason: 'a \$1,000 win is not a crown',
+      );
+      expect(deco.containsKey('P3'), isFalse);
+    });
+
+    test('only first place wears it, and crowns accumulate', () {
+      final deco = WinDecorations.fromResults([
+        _ev(100000, [('P1', 1, 1, true), ('P2', 2, 1, true)]),
+        _ev(100000, [('P1', 1, 1, true), ('P2', 2, 1, true)]),
+      ]);
+      expect(deco['P1']?.crowns, 2);
+      expect(deco['P2'], isNull);
+      expect(deco['P1']!.isEmpty, isFalse);
+    });
   });
 }

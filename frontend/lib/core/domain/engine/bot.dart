@@ -51,15 +51,17 @@ class BotStrategy implements DecisionPolicy {
       // strong hand at a fair price, else fold. Stops the all-in raise wars.
       if (raises >= 2) {
         if (adjusted > 0.95 && p.stack > toCall) return raiseBy(0.6);
-        if (strength >= 0.62 && adjusted > potOdds)
+        if (strength >= 0.62 && adjusted > potOdds) {
           return const GameAction.call();
+        }
         return const GameAction.fold();
       }
       // Unraised pot: open-raise rather than limp.
       if (raises == 0 && toCall <= bb && p.stack > toCall) return raiseBy(0.5);
       // Facing a single open: 3-bet premiums, else continue at a price.
-      if (raises == 1 && adjusted > 0.85 && p.stack > toCall)
+      if (raises == 1 && adjusted > 0.85 && p.stack > toCall) {
         return raiseBy(0.6);
+      }
       return adjusted > potOdds
           ? const GameAction.call()
           : const GameAction.fold();

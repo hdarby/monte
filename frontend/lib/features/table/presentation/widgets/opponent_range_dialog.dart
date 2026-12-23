@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart' hide Card;
+import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:monte/core/domain/ai/opponent_range_read.dart';
 import 'package:monte/core/domain/engine/card.dart';
 

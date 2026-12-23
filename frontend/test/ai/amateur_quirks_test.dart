@@ -186,7 +186,6 @@ void main() {
         final p = g.players.firstWhere((x) => x.id == 'p1');
         final a = AmateurPolicy(sticky, random: Random(i)).decide(g, p);
         if (a.type == ActionType.call) calls++;
-        print('ACT ${a.type}');
       }
       // The blunder roll can fold rarely; the stickiness is the rest.
       expect(calls, greaterThanOrEqualTo(n - 4));

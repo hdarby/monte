@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/theme/app_theme.dart';
 
 /// A procedural table surface: the rail and the felt fill, both drawn from

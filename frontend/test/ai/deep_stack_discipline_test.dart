@@ -61,8 +61,11 @@ void main() {
         pots[(pots.length * f).clamp(0, pots.length - 1).toInt()];
 
     // Busting 300 BB deep should take a cooler, not a routine hand. Was 1.5.
-    expect(100 * bustouts / hands.length, lessThan(0.6),
-        reason: 'too many players busting in level 1');
+    expect(
+      100 * bustouts / hands.length,
+      lessThan(0.6),
+      reason: 'too many players busting in level 1',
+    );
 
     // Pots must stay small relative to the stacks: a pot fraction compounds, so
     // without depth control a 15 BB preflop pot reaches 160 BB by the river.

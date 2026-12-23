@@ -396,6 +396,60 @@ class TournamentStructure {
     );
   }
 
+  /// The WSOP Super High Roller structure: a 100k stack (100 big blinds — a far
+  /// shallower start than the Main Event's 300) and hour-long levels, which is
+  /// ~25 hands of live play. A big-blind ante is posted from the very first
+  /// level, as it is in the real $100,000-and-up events, so there is dead money
+  /// in every pot from hand one. No re-entry: these are freezeouts for the
+  /// field that can afford them.
+  ///
+  /// The buy-in is a separate lobby dial ([FieldBuilder.superHighRollerBuyIn]);
+  /// this is only the blind ladder.
+  factory TournamentStructure.wsopSuperHighRoller({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) {
+    const rungs = <List<int>>[
+      [500, 1000, 1000],
+      [600, 1200, 1200],
+      [800, 1600, 1600],
+      [1000, 2000, 2000],
+      [1500, 3000, 3000],
+      [2000, 4000, 4000],
+      [2500, 5000, 5000],
+      [3000, 6000, 6000],
+      [4000, 8000, 8000],
+      [5000, 10000, 10000],
+      [6000, 12000, 12000],
+      [8000, 16000, 16000],
+      [10000, 20000, 20000],
+      [15000, 30000, 30000],
+      [20000, 40000, 40000],
+      [25000, 50000, 50000],
+      [30000, 60000, 60000],
+      [40000, 80000, 80000],
+      [50000, 100000, 100000],
+      [60000, 120000, 120000],
+      [80000, 160000, 160000],
+      [100000, 200000, 200000],
+    ];
+    return TournamentStructure(
+      name: 'WSOP Super High Roller',
+      levels: [
+        for (var i = 0; i < rungs.length; i++)
+          BlindLevel(
+            level: i + 1,
+            smallBlind: rungs[i][0],
+            bigBlind: rungs[i][1],
+            ante: rungs[i][2],
+            durationMinutes: 60,
+            durationHands: 25,
+          ),
+      ],
+      clockMode: clockMode,
+      startingStack: 100000,
+    );
+  }
+
   /// The built-in presets by id (lowercase name).
   static TournamentStructure? presetByName(String name) => switch (name) {
     'turbo' => TournamentStructure.turbo(),
@@ -403,6 +457,7 @@ class TournamentStructure {
     'deep' => TournamentStructure.deep(),
     'circuit' => TournamentStructure.wsopCircuit(),
     'wsop' => TournamentStructure.wsopMainEvent(),
+    'superhighroller' => TournamentStructure.wsopSuperHighRoller(),
     _ => null,
   };
 }

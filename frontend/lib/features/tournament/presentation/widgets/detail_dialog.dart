@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A small titled dialog wrapper for the HUD detail popups.
 class DetailDialog extends StatelessWidget {

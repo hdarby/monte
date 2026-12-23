@@ -358,6 +358,7 @@ extension TournamentControllerStandings on TournamentController {
             generated: _generatedOf(p),
             bracelets: deco?.bracelets ?? 0,
             rings: deco?.rings ?? 0,
+            crowns: deco?.crowns ?? 0,
           ),
         );
       }
@@ -451,6 +452,7 @@ extension TournamentControllerStandings on TournamentController {
                 generated: false,
                 bracelets: deco?.bracelets ?? 0,
                 rings: deco?.rings ?? 0,
+                crowns: deco?.crowns ?? 0,
               );
             }(),
         ]..sort((a, b) {

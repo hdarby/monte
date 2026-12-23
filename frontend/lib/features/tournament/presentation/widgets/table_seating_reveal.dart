@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/pre_tournament.dart';

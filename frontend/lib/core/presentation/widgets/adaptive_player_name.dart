@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/util/format.dart';
 
 /// A player name that shows as much of itself as will fit: the full

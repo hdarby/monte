@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A casino-style dealer button: an ivory disc with a dark outer rim, a thin
 /// gold inner ring, and an embossed "D" — not a flat coloured circle.

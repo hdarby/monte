@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/features/tournament/domain/chronicle/hand_replay.dart';
 import 'package:monte/features/tournament/presentation/widgets/feature_hand_view.dart';
 

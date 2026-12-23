@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/domain/ai/player_read.dart';
 
 /// A compact, translucent HUD card summarising the two-way read on a player:

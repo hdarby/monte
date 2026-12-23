@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icon for "career winnings": an upward trend arrow with a dollar badge — a
 /// mashup that reads clearly as "money, going up" at toolbar size, where

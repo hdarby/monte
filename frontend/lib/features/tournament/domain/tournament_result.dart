@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:monte/core/util/format.dart';
+import 'package:monte/features/tournament/domain/field_builder.dart';
 
 /// The permanent record of one finished tournament.
 ///
@@ -217,16 +218,20 @@ class CareerRow {
 }
 
 /// A personality's (or the human's) hardware haul: WSOP Main Event
-/// bracelets and WSOP Circuit rings, so the standings can flag past
+/// bracelets, WSOP Circuit rings and Super High Roller crowns, so the standings can flag past
 /// large-field champions as "special" without the standings panel itself
 /// needing to know anything about tournament structures.
 @immutable
 class WinDecorations {
-  const WinDecorations({this.bracelets = 0, this.rings = 0});
+  const WinDecorations({this.bracelets = 0, this.rings = 0, this.crowns = 0});
   final int bracelets;
   final int rings;
 
-  bool get isEmpty => bracelets == 0 && rings == 0;
+  /// Super High Roller titles — a buy-in tier rather than a structure, so it
+  /// is detected by price ([FieldBuilder.superHighRollerBuyIn]).
+  final int crowns;
+
+  bool get isEmpty => bracelets == 0 && rings == 0 && crowns == 0;
 
   /// One row per champion, keyed the same way [CareerRow.from] groups a
   /// career — `'human'` for the human, else the profile id — so a
@@ -240,22 +245,31 @@ class WinDecorations {
   ) {
     final bracelets = <String, int>{};
     final rings = <String, int>{};
+    final crowns = <String, int>{};
     for (final r in results) {
-      final isBracelet = r.structureName == 'WSOP Main Event';
+      final isBracelet =
+          r.structureName == 'WSOP Main Event' ||
+          r.structureName == 'WSOP Super High Roller';
       final isRing = r.structureName == 'WSOP Circuit';
-      if (!isBracelet && !isRing) continue;
+      final isCrown = r.buyIn >= FieldBuilder.superHighRollerBuyIn;
+      if (!isBracelet && !isRing && !isCrown) continue;
       for (final f in r.finishes) {
         if (f.generated || f.place != 1) continue;
         final key = f.isHuman ? 'human' : f.profileId;
         if (key.isEmpty) continue;
         if (isBracelet) bracelets[key] = (bracelets[key] ?? 0) + 1;
         if (isRing) rings[key] = (rings[key] ?? 0) + 1;
+        if (isCrown) crowns[key] = (crowns[key] ?? 0) + 1;
       }
     }
-    final keys = {...bracelets.keys, ...rings.keys};
+    final keys = {...bracelets.keys, ...rings.keys, ...crowns.keys};
     return {
       for (final k in keys)
-        k: WinDecorations(bracelets: bracelets[k] ?? 0, rings: rings[k] ?? 0),
+        k: WinDecorations(
+          bracelets: bracelets[k] ?? 0,
+          rings: rings[k] ?? 0,
+          crowns: crowns[k] ?? 0,
+        ),
     };
   }
 }

@@ -69,7 +69,8 @@ class VillainRanges {
       base = 0.08 * sqrt(wide);
       statRatio = _ratio(stats?.threeBetRate, 0.07);
     } else if (raiseLevel == 1) {
-      base = wide *
+      base =
+          wide *
           switch (position) {
             RangePosition.early => 0.15,
             RangePosition.middle => 0.20,

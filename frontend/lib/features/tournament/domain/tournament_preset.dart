@@ -10,7 +10,8 @@ enum TournamentPreset {
   standard('Standard'),
   deep('Deep'),
   circuit('WSOP Circuit'),
-  wsopMain('WSOP Main');
+  wsopMain('WSOP Main'),
+  superHighRoller('WSOP Super High Roller');
 
   const TournamentPreset(this.label);
 
@@ -33,6 +34,9 @@ enum TournamentPreset {
       clockMode: LevelClockMode.hands,
     ),
     TournamentPreset.wsopMain => TournamentStructure.wsopMainEvent(
+      clockMode: LevelClockMode.hands,
+    ),
+    TournamentPreset.superHighRoller => TournamentStructure.wsopSuperHighRoller(
       clockMode: LevelClockMode.hands,
     ),
   };

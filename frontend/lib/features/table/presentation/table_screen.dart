@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:monte/core/domain/engine/actions.dart';
 import 'package:monte/core/presentation/money_format.dart';

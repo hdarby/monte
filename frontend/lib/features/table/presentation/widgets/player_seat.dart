@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:monte/core/domain/ai/player_read.dart';
 import 'package:monte/core/domain/engine/card.dart' as poker;
