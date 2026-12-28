@@ -7,6 +7,7 @@ import 'package:monte/core/domain/engine/player.dart';
 import 'package:monte/core/domain/hand_history.dart';
 import 'package:monte/core/domain/ai/trigger_observer.dart';
 import 'package:monte/features/tournament/data/replay_builder.dart';
+import 'package:monte/features/tournament/domain/chronicle/spot_story.dart';
 import 'package:monte/features/tournament/domain/tournament_chronicle.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/features/tournament/domain/tournament_state.dart';
@@ -104,6 +105,7 @@ class ChronicleRecorder {
     );
 
     final preflop = _humanPreflopFacts(game, actions);
+    final story = _story(game, actions);
 
     chronicle.record(
       HandDigest(
@@ -120,18 +122,51 @@ class ChronicleRecorder {
         rfiHuman: preflop.rfi,
         stealChanceHuman: preflop.stealChance,
         stealAttemptHuman: preflop.stealAttempt,
-        moves: [
-          for (final t in firedTriggers) MoveFiring(t.triggerId, t.playerId),
-        ],
+        moves: [for (final t in firedTriggers) _move(story, t)],
         participants: [
           for (final p in game.players)
             if (p.hole.isNotEmpty) p.id,
         ],
-        feats: _feats(game, actions, showdown, winners),
+        feats: _feats(game, story, actions, showdown, winners),
       ),
       avgStack: averageStack,
     );
     return replay;
+  }
+
+  SpotStory _story(PokerGame game, List<ActionRecord> actions) {
+    final byId = {for (final p in game.players) p.id: p};
+    return SpotStory(
+      streets: ReplayBuilder.streetsOf(game, actions),
+      holes: {for (final p in game.players) p.id: p.hole},
+      board: game.board,
+      bigBlind: game.bigBlind,
+      nameOf: (id) {
+        final p = byId[id];
+        return p == null ? id : (p.isHuman ? 'you' : p.name);
+      },
+      // A showdown is two or more players still in at the end.
+      visible: {
+        for (final p in game.players)
+          if (p.isHuman ||
+              (p.inHand && game.players.where((x) => x.inHand).length > 1))
+            p.id,
+      },
+      valueOf: (id, n) {
+        final p = byId[id];
+        return p == null ? null : _valueAt(game, p, n);
+      },
+    );
+  }
+
+  static MoveFiring _move(SpotStory story, FiredTrigger t) {
+    final spot = story.move(t.triggerId, t.playerId, t.street);
+    return MoveFiring(
+      t.triggerId,
+      t.playerId,
+      context: spot?.text,
+      folded: spot?.folded ?? false,
+    );
   }
 
   /// "king-high": the player's own highest hole card, not the board's.
@@ -151,12 +186,12 @@ class ChronicleRecorder {
 
   /// A player's made hand given the first [n] board cards, or null before a
   /// flop exists / when the hole is incomplete.
-  HandRank? _rankAt(PokerGame game, Player p, int n) {
+  static HandValue? _valueAt(PokerGame game, Player p, int n) {
     if (n < 3 || p.hole.length != game.gameType.holeCards) return null;
     final board = game.board.take(n).toList();
     return switch (game.gameType) {
-      GameType.holdem => HandEvaluator.evaluate([...p.hole, ...board]).rank,
-      GameType.omahaHi => HandEvaluator.evaluateOmaha(p.hole, board).rank,
+      GameType.holdem => HandEvaluator.evaluate([...p.hole, ...board]),
+      GameType.omahaHi => HandEvaluator.evaluateOmaha(p.hole, board),
     };
   }
 
@@ -165,6 +200,7 @@ class ChronicleRecorder {
   /// hand. Whether they were *big* enough to mention is the chronicle's call.
   List<HandFeat> _feats(
     PokerGame game,
+    SpotStory story,
     List<ActionRecord> actions,
     List<ShowdownEntry> showdown,
     List<String> winners,
@@ -180,7 +216,7 @@ class ChronicleRecorder {
       }
       final p = byId[a.playerId];
       if (p == null) continue;
-      final r = _rankAt(game, p, _boardCount(a.street));
+      final r = _valueAt(game, p, _boardCount(a.street))?.rank;
       if (r != null && r.index >= HandRank.twoPair.index) {
         feats.add(
           HandFeat(
@@ -189,6 +225,7 @@ class ChronicleRecorder {
             handLabel: r.label,
             street: a.street.name,
             pot: a.potAfter,
+            context: story.laydown(p.id, a.street),
           ),
         );
       }
@@ -199,11 +236,22 @@ class ChronicleRecorder {
     final last = actions.last.street;
     final boardN = _boardCount(last);
     if (winner == null || boardN == 0) return feats;
-    final wRank = _rankAt(game, winner, boardN);
+    final wRank = _valueAt(game, winner, boardN)?.rank;
     final pot = actions.last.potAfter;
 
-    // A bluff that worked: took the pot with nothing but a high card.
-    if (wRank == HandRank.highCard) {
+    // A bluff that worked: bet with nothing but a high card and everyone else
+    // folded. A high card that was checked down and happened to be best is not
+    // a bluff.
+    if (wRank == HandRank.highCard &&
+        game.players.where((p) => p.inHand).length == 1 &&
+        actions.any(
+          (a) =>
+              a.playerId == winner.id &&
+              a.street == last &&
+              (a.type == ActionType.bet ||
+                  a.type == ActionType.raise ||
+                  a.type == ActionType.allIn),
+        )) {
       feats.add(
         HandFeat(
           kind: FeatKind.bluff,
@@ -214,6 +262,7 @@ class ChronicleRecorder {
             0,
             (a, r) => a + (r.netWon > 0 ? r.netWon : 0),
           ),
+          context: story.bluff(winner.id, last),
         ),
       );
     }
@@ -247,6 +296,7 @@ class ChronicleRecorder {
             handLabel: wRank.label,
             street: 'river',
             pot: pot,
+            context: story.heroCall(winner.id, s.id),
           ),
         );
         break;

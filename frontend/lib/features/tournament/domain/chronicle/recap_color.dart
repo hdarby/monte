@@ -46,9 +46,9 @@ class RecapColorLines {
 }
 
 class _MoveEvent {
-  _MoveEvent(this.playerId, this.triggerId, this.pot, this.won);
-  final String playerId;
-  final String triggerId;
+  _MoveEvent(this.firing, this.pot, this.won);
+  final MoveFiring firing;
+  String get playerId => firing.playerId;
   final int pot;
   final bool won;
 }
@@ -100,14 +100,7 @@ class LevelColor {
       if (m.triggerId == 'Bubble_Predator') {
         _predator.update(m.playerId, (n) => n + 1, ifAbsent: () => 1);
       }
-      _moves.add(
-        _MoveEvent(
-          m.playerId,
-          m.triggerId,
-          d.pot,
-          d.winners.contains(m.playerId),
-        ),
-      );
+      _moves.add(_MoveEvent(m, d.pot, d.winners.contains(m.playerId)));
     }
     for (final f in d.feats) {
       final need = f.kind == FeatKind.heroFold ? bar ~/ 2 : bar;
@@ -293,7 +286,8 @@ class LevelColor {
       final cur = best[e.playerId];
       if (cur == null ||
           (e.won && !cur.won) ||
-          (e.won == cur.won && e.pot > cur.pot)) {
+          // Ties go to the later firing: the same hand's last street.
+          (e.won == cur.won && e.pot >= cur.pot)) {
         best[e.playerId] = e;
       }
     }
@@ -306,9 +300,11 @@ class LevelColor {
     for (final e in ordered.take(2)) {
       final m = meta[e.playerId]!;
       final poss = m.isHuman ? 'Your' : '${m.name}\'s';
-      final move = _moveName(e.triggerId);
+      final move = _moveName(e.firing.triggerId);
       final i = salt + out.length;
-      final pool = e.won
+      final pool = e.firing.folded
+          ? ['$poss $move kicked in with a fold in a ${amt(e.pot)} pot.']
+          : e.won
           ? [
               '$poss $move paid off — ${amt(e.pot)} pot.',
               '$poss $move came off exactly as drawn up, worth ${amt(e.pot)}.',
@@ -318,12 +314,15 @@ class LevelColor {
               '$poss $move ran into a wall in a ${amt(e.pot)} pot.',
               '$poss $move didn\'t work this time — a ${amt(e.pot)} pot got away.',
             ];
-      out.add(pool[i % pool.length]);
+      out.add(_withContext(pool[i % pool.length], e.firing.context));
     }
     return out;
   }
 
   // ---- bluffs and hero plays ----
+
+  static String _withContext(String line, String? context) =>
+      context == null ? line : '$line $context';
 
   /// "king-high" reads as "king high"; the unspecific fallback stays generic.
   static String _highCard(String label) => label.endsWith('-high')
@@ -338,25 +337,34 @@ class LevelColor {
     final bluff = _feats[FeatKind.bluff];
     if (bluff != null) {
       out.add(
-        'Bluff of the level: ${who(bluff.playerId)} won ${amt(bluff.pot)} '
-        'holding nothing but ${_highCard(bluff.handLabel)} on the '
-        '${bluff.street}.',
+        _withContext(
+          'Bluff of the level: ${who(bluff.playerId)} won ${amt(bluff.pot)} '
+          'holding nothing but ${_highCard(bluff.handLabel)} on the '
+          '${bluff.street}.',
+          bluff.context,
+        ),
       );
     }
     final fold = _feats[FeatKind.heroFold];
     if (fold != null) {
       out.add(
-        'Hero fold: ${who(fold.playerId)} laid down '
-        '${fold.handLabel.toLowerCase()} on the ${fold.street} in a '
-        '${amt(fold.pot)} pot.',
+        _withContext(
+          'Big laydown: ${who(fold.playerId)} folded '
+          '${fold.handLabel.toLowerCase()} on the ${fold.street} in a '
+          '${amt(fold.pot)} pot.',
+          fold.context,
+        ),
       );
     }
     final call = _feats[FeatKind.heroCall];
     if (call != null && call.otherId != null) {
       final holding = call.handLabel == 'Pair' ? 'a pair' : 'a high card';
       out.add(
-        'Hero call: ${who(call.playerId)} called down with $holding and '
-        'caught ${who(call.otherId!)}\'s bluff for ${amt(call.pot)}.',
+        _withContext(
+          'Hero call: ${who(call.playerId)} called down with $holding and '
+          'caught ${who(call.otherId!)}\'s bluff for ${amt(call.pot)}.',
+          call.context,
+        ),
       );
     }
     return out;

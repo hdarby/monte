@@ -111,6 +111,13 @@ class ReplayBuilder {
     return replay;
   }
 
+  /// The hand's action street by street, available even when nobody else saw
+  /// the flop and there is no replay to build.
+  static List<ReplayStreet> streetsOf(
+    PokerGame game,
+    List<ActionRecord> actions,
+  ) => _streets(game, actions, _positions(game), game.bigBlind, const []);
+
   /// Maps each seat to its position label, working backwards from the button.
   static Map<String, TablePosition> _positions(PokerGame game) {
     final n = game.players.length;

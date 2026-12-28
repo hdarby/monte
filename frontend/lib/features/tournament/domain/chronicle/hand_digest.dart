@@ -36,9 +36,20 @@ class ShowdownEntry {
 
 /// A signature move that fired during a hand (see `TriggerLog`).
 class MoveFiring {
-  const MoveFiring(this.triggerId, this.playerId);
+  const MoveFiring(
+    this.triggerId,
+    this.playerId, {
+    this.context,
+    this.folded = false,
+  });
   final String triggerId;
   final String playerId;
+
+  /// The spot the move was made in (see `SpotStory.move`).
+  final String? context;
+
+  /// The move was a fold, so the pot going elsewhere says nothing about it.
+  final bool folded;
 }
 
 enum FeatKind { bluff, heroFold, heroCall }
@@ -53,6 +64,7 @@ class HandFeat {
     required this.street,
     required this.pot,
     this.otherId,
+    this.context,
   });
   final FeatKind kind;
   final String playerId;
@@ -66,6 +78,10 @@ class HandFeat {
   /// "flop" / "turn" / "river".
   final String street;
   final int pot;
+
+  /// Board, bet size and lines that make the moment make sense (see
+  /// `SpotStory`).
+  final String? context;
 }
 
 /// A compact, fully-factual summary of one completed hand, handed to the

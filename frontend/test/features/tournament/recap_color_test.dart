@@ -150,7 +150,7 @@ void main() {
       final text = _recap(c).highlights.join('\n');
       expect(text, contains('Bluff of the level: Al Pro won'));
       expect(text, contains('holding nothing but king high on the river'));
-      expect(text, contains('Hero fold: Bo Reg laid down two pair'));
+      expect(text, contains('Big laydown: Bo Reg folded two pair'));
       expect(text, contains('Hero call: Cy Sharp called down with a pair'));
     },
   );
