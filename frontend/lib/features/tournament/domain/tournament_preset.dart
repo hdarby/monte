@@ -1,3 +1,4 @@
+import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
 
 /// The blind structures offered in the lobby.
@@ -9,13 +10,16 @@ enum TournamentPreset {
   turbo('Turbo'),
   standard('Standard'),
   deep('Deep'),
-  circuit('WSOP Circuit'),
-  circuitOpener('Circuit Opener', buyIn: 300),
-  circuitSeniors('Circuit Seniors', buyIn: 400),
+  circuit('WSOP Circuit', buyIn: 1700),
+  circuitOneDay('Circuit 1-Day', buyIn: 400),
+  circuitSeniors('Circuit Seniors', buyIn: 300),
   circuitMonsterStack('Circuit Monster Stack', buyIn: 400),
-  circuitMiniMain('Circuit Mini Main', buyIn: 400),
-  wsopMain('WSOP Main'),
-  superHighRoller('WSOP Super High Roller');
+  circuitMiniMain('Circuit Mini Main', buyIn: 1100),
+  wsopMain('WSOP Main', buyIn: 10000),
+  superHighRoller(
+    'WSOP Super High Roller',
+    buyIn: FieldBuilder.superHighRollerBuyIn,
+  );
 
   const TournamentPreset(this.label, {this.buyIn});
 
@@ -45,9 +49,12 @@ enum TournamentPreset {
   static const lobbyLevelMinutes = [3, 5, 8, 10, 15, 20];
   static const defaultLevelMinutes = 15;
 
-  /// The event's own price, which picking it selects; null leaves the lobby's
-  /// buy-in as it was.
+  /// The fixed price of a titled event, so rings, bracelets and career money
+  /// always mean the same thing; null for the structures played at any price.
   final int? buyIn;
+
+  /// What this event costs when the lobby's free choice is [chosen].
+  int buyInFor(int chosen) => buyIn ?? chosen;
 
   /// Human-readable name for the lobby chip.
   final String label;
@@ -67,7 +74,7 @@ enum TournamentPreset {
     TournamentPreset.circuit => TournamentStructure.wsopCircuit(
       clockMode: LevelClockMode.hands,
     ),
-    TournamentPreset.circuitOpener => TournamentStructure.circuitOpener(),
+    TournamentPreset.circuitOneDay => TournamentStructure.circuitOneDay(),
     TournamentPreset.circuitSeniors => TournamentStructure.circuitSeniors(),
     TournamentPreset.circuitMonsterStack =>
       TournamentStructure.circuitMonsterStack(),

@@ -12,7 +12,7 @@ void main() {
       final first = main.levels.first;
       expect(first.smallBlind, 100);
       expect(first.bigBlind, 200);
-      expect(first.ante, 0);
+      expect(first.ante, 200);
     });
 
     test('has a 60,000 starting stack (300 big blinds)', () {
@@ -36,15 +36,9 @@ void main() {
       expect(dayOne, 250);
     });
 
-    test('introduces antes at level 4 and keeps them from then on', () {
-      expect(main.levels[2].ante, 0);
-      expect(main.levels[3].ante, greaterThan(0));
-      for (final l in main.levels.skip(3)) {
-        expect(
-          l.ante,
-          greaterThan(0),
-          reason: 'level ${l.level} lost its ante',
-        );
+    test('posts a big-blind ante at every level', () {
+      for (final l in main.levels) {
+        expect(l.ante, l.bigBlind, reason: 'level ${l.level}');
       }
     });
 
@@ -80,19 +74,19 @@ void main() {
 void _superHighRollerTests() {
   final shr = TournamentStructure.wsopSuperHighRoller();
   group('WSOP Super High Roller', () {
-    test('starts 100 big blinds deep with a big-blind ante from level 1', () {
+    test('starts 300 big blinds deep with a big-blind ante from level 1', () {
       final first = shr.levels.first;
-      expect(shr.startingStack, 100000);
-      expect(shr.startingStack / first.bigBlind, 100);
+      expect(shr.startingStack, 600000);
+      expect(shr.startingStack / first.bigBlind, 300);
       expect(first.ante, first.bigBlind);
     });
 
-    test('runs hour-long levels, ~25 hands of live play, with no re-entry', () {
+    test('runs hour-long levels, ~25 hands of live play, with re-entry', () {
       for (final l in shr.levels) {
         expect(l.durationMinutes, 60);
         expect(l.durationHands, 25);
       }
-      expect(shr.allowsRebuys, isFalse);
+      expect(shr.allowsRebuys, isTrue);
     });
 
     test('is reachable by name and blinds only ever rise', () {

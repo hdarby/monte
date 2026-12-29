@@ -519,16 +519,35 @@ void main() {
         final s = p.structure;
         if (s.allowsRebuys) expect(s.reentryLevelCutoff, 5, reason: p.name);
       }
-      expect(TournamentPreset.circuitSeniors.structure.allowsRebuys, isFalse);
+      expect(TournamentPreset.wsopMain.structure.allowsRebuys, isFalse);
     });
 
-    test('the smaller circuit events cost 300 or 400, all lobby prices', () {
+    test('every titled event has a fixed price the lobby can offer', () {
+      expect(
+        {for (final p in TournamentPreset.values) p: p.buyIn},
+        {
+          TournamentPreset.turbo: null,
+          TournamentPreset.standard: null,
+          TournamentPreset.deep: null,
+          TournamentPreset.circuit: 1700,
+          TournamentPreset.circuitOneDay: 400,
+          TournamentPreset.circuitSeniors: 300,
+          TournamentPreset.circuitMonsterStack: 400,
+          TournamentPreset.circuitMiniMain: 1100,
+          TournamentPreset.wsopMain: 10000,
+          TournamentPreset.superHighRoller: 100000,
+        },
+      );
       for (final p in TournamentPreset.values) {
-        if (p.buyIn == null) continue;
-        expect(p.buyIn, anyOf(300, 400));
-        expect(FieldBuilder.lobbyBuyIns, contains(p.buyIn));
-        expect(p.structure.name, startsWith('WSOP Circuit'));
+        if (p.buyIn != null) {
+          expect(FieldBuilder.lobbyBuyIns, contains(p.buyIn));
+        }
       }
+    });
+
+    test('a fixed price overrides the free choice, which others keep', () {
+      expect(TournamentPreset.wsopMain.buyInFor(11), 10000);
+      expect(TournamentPreset.turbo.buyInFor(11), 11);
     });
 
     test('every preset builds a hand-clocked structure with levels', () {

@@ -60,7 +60,8 @@ Full design + phased roadmap: [`docs/personality-model.md`](docs/personality-mod
 ## Tournaments
 
 Single- and multi-table events up to 10,000 runners, from turbos to the WSOP
-Main Event, including a set of $300–$400 circuit ring events. Every event, its
+Main Event, including a set of $300–$1,700 circuit ring events that follow
+published structures. Every event, its
 blind ladder and its rules: [`docs/tournaments.md`](docs/tournaments.md).
 
 ## Quick start (client-only)

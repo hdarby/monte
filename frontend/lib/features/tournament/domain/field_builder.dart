@@ -140,6 +140,7 @@ class FieldBuilder {
     400,
     500,
     1000,
+    1100,
     1700,
     10000,
     superHighRollerBuyIn,

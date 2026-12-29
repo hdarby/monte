@@ -28,6 +28,13 @@ String tournamentsDoc() {
       'Do not edit by hand. -->',
     )
     ..writeln()
+    ..writeln(
+      'Circuit events follow the Choctaw Durant fall 2026 structure sheets; '
+      'the Main Event and Super High Roller follow 2026 WSOP Events #82 and '
+      '#36. Re-entry follows the app rule below, not the sheets. Turbo, '
+      'Standard and Deep are the app\'s own.',
+    )
+    ..writeln()
     ..writeln('## Events')
     ..writeln()
     ..writeln(
@@ -70,9 +77,9 @@ String tournamentsDoc() {
     )
     ..writeln('- **Field size:** ${fields.map(_number).join('; ')}.')
     ..writeln(
-      '- **Buy-in:** ${FieldBuilder.lobbyBuyIns.map(_money).join('; ')}. '
-      'Picking an event with a set price selects it, and you can still change '
-      'it. The buy-in shapes how tough the field is.',
+      '- **Buy-in:** an event with a set price is played at that price only. '
+      'The others offer ${FieldBuilder.lobbyBuyIns.map(_money).join('; ')}. '
+      'The buy-in shapes how tough the field is.',
     )
     ..writeln()
     ..writeln('## Rules')

@@ -276,233 +276,252 @@ class TournamentStructure {
     reentryLevelCutoff: reentryLevels,
   );
 
-  /// The real WSOP Main Event structure: a 60k starting stack and a long, slow
-  /// blind ladder, designed for the big-field 8,000-runner event.
-  ///
-  /// Opens at 100/200 (as the event actually does — there is no 100/100 level),
-  /// with antes from level 4.
-  ///
-  /// Levels are 2 hours, which is **50 hands** in hands mode: live poker runs
-  /// ~25 hands an hour. This matters more than it looks — it sets how many hands
-  /// a Day 1 actually contains (5 levels x 50 = ~250), and therefore how much
-  /// play there is before the blinds start to bite.
-  factory TournamentStructure.wsopMainEvent({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) {
-    const rungs = <List<int>>[
-      [100, 200, 0],
-      [200, 300, 0],
-      [200, 400, 0],
-      [300, 500, 500],
-      [300, 600, 600],
-      [400, 800, 800],
-      [500, 1000, 1000],
-      [600, 1200, 1200],
-      [800, 1600, 1600],
-      [1000, 2000, 2000],
-      [1500, 2500, 2500],
-      [1500, 3000, 3000],
-      [2000, 4000, 4000],
-      [2500, 5000, 5000],
-      [3000, 6000, 6000],
-      [4000, 8000, 8000],
-      [5000, 10000, 10000],
-      [6000, 12000, 12000],
-      [8000, 16000, 16000],
-      [10000, 20000, 20000],
-      [15000, 30000, 30000],
-      [20000, 40000, 40000],
-      [25000, 50000, 50000],
-      [30000, 60000, 60000],
-      [40000, 80000, 80000],
-      [50000, 100000, 100000],
-      [60000, 120000, 120000],
-      [80000, 160000, 160000],
-      [100000, 200000, 200000],
-    ];
-    return TournamentStructure(
-      name: 'WSOP Main Event',
-      levels: [
-        for (var i = 0; i < rungs.length; i++)
-          BlindLevel(
-            level: i + 1,
-            smallBlind: rungs[i][0],
-            bigBlind: rungs[i][1],
-            ante: rungs[i][2],
-            durationMinutes: 120,
-            durationHands: 50,
-          ),
-      ],
-      clockMode: clockMode,
-      startingStack: 60000,
-    );
-  }
+  // Titled events use published 2026 structures. Every level of them posts a
+  // big-blind ante equal to the big blind, so the rungs are [sb, bb] pairs.
 
-  /// The WSOP Circuit ring-event ladder, antes from level 4. Every circuit
-  /// event plays it; they differ in stack, level length and re-entry. A title
-  /// with a name starting `WSOP Circuit` awards a ring.
+  /// The WSOP Circuit ladder, one for every ring event (Choctaw Durant, fall
+  /// 2026 structure sheets). A structure named `WSOP Circuit...` awards a
+  /// ring.
   static const _circuitRungs = <List<int>>[
-    [100, 100, 0],
-    [100, 200, 0],
-    [200, 300, 0],
-    [200, 400, 400],
-    [300, 500, 500],
-    [300, 600, 600],
-    [400, 800, 800],
-    [500, 1000, 1000],
-    [600, 1200, 1200],
-    [800, 1600, 1600],
-    [1000, 2000, 2000],
-    [1500, 3000, 3000],
-    [2000, 4000, 4000],
-    [3000, 5000, 5000],
-    [3000, 6000, 6000],
-    [4000, 8000, 8000],
-    [5000, 10000, 10000],
-    [6000, 12000, 12000],
-    [8000, 16000, 16000],
-    [10000, 20000, 20000],
-    [15000, 30000, 30000],
-    [20000, 40000, 40000],
-    [30000, 60000, 60000],
-    [40000, 80000, 80000],
-    [50000, 100000, 100000],
+    [100, 200],
+    [200, 300],
+    [200, 400],
+    [300, 500],
+    [300, 600],
+    [400, 800],
+    [500, 1000],
+    [600, 1200],
+    [1000, 1500],
+    [1000, 2000],
+    [1500, 2500],
+    [1500, 3000],
+    [2000, 4000],
+    [3000, 5000],
+    [3000, 6000],
+    [4000, 8000],
+    [5000, 10000],
+    [6000, 12000],
+    [10000, 15000],
+    [10000, 20000],
+    [15000, 25000],
+    [15000, 30000],
+    [20000, 40000],
+    [25000, 50000],
+    [30000, 60000],
+    [40000, 80000],
+    [50000, 100000],
+    [60000, 120000],
+    [75000, 150000],
   ];
-  static TournamentStructure _circuitEvent(
-    String name, {
+
+  /// 2026 WSOP Event #82, the \$10,000 Main Event.
+  static const _mainEventRungs = <List<int>>[
+    [100, 200],
+    [200, 300],
+    [200, 400],
+    [300, 500],
+    [300, 600],
+    [400, 800],
+    [500, 1000],
+    [600, 1200],
+    [1000, 1500],
+    [1000, 2000],
+    [1000, 2500],
+    [1500, 3000],
+    [2000, 4000],
+    [3000, 5000],
+    [3000, 6000],
+    [4000, 8000],
+    [5000, 10000],
+    [6000, 12000],
+    [10000, 15000],
+    [10000, 20000],
+    [10000, 25000],
+    [15000, 30000],
+    [20000, 40000],
+    [25000, 50000],
+    [30000, 60000],
+    [40000, 80000],
+    [50000, 100000],
+    [60000, 120000],
+    [100000, 150000],
+    [100000, 200000],
+    [125000, 250000],
+    [150000, 300000],
+    [200000, 400000],
+    [250000, 500000],
+    [300000, 600000],
+    [400000, 800000],
+    [500000, 1000000],
+    [600000, 1200000],
+    [1000000, 1500000],
+    [1000000, 2000000],
+    [1000000, 2500000],
+    [1500000, 3000000],
+    [2000000, 4000000],
+    [2500000, 5000000],
+    [3000000, 6000000],
+    [4000000, 8000000],
+    [5000000, 10000000],
+  ];
+
+  /// 2026 WSOP Event #36, the \$100,000 High Roller.
+  static const _highRollerRungs = <List<int>>[
+    [1000, 2000],
+    [2000, 3000],
+    [2000, 4000],
+    [3000, 5000],
+    [3000, 6000],
+    [4000, 8000],
+    [5000, 10000],
+    [6000, 12000],
+    [10000, 15000],
+    [10000, 20000],
+    [10000, 25000],
+    [15000, 30000],
+    [20000, 40000],
+    [25000, 50000],
+    [30000, 60000],
+    [40000, 80000],
+    [50000, 100000],
+    [60000, 120000],
+    [100000, 150000],
+    [100000, 200000],
+    [120000, 240000],
+    [150000, 300000],
+    [200000, 400000],
+    [250000, 500000],
+    [300000, 600000],
+    [400000, 800000],
+    [500000, 1000000],
+    [600000, 1200000],
+    [1000000, 1500000],
+    [1000000, 2000000],
+    [1200000, 2400000],
+    [1500000, 3000000],
+    [2000000, 4000000],
+    [2500000, 5000000],
+    [3000000, 6000000],
+  ];
+
+  /// A published event. [minutes] is its level length, rising to
+  /// [laterMinutes] from level [laterFrom] where the sheet lengthens them.
+  /// The hand-clock length assumes live play's ~25 hands an hour.
+  static TournamentStructure _published(
+    String name,
+    List<List<int>> rungs, {
     required LevelClockMode clockMode,
     required int startingStack,
     required int minutes,
-    required int hands,
+    int? laterMinutes,
+    int? laterFrom,
     bool reentry = true,
-  }) => TournamentStructure(
-    name: name,
-    levels: [
-      for (var i = 0; i < _circuitRungs.length; i++)
-        BlindLevel(
-          level: i + 1,
-          smallBlind: _circuitRungs[i][0],
-          bigBlind: _circuitRungs[i][1],
-          ante: _circuitRungs[i][2],
-          durationMinutes: minutes,
-          durationHands: hands,
-        ),
-    ],
-    clockMode: clockMode,
-    startingStack: startingStack,
-    reentryLevelCutoff: reentry ? reentryLevels : 0,
-  );
-
-  /// The circuit's flagship: 25k and 40-minute / ~18-hand levels, sized for
-  /// the ~1,000-runner fields.
-  factory TournamentStructure.wsopCircuit({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) => _circuitEvent(
-    'WSOP Circuit',
-    clockMode: clockMode,
-    startingStack: 25000,
-    minutes: 40,
-    hands: 18,
-  );
-
-  /// The opening event: a shorter stack and quicker levels.
-  factory TournamentStructure.circuitOpener({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) => _circuitEvent(
-    'WSOP Circuit Opener',
-    clockMode: clockMode,
-    startingStack: 20000,
-    minutes: 30,
-    hands: 15,
-  );
-
-  /// The Seniors event, a freezeout.
-  factory TournamentStructure.circuitSeniors({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) => _circuitEvent(
-    'WSOP Circuit Seniors',
-    clockMode: clockMode,
-    startingStack: 25000,
-    minutes: 30,
-    hands: 15,
-    reentry: false,
-  );
-
-  /// The Monster Stack: deep for its price.
-  factory TournamentStructure.circuitMonsterStack({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) => _circuitEvent(
-    'WSOP Circuit Monster Stack',
-    clockMode: clockMode,
-    startingStack: 40000,
-    minutes: 40,
-    hands: 18,
-  );
-
-  /// The Mini Main: the flagship's shape at a fraction of the price.
-  factory TournamentStructure.circuitMiniMain({
-    LevelClockMode clockMode = LevelClockMode.hands,
-  }) => _circuitEvent(
-    'WSOP Circuit Mini Main',
-    clockMode: clockMode,
-    startingStack: 30000,
-    minutes: 40,
-    hands: 18,
-  );
-
-  /// The WSOP Super High Roller structure: a 100k stack (100 big blinds — a far
-  /// shallower start than the Main Event's 300) and hour-long levels, which is
-  /// ~25 hands of live play. A big-blind ante is posted from the very first
-  /// level, as it is in the real $100,000-and-up events, so there is dead money
-  /// in every pot from hand one. No re-entry: these are freezeouts for the
-  /// field that can afford them.
-  ///
-  /// The buy-in is a separate lobby dial ([FieldBuilder.superHighRollerBuyIn]);
-  /// this is only the blind ladder.
-  factory TournamentStructure.wsopSuperHighRoller({
-    LevelClockMode clockMode = LevelClockMode.hands,
   }) {
-    const rungs = <List<int>>[
-      [500, 1000, 1000],
-      [600, 1200, 1200],
-      [800, 1600, 1600],
-      [1000, 2000, 2000],
-      [1500, 3000, 3000],
-      [2000, 4000, 4000],
-      [2500, 5000, 5000],
-      [3000, 6000, 6000],
-      [4000, 8000, 8000],
-      [5000, 10000, 10000],
-      [6000, 12000, 12000],
-      [8000, 16000, 16000],
-      [10000, 20000, 20000],
-      [15000, 30000, 30000],
-      [20000, 40000, 40000],
-      [25000, 50000, 50000],
-      [30000, 60000, 60000],
-      [40000, 80000, 80000],
-      [50000, 100000, 100000],
-      [60000, 120000, 120000],
-      [80000, 160000, 160000],
-      [100000, 200000, 200000],
-    ];
+    int minutesAt(int level) =>
+        laterFrom != null && level >= laterFrom ? laterMinutes! : minutes;
     return TournamentStructure(
-      name: 'WSOP Super High Roller',
+      name: name,
       levels: [
         for (var i = 0; i < rungs.length; i++)
           BlindLevel(
             level: i + 1,
             smallBlind: rungs[i][0],
             bigBlind: rungs[i][1],
-            ante: rungs[i][2],
-            durationMinutes: 60,
-            durationHands: 25,
+            ante: rungs[i][1],
+            durationMinutes: minutesAt(i + 1),
+            durationHands: (minutesAt(i + 1) * 25 / 60).round(),
           ),
       ],
       clockMode: clockMode,
-      startingStack: 100000,
+      startingStack: startingStack,
+      reentryLevelCutoff: reentry ? reentryLevels : 0,
     );
   }
+
+  /// The \$1,700 Circuit Main Event.
+  factory TournamentStructure.wsopCircuit({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Circuit',
+    _circuitRungs,
+    clockMode: clockMode,
+    startingStack: 40000,
+    minutes: 40,
+    laterMinutes: 60,
+    laterFrom: 18,
+  );
+
+  /// The \$400 one-day ring event.
+  factory TournamentStructure.circuitOneDay({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Circuit 1-Day',
+    _circuitRungs,
+    clockMode: clockMode,
+    startingStack: 25000,
+    minutes: 20,
+  );
+
+  /// The \$300 Seniors ring event.
+  factory TournamentStructure.circuitSeniors({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Circuit Seniors',
+    _circuitRungs,
+    clockMode: clockMode,
+    startingStack: 30000,
+    minutes: 30,
+  );
+
+  /// The \$400 Monster Stack.
+  factory TournamentStructure.circuitMonsterStack({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Circuit Monster Stack',
+    _circuitRungs,
+    clockMode: clockMode,
+    startingStack: 40000,
+    minutes: 30,
+    laterMinutes: 45,
+    laterFrom: 25,
+  );
+
+  /// The \$1,100 Mini Main.
+  factory TournamentStructure.circuitMiniMain({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Circuit Mini Main',
+    _circuitRungs,
+    clockMode: clockMode,
+    startingStack: 30000,
+    minutes: 30,
+    laterMinutes: 45,
+    laterFrom: 19,
+  );
+
+  /// The \$10,000 Main Event: a freezeout, 300 big blinds deep.
+  factory TournamentStructure.wsopMainEvent({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Main Event',
+    _mainEventRungs,
+    clockMode: clockMode,
+    startingStack: 60000,
+    minutes: 120,
+    reentry: false,
+  );
+
+  /// The \$100,000 High Roller. The buy-in is the preset's
+  /// ([FieldBuilder.superHighRollerBuyIn]); this is only the structure.
+  factory TournamentStructure.wsopSuperHighRoller({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _published(
+    'WSOP Super High Roller',
+    _highRollerRungs,
+    clockMode: clockMode,
+    startingStack: 600000,
+    minutes: 60,
+  );
 
   /// Every id [presetByName] knows.
   static const presetIds = [
@@ -510,7 +529,7 @@ class TournamentStructure {
     'standard',
     'deep',
     'circuit',
-    'circuitopener',
+    'circuitoneday',
     'circuitseniors',
     'circuitmonster',
     'circuitmini',
@@ -524,7 +543,7 @@ class TournamentStructure {
     'standard' => TournamentStructure.standard(),
     'deep' => TournamentStructure.deep(),
     'circuit' => TournamentStructure.wsopCircuit(),
-    'circuitopener' => TournamentStructure.circuitOpener(),
+    'circuitoneday' => TournamentStructure.circuitOneDay(),
     'circuitseniors' => TournamentStructure.circuitSeniors(),
     'circuitmonster' => TournamentStructure.circuitMonsterStack(),
     'circuitmini' => TournamentStructure.circuitMiniMain(),

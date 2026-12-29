@@ -273,14 +273,14 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             entrants: _entrants,
             // The buy-in shapes the field: a $10k Main draws a tougher mix,
             // and everyone in it plays tighter and harder than for $100.
-            buyIn: _buyIn,
+            buyIn: _eventBuyIn,
             allowsRebuys: _preset.structure.allowsRebuys,
             amateurShare: _amateurPct == null ? null : _amateurPct! / 100,
           ),
           structure: _preset.structure
               .withLevelMinutes(_levelMinutes)
               .withGameFormat(_gameFormat),
-          buyIn: _buyIn,
+          buyIn: _eventBuyIn,
           tableSize: _tableSize,
           humanName: widget.humanName,
         ),
@@ -404,10 +404,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
           selected: _preset,
           labelOf: (p) => p.label,
           onSelect: (v) {
-            setState(() {
-              _preset = v;
-              _buyIn = v.buyIn ?? _buyIn;
-            });
+            setState(() => _preset = v);
             _persistChoices();
           },
         ),
@@ -425,12 +422,14 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
         const SizedBox(height: 12),
         LobbyChoiceRow<int>(
           title: 'Buy-in',
-          options: _buyIns,
-          selected: _buyIn,
+          // A titled event is offered at its own price only.
+          options: _preset.buyIn == null ? _buyIns : [_eventBuyIn],
+          selected: _eventBuyIn,
           labelOf: (b) => b == FieldBuilder.superHighRollerBuyIn
               ? '\$${formatChips(b)} · WSOP Super High Roller'
               : '\$${formatChips(b)}',
           onSelect: (v) {
+            if (_preset.buyIn != null) return;
             setState(() => _buyIn = v);
             _persistChoices();
           },
@@ -570,9 +569,13 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
         .setFavorite(profile.id, on),
   );
 
+  /// The event's fixed price, or the player's choice where it has none. The
+  /// choice is kept while a titled event is selected.
+  int get _eventBuyIn => _preset.buyInFor(_buyIn);
+
   /// What the field will actually be, after Auto and the event's cap.
   double get _effectiveAmateurShare => FieldBuilder.amateurShareFor(
-    buyIn: _buyIn,
+    buyIn: _eventBuyIn,
     allowsRebuys: _preset.structure.allowsRebuys,
     requested: _amateurPct == null ? null : _amateurPct! / 100,
   );
@@ -585,7 +588,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       '${_preset.label} · $_entrants runners · '
       '${_tableSize == 2 ? "2-handed" : "$_tableSize-max"} · '
       'start ${s.startingStack} ($startingBb BB) · '
-      'pool \$${_buyIn * _entrants} · top ~$paidApprox paid · '
+      'pool \$${_eventBuyIn * _entrants} · top ~$paidApprox paid · '
       '~${(_effectiveAmateurShare * 100).round()}% amateurs',
       style: Theme.of(context).textTheme.bodySmall,
     );

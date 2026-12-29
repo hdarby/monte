@@ -317,7 +317,8 @@ per-policy and drifted:
   allowed it is unlimited through level 5
   (`TournamentStructure.reentryLevels`). A new preset needs a
   `TournamentPreset` case and an id in `TournamentStructure.presetIds`, or its
-  saves can't be restored. The lobby always replaces a preset's level length
+  saves can't be restored. Titled events have a fixed `TournamentPreset.buyIn`
+  so career money and hardware stay comparable. The lobby always replaces a preset's level length
   with its own minutes setting.
 
 - **Favorites & pre-tournament flow.** Lobby star/checkbox persists profile ids

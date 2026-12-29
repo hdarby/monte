@@ -53,6 +53,21 @@ void main() {
       expect(find.textContaining('Recreational ('), findsOneWidget);
     });
 
+    testWidgets('a titled event offers only its own price', (t) async {
+      await openLobby(t);
+      expect(find.widgetWithText(ChoiceChip, r'$11'), findsOneWidget);
+
+      await t.tap(find.widgetWithText(ChoiceChip, 'WSOP Main'));
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(ChoiceChip, r'$10,000'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, r'$11'), findsNothing);
+
+      await t.tap(find.widgetWithText(ChoiceChip, 'Turbo'));
+      await t.pumpAndSettle();
+      final chip = find.widgetWithText(ChoiceChip, r'$100');
+      expect(t.widget<ChoiceChip>(chip).selected, isTrue);
+    });
+
     testWidgets('says so when nobody matches', (t) async {
       await openLobby(t);
       await t.drag(page, const Offset(0, -600));
