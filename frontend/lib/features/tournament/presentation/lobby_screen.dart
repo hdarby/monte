@@ -8,6 +8,7 @@ import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/engine/game_type.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/field_builder.dart';
+import 'package:monte/features/tournament/domain/player_search.dart';
 import 'package:monte/features/tournament/domain/tournament_preset.dart';
 import 'package:monte/features/tournament/presentation/favorites_controller.dart';
 import 'package:monte/features/tournament/domain/tournament_structure.dart';
@@ -47,6 +48,19 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   static const _tableSizes = [0, 2, 6, 9, 10];
 
   late final FieldBuilder _builder = FieldBuilder(humanName: widget.humanName);
+
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+
+  /// Measures the settings block, which is where the player list starts.
+  final _settingsKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
 
   static const _kPreset = 'lobby_preset';
   static const _kFieldSize = 'lobby_field_size';
@@ -299,163 +313,252 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LobbyChoiceRow<TournamentPreset>(
-              title: 'Structure',
-              options: TournamentPreset.values,
-              selected: _preset,
-              labelOf: (p) => p.label,
-              onSelect: (v) {
-                setState(() {
-                  _preset = v;
-                  _buyIn = v.buyIn ?? _buyIn;
-                });
-                _persistChoices();
-              },
+      body: Column(
+        children: [
+          Expanded(child: _page(context)),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _summary(context),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.emoji_events),
+                    label: const Text('Register & play'),
+                    onPressed: _start,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<int>(
-              title: 'Field size',
-              options: TournamentPreset.lobbyFieldSizes,
-              selected: _fieldSize,
-              labelOf: formatChips,
-              onSelect: (v) {
-                setState(() => _fieldSize = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<int>(
-              title: 'Buy-in',
-              options: _buyIns,
-              selected: _buyIn,
-              labelOf: (b) => b == FieldBuilder.superHighRollerBuyIn
-                  ? '\$${formatChips(b)} · WSOP Super High Roller'
-                  : '\$${formatChips(b)}',
-              onSelect: (v) {
-                setState(() => _buyIn = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<int?>(
-              title: 'Amateurs in the field',
-              options: _amateurChoices,
-              selected: _amateurPct,
-              labelOf: (pct) => pct == null ? 'Auto' : '$pct%',
-              onSelect: (v) {
-                setState(() => _amateurPct = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<int>(
-              title: 'Seats per table',
-              options: _tableSizes,
-              selected: _tableSizeChoice,
-              labelOf: (n) => switch (n) {
-                0 => 'Auto',
-                // Deliberately not "heads-up": a heads-up tournament is a
-                // seeded bracket of one-on-one matches with fresh stacks each
-                // round, not an MTT whose tables happen to seat two. Calling it
-                // that would promise a format this does not implement.
-                2 => '2-handed',
-                _ => '$n-max',
-              },
-              onSelect: (v) {
-                setState(() => _tableSizeChoice = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<int>(
-              title: 'Level length',
-              options: TournamentPreset.lobbyLevelMinutes,
-              selected: _levelMinutes,
-              labelOf: (m) => '$m min',
-              onSelect: (v) {
-                setState(() => _levelMinutes = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            LobbyChoiceRow<GameFormat>(
-              title: 'Game',
-              options: GameFormat.values,
-              selected: _gameFormat,
-              labelOf: (f) => f.label,
-              onSelect: (v) {
-                setState(() => _gameFormat = v);
-                _persistChoices();
-              },
-            ),
-            const SizedBox(height: 12),
-            _playersHeader(context),
-            Expanded(child: _playerList()),
-            const SizedBox(height: 8),
-            _summary(context),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                icon: const Icon(Icons.emoji_events),
-                label: const Text('Register & play'),
-                onPressed: _start,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _playersHeader(BuildContext context) => Row(
-    children: [
-      const LobbyLabel('Players'),
-      const Spacer(),
-      Text(
-        _selected.length > _entrants - 1
-            ? '${_selected.length} added · ${_entrants - 1} drawn at random'
-            : '${_selected.length} added · '
-                  '${_entrants - 1 - _selected.length} auto-filled',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      TextButton(
-        onPressed: () => setState(
-          () => _selected
-            ..clear()
-            ..addAll(_builder.all.map((p) => p.id)),
-        ),
-        child: const Text('Select all'),
-      ),
-      if (_selected.isNotEmpty)
-        TextButton(
-          onPressed: () => setState(_selected.clear),
-          child: const Text('Clear'),
-        ),
-    ],
-  );
-
-  Widget _playerList() {
+  /// The settings and the player list as one scrolling page, with the search
+  /// bar staying at the top once the settings have scrolled away.
+  Widget _page(BuildContext context) {
     final favorites = ref.watch(favoritesControllerProvider).value ?? const {};
-    return _playerCard(favorites);
+    final query = _search.text;
+    List<PlayerProfile> matching(List<PlayerProfile> pool) => [
+      for (final p in pool)
+        if (matchesPlayerSearch(p, query)) p,
+    ];
+    final recreational = matching(_builder.recreational);
+    final pros = matching(_builder.pros);
+
+    return Scrollbar(
+      controller: _scroll,
+      thumbVisibility: true,
+      interactive: true,
+      child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          SliverToBoxAdapter(
+            child: KeyedSubtree(key: _settingsKey, child: _settings(context)),
+          ),
+          PinnedHeaderSliver(child: _playersHeader(context)),
+          if (recreational.isEmpty && pros.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('No players match "${query.trim()}".'),
+              ),
+            ),
+          ..._section('Recreational', recreational, favorites),
+          ..._section('Pros', pros, favorites),
+        ],
+      ),
+    );
   }
 
-  Widget _playerCard(Set<String> favorites) => Card(
-    child: ListView(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  List<Widget> _section(
+    String title,
+    List<PlayerProfile> players,
+    Set<String> favorites,
+  ) => [
+    if (players.isNotEmpty) ...[
+      SliverToBoxAdapter(
+        child: LobbySectionHeader('$title (${players.length})'),
+      ),
+      SliverList.builder(
+        itemCount: players.length,
+        itemBuilder: (_, i) => _tile(players[i], favorites),
+      ),
+    ],
+  ];
+
+  Widget _settings(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LobbySectionHeader('Recreational (${_builder.recreational.length})'),
-        for (final p in _builder.recreational) _tile(p, favorites),
-        LobbySectionHeader('Pros (${_builder.pros.length})'),
-        for (final p in _builder.pros) _tile(p, favorites),
+        LobbyChoiceRow<TournamentPreset>(
+          title: 'Structure',
+          options: TournamentPreset.values,
+          selected: _preset,
+          labelOf: (p) => p.label,
+          onSelect: (v) {
+            setState(() {
+              _preset = v;
+              _buyIn = v.buyIn ?? _buyIn;
+            });
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<int>(
+          title: 'Field size',
+          options: TournamentPreset.lobbyFieldSizes,
+          selected: _fieldSize,
+          labelOf: formatChips,
+          onSelect: (v) {
+            setState(() => _fieldSize = v);
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<int>(
+          title: 'Buy-in',
+          options: _buyIns,
+          selected: _buyIn,
+          labelOf: (b) => b == FieldBuilder.superHighRollerBuyIn
+              ? '\$${formatChips(b)} · WSOP Super High Roller'
+              : '\$${formatChips(b)}',
+          onSelect: (v) {
+            setState(() => _buyIn = v);
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<int?>(
+          title: 'Amateurs in the field',
+          options: _amateurChoices,
+          selected: _amateurPct,
+          labelOf: (pct) => pct == null ? 'Auto' : '$pct%',
+          onSelect: (v) {
+            setState(() => _amateurPct = v);
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<int>(
+          title: 'Seats per table',
+          options: _tableSizes,
+          selected: _tableSizeChoice,
+          labelOf: (n) => switch (n) {
+            0 => 'Auto',
+            // Deliberately not "heads-up": a heads-up tournament is a
+            // seeded bracket of one-on-one matches with fresh stacks each
+            // round, not an MTT whose tables happen to seat two. Calling it
+            // that would promise a format this does not implement.
+            2 => '2-handed',
+            _ => '$n-max',
+          },
+          onSelect: (v) {
+            setState(() => _tableSizeChoice = v);
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<int>(
+          title: 'Level length',
+          options: TournamentPreset.lobbyLevelMinutes,
+          selected: _levelMinutes,
+          labelOf: (m) => '$m min',
+          onSelect: (v) {
+            setState(() => _levelMinutes = v);
+            _persistChoices();
+          },
+        ),
+        const SizedBox(height: 12),
+        LobbyChoiceRow<GameFormat>(
+          title: 'Game',
+          options: GameFormat.values,
+          selected: _gameFormat,
+          labelOf: (f) => f.label,
+          onSelect: (v) {
+            setState(() => _gameFormat = v);
+            _persistChoices();
+          },
+        ),
       ],
     ),
   );
+
+  Widget _playersHeader(BuildContext context) => Material(
+    // Opaque, so rows don't show through while it is pinned.
+    color: Theme.of(context).scaffoldBackgroundColor,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const LobbyLabel('Players'),
+              const Spacer(),
+              Text(
+                _selected.length > _entrants - 1
+                    ? '${_selected.length} added · '
+                          '${_entrants - 1} drawn at random'
+                    : '${_selected.length} added · '
+                          '${_entrants - 1 - _selected.length} auto-filled',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              TextButton(
+                onPressed: () => setState(
+                  () => _selected
+                    ..clear()
+                    ..addAll(_builder.all.map((p) => p.id)),
+                ),
+                child: const Text('Select all'),
+              ),
+              if (_selected.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(_selected.clear),
+                  child: const Text('Clear'),
+                ),
+            ],
+          ),
+          TextField(
+            controller: _search,
+            onChanged: (_) => _onSearchChanged(),
+            decoration: InputDecoration(
+              isDense: true,
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Search by name or style',
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _search.clear();
+                        _onSearchChanged();
+                      },
+                    ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Refilters, and if the page was scrolled down into the list, returns to the
+  /// top of it so the first matches are in view under the search bar.
+  void _onSearchChanged() {
+    final listTop = _settingsKey.currentContext?.size?.height;
+    if (listTop != null && _scroll.hasClients && _scroll.offset > listTop) {
+      _scroll.jumpTo(listTop);
+    }
+    setState(() {});
+  }
 
   Widget _tile(PlayerProfile profile, Set<String> favorites) => LobbyPlayerTile(
     profile: profile,

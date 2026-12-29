@@ -288,6 +288,7 @@ the rest.
 | `tournament_structure.dart` | Blind ladders + `LevelClockMode`. `withLevelMinutes(minutes)` overrides every level's length to a fixed real-minute duration and switches to `LevelClockMode.minutes` — the lobby's "Level length" setting, applied on top of whichever preset's blind ramp was picked; replaces the old baked-in hand-count-per-level. |
 | `tournament_preset.dart` | The lobby's events as an enum carrying label, structure and fixed buy-in (if any), plus the field sizes and level lengths on offer. All events: [docs/tournaments.md](docs/tournaments.md). |
 | `tournament_result.dart` | Finished events, career rows and title decorations (rings, bracelets, crowns). |
+| `player_search.dart` | What the lobby's player search matches. |
 | `pre_tournament.dart`, `favorites_repository.dart` | Who is at the opening table, and the starred personalities. |
 | `pacing_log.dart`, `pacing_chart.dart` | Per-round pacing diagnostics and the charts built from them. |
 | `tournament_state.dart` | Live tournament state: players, tables, level. |
