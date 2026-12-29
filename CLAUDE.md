@@ -324,8 +324,9 @@ per-policy and drifted:
 - **Favorites & pre-tournament flow.** Lobby star/checkbox persists profile ids
   (`FavoritesRepository`); `TournamentScreen` runs briefing → `TableSeatingReveal`
   (3 s/player, ranked by `CareerLedger` net) → shuffle-up, with the background sim
-  paused. A favorites box sits under standings and the recap has a favorites
-  section (`FavoriteLine`). Recap "best pot"/"biggest pot" include uncontested
+  paused. A favorites box sits under standings, and beside the chip leaders on
+  the post-bust run-out screen (`ResolvingFieldBanner`); the recap has a
+  favorites section (`FavoriteLine`). Recap "best pot"/"biggest pot" include uncontested
   (fold-out) wins, which have no hand to name.
 
 - **`sizeScale` (personality) now reaches preflop.** `ProfilePostflopPolicy`

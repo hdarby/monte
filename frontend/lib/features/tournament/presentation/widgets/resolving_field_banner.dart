@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
+import 'package:monte/features/tournament/presentation/widgets/standings_panel.dart';
 
 /// Shown in place of the table while the rest of the field plays out headless
 /// after the human busts (see `TournamentController._finishHeadless`).
@@ -18,11 +19,16 @@ class ResolvingFieldBanner extends StatefulWidget {
     required this.topChipLeaders,
     required this.yourPlace,
     required this.yourPrize,
+    this.favorites = const [],
     this.onShowBustHand,
   });
 
   final int playersLeft;
   final List<StandingRow> topChipLeaders;
+
+  /// The player's favorites in this field, best place first. Those still in
+  /// show their chips; those out show what they finished with.
+  final List<StandingRow> favorites;
 
   /// Where the human finished, and what it paid — always known by the time
   /// this banner shows, since bustouts settle place/prize synchronously.
@@ -56,56 +62,71 @@ class _ResolvingFieldBannerState extends State<ResolvingFieldBanner>
     return Scaffold(
       backgroundColor: AppTheme.surface,
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Running out the event…',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            FadeTransition(
-              opacity: _pulse.drive(Tween(begin: 0.55, end: 1.0)),
-              child: Text(
-                '${widget.playersLeft} players remain',
-                style: const TextStyle(
-                  color: AppTheme.gold,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Running out the event…',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              "You've busted — the rest of the field is being played out.",
-              style: TextStyle(color: Colors.white54, fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'You finished ${ordinal(widget.yourPlace)}'
-              '${widget.yourPrize > 0 ? ' — \$${formatChips(widget.yourPrize)}' : ''}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+              const SizedBox(height: 16),
+              FadeTransition(
+                opacity: _pulse.drive(Tween(begin: 0.55, end: 1.0)),
+                child: Text(
+                  '${widget.playersLeft} players remain',
+                  style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
-            if (widget.onShowBustHand != null) ...[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: widget.onShowBustHand,
-                icon: const Icon(Icons.history, size: 16),
-                label: const Text('Review the hand that busted you'),
+              const SizedBox(height: 8),
+              const Text(
+                "You've busted — the rest of the field is being played out.",
+                style: TextStyle(color: Colors.white54, fontSize: 13),
               ),
+              const SizedBox(height: 14),
+              Text(
+                'You finished ${ordinal(widget.yourPlace)}'
+                '${widget.yourPrize > 0 ? ' — \$${formatChips(widget.yourPrize)}' : ''}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (widget.onShowBustHand != null) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: widget.onShowBustHand,
+                  icon: const Icon(Icons.history, size: 16),
+                  label: const Text('Review the hand that busted you'),
+                ),
+              ],
+              if (widget.topChipLeaders.isNotEmpty ||
+                  widget.favorites.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                // Side by side where there's room, stacked where there isn't.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: [
+                    if (widget.topChipLeaders.isNotEmpty)
+                      _ChipLeaderboard(rows: widget.topChipLeaders),
+                    if (widget.favorites.isNotEmpty)
+                      FavoritesPanel(rows: widget.favorites),
+                  ],
+                ),
+              ],
             ],
-            if (widget.topChipLeaders.isNotEmpty) ...[
-              const SizedBox(height: 28),
-              _ChipLeaderboard(rows: widget.topChipLeaders),
-            ],
-          ],
+          ),
         ),
       ),
     );

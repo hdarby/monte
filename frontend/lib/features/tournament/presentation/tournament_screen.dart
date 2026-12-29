@@ -471,6 +471,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
         topChipLeaders: tour.topChipLeaders,
         yourPlace: tour.yourPlace,
         yourPrize: tour.yourPrize,
+        favorites: state.favorites,
         onShowBustHand: () => _showPreviousHand(context, controller),
       );
     }
