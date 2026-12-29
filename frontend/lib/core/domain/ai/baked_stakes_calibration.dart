@@ -80,6 +80,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Jeff Lisandro
+  '0.1656_0.14400000000000002_0.092_6': PreflopRanges(
+    vpip: 0.3309,
+    pfr: 0.6479,
+    threeBet: 0.6479,
+  ), // David Chiu
   '0.1656_0.15300000000000002_0.092_6': PreflopRanges(
     vpip: 0.3586,
     pfr: 0.6194000000000001,
@@ -122,6 +127,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.6107,
         threeBet: 0.6107,
       ), // Robert Varkonyi
+  '0.17279999999999998_0.14400000000000002_0.092_6': PreflopRanges(
+    vpip: 0.3277,
+    pfr: 0.6479,
+    threeBet: 0.6479,
+  ), // Dewey Tomko
   '0.17279999999999998_0.15300000000000002_0.0805_6': PreflopRanges(
     vpip: 0.3609,
     pfr: 0.6107,
@@ -310,6 +320,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.7037,
     threeBet: 0.7037,
   ), // Stephen Chidwick
+  '0.1903795447316196_0.1501564086289738_0.08738269352826965_6': PreflopRanges(
+    vpip: 0.3214,
+    pfr: 0.643,
+    threeBet: 0.643,
+  ), // David Chiu
   '0.1903795447316196_0.1595411841682847_0.08738269352826965_6': PreflopRanges(
     vpip: 0.3351,
     pfr: 0.6107,
@@ -358,6 +373,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Daniel Negreanu
+  '0.19440000000000002_0.189_0.1265_6': PreflopRanges(
+    vpip: 0.31370000000000003,
+    pfr: 0.6309,
+    threeBet: 0.6309,
+  ), // Dominik Nitsche
   '0.19440000000000002_0.189_0.13799999999999998_6': PreflopRanges(
     vpip: 0.29230000000000006,
     pfr: 0.6479,
@@ -373,6 +393,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Hossein Ensan
+  '0.19646715553790517_0.1516688585187342_0.08624835611094936_6': PreflopRanges(
+    vpip: 0.314,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // David Chiu
   '0.19646715553790517_0.1611481621761551_0.08624835611094936_6': PreflopRanges(
     vpip: 0.3309,
     pfr: 0.6107,
@@ -383,6 +408,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Bing Diao
+  '0.1978_0.152_0.086_6': PreflopRanges(
+    vpip: 0.31370000000000003,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // David Chiu
   '0.1978_0.1615_0.086_6': PreflopRanges(
     vpip: 0.32939999999999997,
     pfr: 0.6107,
@@ -410,6 +440,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Robert Varkonyi
+  '0.19865691624169_0.1501564086289738_0.08738269352826965_6': PreflopRanges(
+    vpip: 0.31370000000000003,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // Dewey Tomko
   '0.19865691624169_0.1595411841682847_0.07645985683723595_6': PreflopRanges(
     vpip: 0.3309,
     pfr: 0.5933999999999999,
@@ -476,6 +511,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Robert Varkonyi
+  '0.20500920577868362_0.1516688585187342_0.08624835611094936_6': PreflopRanges(
+    vpip: 0.30089999999999995,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // Dewey Tomko
   '0.20500920577868362_0.1611481621761551_0.0754673115970807_6': PreflopRanges(
     vpip: 0.32939999999999997,
     pfr: 0.5933999999999999,
@@ -507,6 +547,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5880000000000001,
     threeBet: 0.5880000000000001,
   ), // Robert Varkonyi
+  '0.2064_0.152_0.086_6': PreflopRanges(
+    vpip: 0.303,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // Dewey Tomko
   '0.2064_0.1615_0.07525_6': PreflopRanges(
     vpip: 0.3277,
     pfr: 0.5880000000000001,
@@ -551,6 +596,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6456999999999999,
     threeBet: 0.6456999999999999,
   ), // Stephen Chidwick
+  '0.2074931658603802_0.15440823996531186_0.08419382002601612_6': PreflopRanges(
+    vpip: 0.31370000000000003,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // David Chiu
   '0.2074931658603802_0.16405875496314384_0.08419382002601612_6': PreflopRanges(
     vpip: 0.314,
     pfr: 0.6040000000000001,
@@ -581,6 +631,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6107,
     threeBet: 0.6107,
   ), // Nick Vertucci
+  '0.20879999999999999_0.18000000000000002_0.11499999999999999_6':
+      PreflopRanges(
+        vpip: 0.2991,
+        pfr: 0.6309,
+        threeBet: 0.6309,
+      ), // Davidi Kitai
   '0.20879999999999999_0.189_0.1265_6': PreflopRanges(
     vpip: 0.2926,
     pfr: 0.643,
@@ -601,6 +657,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6606,
     threeBet: 0.6606,
   ), // Bryn Kenney
+  '0.2106136682792396_0.1551835200693763_0.08361235994796777_6': PreflopRanges(
+    vpip: 0.303,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // David Chiu
   '0.2106136682792396_0.16488249007371233_0.08361235994796777_6': PreflopRanges(
     vpip: 0.3277,
     pfr: 0.6040000000000001,
@@ -641,6 +702,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.6194000000000001,
         threeBet: 0.6194000000000001,
       ), // Stephen Chidwick
+  '0.2146366955980269_0.1561830299622427_0.08286272752831797_6': PreflopRanges(
+    vpip: 0.29940000000000005,
+    pfr: 0.6136999999999999,
+    threeBet: 0.6136999999999999,
+  ), // David Chiu
   '0.2146366955980269_0.16594446933488288_0.08286272752831797_6': PreflopRanges(
     vpip: 0.3214,
     pfr: 0.5933999999999999,
@@ -717,6 +783,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5869,
         threeBet: 0.5869,
       ), // Robert Varkonyi
+  '0.21651460785430976_0.15440823996531186_0.08419382002601612_6':
+      PreflopRanges(
+        vpip: 0.2926,
+        pfr: 0.6136999999999999,
+        threeBet: 0.6136999999999999,
+      ), // Dewey Tomko
   '0.21651460785430976_0.16405875496314384_0.07366959252276412_6':
       PreflopRanges(
         vpip: 0.314,
@@ -785,6 +857,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Robert Varkonyi
+  '0.21977078429138044_0.1551835200693763_0.08361235994796777_6': PreflopRanges(
+    vpip: 0.29230000000000006,
+    pfr: 0.6136999999999999,
+    threeBet: 0.6136999999999999,
+  ), // Dewey Tomko
   '0.21977078429138044_0.16488249007371233_0.07316081495447181_6':
       PreflopRanges(
         vpip: 0.3214,
@@ -843,6 +920,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Jaman Burton
+  '0.22319999999999998_0.20700000000000002_0.1265_6': PreflopRanges(
+    vpip: 0.2991,
+    pfr: 0.6059999999999999,
+    threeBet: 0.6059999999999999,
+  ), // Erick Lindgren
   '0.22319999999999998_0.20700000000000002_0.13799999999999998_6':
       PreflopRanges(
         vpip: 0.2866,
@@ -893,6 +975,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.6040000000000001,
         threeBet: 0.6040000000000001,
       ), // Daniel Negreanu
+  '0.22348903077190127_0.19708028632552813_0.12015120360137077_6':
+      PreflopRanges(
+        vpip: 0.29230000000000006,
+        pfr: 0.6059999999999999,
+        threeBet: 0.6059999999999999,
+      ), // Dominik Nitsche
   '0.22348903077190127_0.19708028632552813_0.13107404029240446_6':
       PreflopRanges(
         vpip: 0.2709,
@@ -934,6 +1022,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Robert Varkonyi
+  '0.22396872584141933_0.1561830299622427_0.08286272752831797_6': PreflopRanges(
+    vpip: 0.2866,
+    pfr: 0.6107,
+    threeBet: 0.6107,
+  ), // Dewey Tomko
   '0.22396872584141933_0.16594446933488288_0.07250488658727823_6':
       PreflopRanges(
         vpip: 0.3277,
@@ -1016,6 +1109,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Paul Phua
+  '0.2304_0.189_0.1035_6': PreflopRanges(
+    vpip: 0.2991,
+    pfr: 0.6059999999999999,
+    threeBet: 0.6059999999999999,
+  ), // Marcel Luske
   '0.2304_0.189_0.11499999999999999_6': PreflopRanges(
     vpip: 0.2786,
     pfr: 0.6107,
@@ -1026,6 +1124,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.643,
     threeBet: 0.643,
   ), // Will Kassouf
+  '0.2304_0.20700000000000002_0.1265_6': PreflopRanges(
+    vpip: 0.2866,
+    pfr: 0.6059999999999999,
+    threeBet: 0.6059999999999999,
+  ), // Puggy Pearson
   '0.2304_0.216_0.1265_6': PreflopRanges(
     vpip: 0.303,
     pfr: 0.6040000000000001,
@@ -1041,6 +1144,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6456999999999999,
     threeBet: 0.6456999999999999,
   ), // Wiktor Malinowski
+  '0.2304_0.225_0.161_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.6194000000000001,
+    threeBet: 0.6194000000000001,
+  ), // Joseph Cheong
   '0.2304_0.2304_0.1495_6': PreflopRanges(
     vpip: 0.29230000000000006,
     pfr: 0.6107,
@@ -1076,6 +1184,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5880000000000001,
     threeBet: 0.5880000000000001,
   ), // Daniel Negreanu
+  '0.2306353565010191_0.19906537680583863_0.11859148965255537_6': PreflopRanges(
+    vpip: 0.2849,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Dominik Nitsche
   '0.2306353565010191_0.19906537680583863_0.12937253416642402_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.6107,
@@ -1131,6 +1244,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Daniel Negreanu
+  '0.23220000000000002_0.19949999999999998_0.11825_6': PreflopRanges(
+    vpip: 0.2883,
+    pfr: 0.6107,
+    threeBet: 0.6107,
+  ), // Dominik Nitsche
   '0.23220000000000002_0.19949999999999998_0.129_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.6107,
@@ -1217,6 +1335,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6194000000000001,
     threeBet: 0.6194000000000001,
   ), // Seth Davies
+  '0.2376_0.198_0.1035_6': PreflopRanges(
+    vpip: 0.29940000000000005,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Men Nguyen
   '0.2376_0.216_0.11499999999999999_6': PreflopRanges(
     vpip: 0.303,
     pfr: 0.5699,
@@ -1332,6 +1455,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Nick Vertucci
+  '0.2400437737920421_0.18769551078621727_0.10922836691033706_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.6107,
+    threeBet: 0.6107,
+  ), // Davidi Kitai
   '0.2400437737920421_0.19708028632552813_0.12015120360137077_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.6107,
@@ -1449,11 +1577,21 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Daniel Negreanu
+  '0.2435789338360985_0.2026608149544718_0.11576650253577217_6': PreflopRanges(
+    vpip: 0.2786,
+    pfr: 0.5933999999999999,
+    threeBet: 0.5933999999999999,
+  ), // Dominik Nitsche
   '0.2435789338360985_0.2026608149544718_0.12629073003902416_6': PreflopRanges(
     vpip: 0.2737,
     pfr: 0.6059999999999999,
     threeBet: 0.6059999999999999,
   ), // Adrian Mateos
+  '0.24480000000000002_0.198_0.1035_6': PreflopRanges(
+    vpip: 0.29230000000000006,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Amarillo Slim
   '0.24480000000000002_0.216_0.1495_6': PreflopRanges(
     vpip: 0.2497,
     pfr: 0.6194000000000001,
@@ -1497,6 +1635,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5869,
         threeBet: 0.5869,
       ), // Daniel Negreanu
+  '0.24724213232780304_0.20367837009105638_0.11496699492845569_6':
+      PreflopRanges(
+        vpip: 0.2737,
+        pfr: 0.5869,
+        threeBet: 0.5869,
+      ), // Dominik Nitsche
   '0.24724213232780304_0.20367837009105638_0.12541853992195165_6':
       PreflopRanges(
         vpip: 0.26369999999999993,
@@ -1523,6 +1667,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5869,
         threeBet: 0.5869,
       ), // Nick Vertucci
+  '0.24771945698257605_0.18958607314841777_0.1078104451386867_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Davidi Kitai
   '0.24771945698257605_0.19906537680583863_0.11859148965255537_6':
       PreflopRanges(
         vpip: 0.2497,
@@ -1621,6 +1770,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Nick Vertucci
+  '0.24939999999999998_0.19_0.1075_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Davidi Kitai
   '0.24939999999999998_0.209_0.129_6': PreflopRanges(
     vpip: 0.2497,
     pfr: 0.6059999999999999,
@@ -1661,6 +1815,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Daniel Negreanu
+  '0.2519648165715968_0.20499022682544352_0.11393625035143722_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5869,
+    threeBet: 0.5869,
+  ), // Dominik Nitsche
   '0.2519648165715968_0.20499022682544352_0.12429409129247695_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.6059999999999999,
@@ -1800,6 +1959,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5933999999999999,
         threeBet: 0.5933999999999999,
       ), // Jaman Burton
+  '0.25659851681218293_0.21584983740414987_0.12015120360137077_6':
+      PreflopRanges(
+        vpip: 0.2709,
+        pfr: 0.5869,
+        threeBet: 0.5869,
+      ), // Erick Lindgren
   '0.25659851681218293_0.21584983740414987_0.13107404029240446_6':
       PreflopRanges(
         vpip: 0.24939999999999998,
@@ -1867,6 +2032,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Jean-Robert Bellande
+  '0.2592_0.234_0.13799999999999998_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5869,
+    threeBet: 0.5869,
+  ), // Jack Straus
   '0.26129684681498927_0.18546734808016319_0.08286272752831797_6':
       PreflopRanges(vpip: 0.282, pfr: 0.5699, threeBet: 0.5699), // Johnny Moss
   '0.26129684681498927_0.19522878745280337_0.09322056846935771_6':
@@ -1920,6 +2090,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Nick Vertucci
+  '0.2616218178239576_0.19301029995663982_0.10524227503252015_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Davidi Kitai
   '0.2616218178239576_0.2026608149544718_0.11576650253577217_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5880000000000001,
@@ -1957,6 +2132,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5933999999999999,
         threeBet: 0.5933999999999999,
       ), // Jaman Burton
+  '0.26480355746413303_0.21802398412068044_0.11859148965255537_6':
+      PreflopRanges(
+        vpip: 0.2709,
+        pfr: 0.5754,
+        threeBet: 0.5754,
+      ), // Erick Lindgren
   '0.26480355746413303_0.21802398412068044_0.12937253416642402_6':
       PreflopRanges(
         vpip: 0.24939999999999998,
@@ -1975,6 +2156,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
   ), // Juan Pardo
   '0.26487588832225334_0.18769551078621727_0.10922836691033706_6':
       PreflopRanges(vpip: 0.2466, pfr: 0.6107, threeBet: 0.6107), // Paul Phua
+  '0.26487588832225334_0.19708028632552813_0.09830553021930336_6':
+      PreflopRanges(
+        vpip: 0.2709,
+        pfr: 0.5869,
+        threeBet: 0.5869,
+      ), // Marcel Luske
   '0.26487588832225334_0.19708028632552813_0.10922836691033706_6':
       PreflopRanges(
         vpip: 0.2709,
@@ -1987,6 +2174,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.6107,
         threeBet: 0.6107,
       ), // Will Kassouf
+  '0.26487588832225334_0.21584983740414987_0.12015120360137077_6':
+      PreflopRanges(
+        vpip: 0.2709,
+        pfr: 0.5869,
+        threeBet: 0.5869,
+      ), // Puggy Pearson
   '0.26487588832225334_0.2252346129434607_0.12015120360137077_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5699,
@@ -2002,6 +2195,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6107,
     threeBet: 0.6107,
   ), // Wiktor Malinowski
+  '0.26487588832225334_0.23461938848277158_0.1529197136744719_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Joseph Cheong
   '0.26487588832225334_0.24400416402208247_0.14199687698343819_6':
       PreflopRanges(
         vpip: 0.2709,
@@ -2028,6 +2226,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5754,
     threeBet: 0.5754,
   ), // Nick Vertucci
+  '0.2655563643520847_0.19397940008672038_0.10451544993495972_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.5933999999999999,
+    threeBet: 0.5933999999999999,
+  ), // Davidi Kitai
   '0.2655563643520847_0.20367837009105638_0.11496699492845569_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5933999999999999,
@@ -2063,6 +2266,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Jaman Burton
+  '0.2666_0.2185_0.11825_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Erick Lindgren
   '0.2666_0.2185_0.129_6': PreflopRanges(
     vpip: 0.26369999999999993,
     pfr: 0.5869,
@@ -2098,6 +2306,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5699,
     threeBet: 0.5699,
   ), // Nick Vertucci
+  '0.2706288770583817_0.19522878745280337_0.10357840941039748_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5869,
+    threeBet: 0.5869,
+  ), // Davidi Kitai
   '0.2706288770583817_0.20499022682544352_0.11393625035143722_6': PreflopRanges(
     vpip: 0.2497,
     pfr: 0.5869,
@@ -2167,6 +2380,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5686,
         threeBet: 0.5686,
       ), // Annette Obrestad
+  '0.2731532598323238_0.20646506186483898_0.09830553021930336_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Men Nguyen
   '0.2731532598323238_0.2252346129434607_0.10922836691033706_6': PreflopRanges(
     vpip: 0.2737,
     pfr: 0.5494,
@@ -2197,6 +2415,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6040000000000001,
     threeBet: 0.6040000000000001,
   ), // Paul Phua
+  '0.2733456077049115_0.19906537680583863_0.09702940062481802_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5699,
+    threeBet: 0.5699,
+  ), // Marcel Luske
   '0.2733456077049115_0.19906537680583863_0.1078104451386867_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5880000000000001,
@@ -2207,6 +2430,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6059999999999999,
     threeBet: 0.6059999999999999,
   ), // Will Kassouf
+  '0.2733456077049115_0.21802398412068044_0.11859148965255537_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Puggy Pearson
   '0.2733456077049115_0.2275032877781013_0.11859148965255537_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5650999999999999,
@@ -2222,6 +2450,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6107,
     threeBet: 0.6107,
   ), // Wiktor Malinowski
+  '0.2733456077049115_0.2369825914355222_0.1509346231941614_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.6040000000000001,
+    threeBet: 0.6040000000000001,
+  ), // Joseph Cheong
   '0.2733456077049115_0.24646189509294308_0.1401535786802927_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5699,
@@ -2287,6 +2520,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5686,
         threeBet: 0.5686,
       ), // Annette Obrestad
+  '0.2752_0.19949999999999998_0.09674999999999999_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5699,
+    threeBet: 0.5699,
+  ), // Marcel Luske
   '0.2752_0.19949999999999998_0.1075_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5869,
@@ -2302,6 +2540,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6040000000000001,
     threeBet: 0.6040000000000001,
   ), // Paul Phua
+  '0.2752_0.2185_0.11825_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Puggy Pearson
   '0.2752_0.22799999999999998_0.11825_6': PreflopRanges(
     vpip: 0.26369999999999993,
     pfr: 0.5650999999999999,
@@ -2317,6 +2560,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6059999999999999,
     threeBet: 0.6059999999999999,
   ), // Wiktor Malinowski
+  '0.2752_0.2375_0.1505_6': PreflopRanges(
+    vpip: 0.2466,
+    pfr: 0.5880000000000001,
+    threeBet: 0.5880000000000001,
+  ), // Joseph Cheong
   '0.2752_0.247_0.13974999999999999_6': PreflopRanges(
     vpip: 0.2737,
     pfr: 0.5699,
@@ -2338,6 +2586,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5754,
         threeBet: 0.5754,
       ), // Jaman Burton
+  '0.27966470181181674_0.2219618449501358_0.11576650253577217_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5699,
+    threeBet: 0.5699,
+  ), // Erick Lindgren
   '0.27966470181181674_0.2219618449501358_0.12629073003902416_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5869,
@@ -2399,6 +2652,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5650999999999999,
     threeBet: 0.5650999999999999,
   ), // Annette Obrestad
+  '0.2814306313423942_0.20646506186483898_0.09830553021930336_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Amarillo Slim
   '0.2814306313423942_0.2252346129434607_0.14199687698343819_6': PreflopRanges(
     vpip: 0.2251,
     pfr: 0.6040000000000001,
@@ -2414,6 +2672,8 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Tom Dwan
+  '0.28188765794569004_0.20854468046325952_0.09702940062481802_6':
+      PreflopRanges(vpip: 0.2709, pfr: 0.558, threeBet: 0.558), // Men Nguyen
   '0.28188765794569004_0.2275032877781013_0.1078104451386867_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5494,
@@ -2454,6 +2714,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5754,
     threeBet: 0.5754,
   ), // Jaman Burton
+  '0.2838705963763664_0.22307631009972842_0.11496699492845569_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Erick Lindgren
   '0.2838705963763664_0.22307631009972842_0.12541853992195165_6': PreflopRanges(
     vpip: 0.2466,
     pfr: 0.5754,
@@ -2469,6 +2734,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Juan Pardo
+  '0.2838_0.209_0.09674999999999999_6': PreflopRanges(
+    vpip: 0.2709,
+    pfr: 0.5494,
+    threeBet: 0.5494,
+  ), // Men Nguyen
   '0.2838_0.22799999999999998_0.1075_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5494,
@@ -2500,6 +2770,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.6040000000000001,
         threeBet: 0.6040000000000001,
       ), // Paul Phua
+  '0.28868614380574636_0.2026608149544718_0.09471804752926813_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.5686,
+    threeBet: 0.5686,
+  ), // Marcel Luske
   '0.28868614380574636_0.2026608149544718_0.10524227503252015_6': PreflopRanges(
     vpip: 0.2466,
     pfr: 0.5869,
@@ -2510,6 +2785,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Will Kassouf
+  '0.28868614380574636_0.2219618449501358_0.11576650253577217_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5699,
+    threeBet: 0.5699,
+  ), // Puggy Pearson
   '0.28868614380574636_0.23161235994796775_0.11576650253577217_6':
       PreflopRanges(
         vpip: 0.24939999999999998,
@@ -2527,6 +2807,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5933999999999999,
         threeBet: 0.5933999999999999,
       ), // Wiktor Malinowski
+  '0.28868614380574636_0.24126287494579976_0.14733918504552823_6':
+      PreflopRanges(
+        vpip: 0.2429,
+        pfr: 0.5869,
+        threeBet: 0.5869,
+      ), // Joseph Cheong
   '0.28868614380574636_0.25091338994363177_0.1368149575422762_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5650999999999999,
@@ -2554,6 +2840,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5754,
     threeBet: 0.5754,
   ), // Jaman Burton
+  '0.28929293754516666_0.22451310557072388_0.11393625035143722_6':
+      PreflopRanges(
+        vpip: 0.24939999999999998,
+        pfr: 0.5650999999999999,
+        threeBet: 0.5650999999999999,
+      ), // Erick Lindgren
   '0.28929293754516666_0.22451310557072388_0.12429409129247695_6':
       PreflopRanges(vpip: 0.2429, pfr: 0.5754, threeBet: 0.5754), // Eli Elezra
   '0.28929293754516666_0.22451310557072388_0.1346519322335167_6': PreflopRanges(
@@ -2565,6 +2857,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
       PreflopRanges(vpip: 0.2309, pfr: 0.5869, threeBet: 0.5869), // Juan Pardo
   '0.28970800285246456_0.21584983740414987_0.14199687698343819_6':
       PreflopRanges(vpip: 0.2109, pfr: 0.6107, threeBet: 0.6107), // Jamie Gold
+  '0.2904297081864685_0.20854468046325952_0.09702940062481802_6': PreflopRanges(
+    vpip: 0.2497,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Amarillo Slim
   '0.2904297081864685_0.2275032877781013_0.1401535786802927_6': PreflopRanges(
     vpip: 0.2251,
     pfr: 0.5933999999999999,
@@ -2580,6 +2877,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Tom Dwan
+  '0.2924_0.209_0.09674999999999999_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.558,
+    threeBet: 0.558,
+  ), // Amarillo Slim
   '0.2924_0.22799999999999998_0.13974999999999999_6': PreflopRanges(
     vpip: 0.2251,
     pfr: 0.5880000000000001,
@@ -2600,6 +2902,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Paul Phua
+  '0.2930277123885073_0.20367837009105638_0.09406390494146374_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5686,
+    threeBet: 0.5686,
+  ), // Marcel Luske
   '0.2930277123885073_0.20367837009105638_0.10451544993495972_6': PreflopRanges(
     vpip: 0.2429,
     pfr: 0.5869,
@@ -2610,6 +2917,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5933999999999999,
     threeBet: 0.5933999999999999,
   ), // Will Kassouf
+  '0.2930277123885073_0.22307631009972842_0.11496699492845569_6': PreflopRanges(
+    vpip: 0.2466,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Puggy Pearson
   '0.2930277123885073_0.23277528010406442_0.11496699492845569_6': PreflopRanges(
     vpip: 0.2709,
     pfr: 0.5494,
@@ -2625,11 +2937,22 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Wiktor Malinowski
+  '0.2930277123885073_0.24247425010840046_0.14632162990894362_6': PreflopRanges(
+    vpip: 0.23590000000000003,
+    pfr: 0.5754,
+    threeBet: 0.5754,
+  ), // Joseph Cheong
   '0.2930277123885073_0.25217322011273646_0.13587008491544764_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5650999999999999,
     threeBet: 0.5650999999999999,
   ), // Michael Addamo
+  '0.29770758579967593_0.21231132995230378_0.09471804752926813_6':
+      PreflopRanges(
+        vpip: 0.24939999999999998,
+        pfr: 0.5494,
+        threeBet: 0.5494,
+      ), // Men Nguyen
   '0.29770758579967593_0.23161235994796775_0.10524227503252015_6':
       PreflopRanges(
         vpip: 0.24939999999999998,
@@ -2657,11 +2980,21 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.558,
     threeBet: 0.558,
   ), // Jean-Robert Bellande
+  '0.297985374362535_0.24400416402208247_0.13107404029240446_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Jack Straus
   '0.2986249677885591_0.19522878745280337_0.10357840941039748_6': PreflopRanges(
     vpip: 0.2251,
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Paul Phua
+  '0.2986249677885591_0.20499022682544352_0.09322056846935771_6': PreflopRanges(
+    vpip: 0.2466,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Marcel Luske
   '0.2986249677885591_0.20499022682544352_0.10357840941039748_6': PreflopRanges(
     vpip: 0.23340000000000002,
     pfr: 0.5699,
@@ -2672,6 +3005,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Will Kassouf
+  '0.2986249677885591_0.22451310557072388_0.11393625035143722_6': PreflopRanges(
+    vpip: 0.2466,
+    pfr: 0.5650999999999999,
+    threeBet: 0.5650999999999999,
+  ), // Puggy Pearson
   '0.2986249677885591_0.23427454494336403_0.11393625035143722_6': PreflopRanges(
     vpip: 0.24939999999999998,
     pfr: 0.5494,
@@ -2687,6 +3025,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5869,
     threeBet: 0.5869,
   ), // Wiktor Malinowski
+  '0.2986249677885591_0.2440359843160042_0.14500977317455646_6': PreflopRanges(
+    vpip: 0.23340000000000002,
+    pfr: 0.5699,
+    threeBet: 0.5699,
+  ), // Joseph Cheong
   '0.2986249677885591_0.2537974236886444_0.1346519322335167_6': PreflopRanges(
     vpip: 0.2466,
     pfr: 0.5494,
@@ -2702,6 +3045,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6107,
     threeBet: 0.6107,
   ), // Jamie Gold
+  '0.30218482840064814_0.21337734009539241_0.09406390494146374_6':
+      PreflopRanges(
+        vpip: 0.24939999999999998,
+        pfr: 0.5494,
+        threeBet: 0.5494,
+      ), // Men Nguyen
   '0.30218482840064814_0.23277528010406442_0.10451544993495972_6':
       PreflopRanges(
         vpip: 0.2497,
@@ -2737,6 +3086,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5650999999999999,
     threeBet: 0.5650999999999999,
   ), // Gus Hansen
+  '0.3067290277936055_0.21231132995230378_0.09471804752926813_6': PreflopRanges(
+    vpip: 0.2429,
+    pfr: 0.5494,
+    threeBet: 0.5494,
+  ), // Amarillo Slim
   '0.3067290277936055_0.23161235994796775_0.1368149575422762_6': PreflopRanges(
     vpip: 0.21830000000000002,
     pfr: 0.5869,
@@ -2757,6 +3111,13 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5494,
     threeBet: 0.5494,
   ), // Jean-Robert Bellande
+  '0.30751380866802547_0.24646189509294308_0.12937253416642402_6':
+      PreflopRanges(vpip: 0.2429, pfr: 0.5494, threeBet: 0.5494), // Jack Straus
+  '0.30795699803195165_0.2147516661980837_0.09322056846935771_6': PreflopRanges(
+    vpip: 0.24939999999999998,
+    pfr: 0.5494,
+    threeBet: 0.5494,
+  ), // Men Nguyen
   '0.30795699803195165_0.23427454494336403_0.10357840941039748_6':
       PreflopRanges(
         vpip: 0.24939999999999998,
@@ -2786,6 +3147,16 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5494,
     threeBet: 0.5494,
   ), // Jean-Robert Bellande
+  '0.3096_0.247_0.129_6': PreflopRanges(
+    vpip: 0.23590000000000003,
+    pfr: 0.5494,
+    threeBet: 0.5494,
+  ), // Jack Straus
+  '0.311341944412789_0.21337734009539241_0.09406390494146374_6': PreflopRanges(
+    vpip: 0.2429,
+    pfr: 0.5494,
+    threeBet: 0.5494,
+  ), // Amarillo Slim
   '0.311341944412789_0.23277528010406442_0.13587008491544764_6': PreflopRanges(
     vpip: 0.22229999999999997,
     pfr: 0.5869,
@@ -2817,6 +3188,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.6040000000000001,
     threeBet: 0.6040000000000001,
   ), // Jamie Gold
+  '0.3172890282753441_0.2147516661980837_0.09322056846935771_6': PreflopRanges(
+    vpip: 0.23340000000000002,
+    pfr: 0.5437000000000001,
+    threeBet: 0.5437000000000001,
+  ), // Amarillo Slim
   '0.3172890282753441_0.23427454494336403_0.1346519322335167_6': PreflopRanges(
     vpip: 0.2109,
     pfr: 0.5754,
@@ -2853,6 +3229,12 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
         pfr: 0.5437000000000001,
         threeBet: 0.5437000000000001,
       ), // Jean-Robert Bellande
+  '0.32477191178146464_0.25091338994363177_0.12629073003902416_6':
+      PreflopRanges(
+        vpip: 0.2309,
+        pfr: 0.5429999999999999,
+        threeBet: 0.5429999999999999,
+      ), // Jack Straus
   '0.324_0.27_0.13799999999999998_6': PreflopRanges(
     vpip: 0.23340000000000002,
     pfr: 0.5311,
@@ -2878,6 +3260,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5393,
     threeBet: 0.5393,
   ), // Jean-Robert Bellande
+  '0.3296561764370707_0.25217322011273646_0.12541853992195165_6': PreflopRanges(
+    vpip: 0.2251,
+    pfr: 0.5393,
+    threeBet: 0.5393,
+  ), // Jack Straus
   '0.3310948604028167_0.23461938848277158_0.14199687698343819_6': PreflopRanges(
     vpip: 0.2109,
     pfr: 0.5869,
@@ -2888,6 +3275,11 @@ const Map<String, PreflopRanges> bakedStakesCalibration = {
     pfr: 0.5393,
     threeBet: 0.5393,
   ), // Jean-Robert Bellande
+  '0.33595308876212904_0.2537974236886444_0.12429409129247695_6': PreflopRanges(
+    vpip: 0.22229999999999997,
+    pfr: 0.5393,
+    threeBet: 0.5393,
+  ), // Jack Straus
   '0.3416820096311394_0.2369825914355222_0.1401535786802927_6': PreflopRanges(
     vpip: 0.198,
     pfr: 0.5869,

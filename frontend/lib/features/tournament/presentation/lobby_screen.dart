@@ -155,6 +155,14 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       ? _builder.tableSizeFor(_entrants)
       : _tableSizeChoice.clamp(2, _entrants);
 
+  /// How many players the lobby is putting forward: everyone ticked, plus the
+  /// favorites, who join whether ticked or not.
+  int get _added => {
+    ..._selected,
+    for (final id in ref.watch(favoritesControllerProvider).value ?? const {})
+      if (_builder.byId(id) != null) id,
+  }.length;
+
   void _setSelected(String id, bool on) => setState(() {
     if (on) {
       _selected.add(id);
@@ -276,6 +284,8 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             buyIn: _eventBuyIn,
             allowsRebuys: _preset.structure.allowsRebuys,
             amateurShare: _amateurPct == null ? null : _amateurPct! / 100,
+            favoriteIds:
+                ref.read(favoritesControllerProvider).value ?? const {},
           ),
           structure: _preset.structure
               .withLevelMinutes(_levelMinutes)
@@ -502,11 +512,10 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               const LobbyLabel('Players'),
               const Spacer(),
               Text(
-                _selected.length > _entrants - 1
-                    ? '${_selected.length} added · '
-                          '${_entrants - 1} drawn at random'
-                    : '${_selected.length} added · '
-                          '${_entrants - 1 - _selected.length} auto-filled',
+                _added > _entrants - 1
+                    ? '$_added added · ${_entrants - 1} drawn at random'
+                    : '$_added added · '
+                          '${_entrants - 1 - _added} auto-filled',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               TextButton(

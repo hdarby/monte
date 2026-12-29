@@ -50,6 +50,61 @@ class ProfileCalibrator {
   static final Map<String, PreflopRanges> _cache = {
     // The same pros after `atStakes`, for each lobby buy-in's pressure level.
     ...bakedStakesCalibration,
+    '0.23_0.16_0.08_6': const PreflopRanges(
+      vpip: 0.2866,
+      pfr: 0.6059999999999999,
+      threeBet: 0.6059999999999999,
+    ), // David Chiu
+    '0.24_0.16_0.08_6': const PreflopRanges(
+      vpip: 0.2709,
+      pfr: 0.6040000000000001,
+      threeBet: 0.6040000000000001,
+    ), // Dewey Tomko
+    '0.27_0.21_0.11_6': const PreflopRanges(
+      vpip: 0.2709,
+      pfr: 0.5699,
+      threeBet: 0.5699,
+    ), // Dominik Nitsche
+    '0.29_0.2_0.1_6': const PreflopRanges(
+      vpip: 0.2429,
+      pfr: 0.5754,
+      threeBet: 0.5754,
+    ), // Davidi Kitai
+    '0.31_0.23_0.11_6': const PreflopRanges(
+      vpip: 0.2429,
+      pfr: 0.5494,
+      threeBet: 0.5494,
+    ), // Erick Lindgren
+    '0.32_0.21_0.09_6': const PreflopRanges(
+      vpip: 0.2251,
+      pfr: 0.5494,
+      threeBet: 0.5494,
+    ), // Marcel Luske
+    '0.32_0.23_0.11_6': const PreflopRanges(
+      vpip: 0.2309,
+      pfr: 0.5494,
+      threeBet: 0.5494,
+    ), // Puggy Pearson
+    '0.32_0.25_0.14_6': const PreflopRanges(
+      vpip: 0.2251,
+      pfr: 0.5650999999999999,
+      threeBet: 0.5650999999999999,
+    ), // Joseph Cheong
+    '0.33_0.22_0.09_6': const PreflopRanges(
+      vpip: 0.2309,
+      pfr: 0.5393,
+      threeBet: 0.5393,
+    ), // Men Nguyen
+    '0.34_0.22_0.09_6': const PreflopRanges(
+      vpip: 0.21830000000000002,
+      pfr: 0.5393,
+      threeBet: 0.5393,
+    ), // Amarillo Slim
+    '0.36_0.26_0.12_6': const PreflopRanges(
+      vpip: 0.198,
+      pfr: 0.5294,
+      threeBet: 0.5294,
+    ), // Jack Straus
     '0.27_0.21_0.1_6': const PreflopRanges(
       vpip: 0.2709,
       pfr: 0.5650999999999999,

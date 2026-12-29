@@ -572,4 +572,49 @@ void main() {
       }
     });
   });
+
+  test('favorites are seated, ticked or not', () {
+    for (var seed = 0; seed < 20; seed++) {
+      final b = FieldBuilder(humanName: 'Me', rng: Random(seed));
+      final favorites = {
+        ...b.pros.take(6).map((p) => p.id),
+        ...b.recreational.take(4).map((p) => p.id),
+      };
+      for (final selected in [
+        <String>{},
+        {for (final p in b.all) p.id},
+      ]) {
+        final field = b.build(
+          selectedIds: selected,
+          entrants: 100,
+          buyIn: 400,
+          favoriteIds: favorites,
+        );
+        final real = {
+          for (final p in field)
+            if (!p.generated) p.id,
+        };
+        expect(field.length, 99);
+        expect(real, containsAll(favorites));
+      }
+    }
+  });
+
+  test('favorites never grow the field or break the mix', () {
+    final b = FieldBuilder(humanName: 'Me', rng: Random(1));
+    final favorites = {
+      ...b.pros.take(12).map((p) => p.id),
+      ...b.recreational.take(12).map((p) => p.id),
+    };
+    final field = b.build(
+      selectedIds: const {},
+      entrants: 9,
+      amateurShare: 0.25,
+      favoriteIds: favorites,
+    );
+    final recIds = {for (final p in b.recreational) p.id};
+    expect(field.length, 8);
+    expect(field.where((p) => recIds.contains(p.id)).length, 2);
+    expect(field.every((p) => favorites.contains(p.id)), isTrue);
+  });
 }

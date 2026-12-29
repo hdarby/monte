@@ -322,7 +322,10 @@ per-policy and drifted:
   with its own minutes setting.
 
 - **Favorites & pre-tournament flow.** Lobby star/checkbox persists profile ids
-  (`FavoritesRepository`); `TournamentScreen` runs briefing → `TableSeatingReveal`
+  (`FavoritesRepository`). Favorites are seated whether ticked or not, and are the
+  last to be trimmed; one is left out only when the favorites alone outnumber the
+  field or their side of the amateur/pro mix (`FieldBuilder.build`).
+  `TournamentScreen` runs briefing → `TableSeatingReveal`
   (3 s/player, ranked by `CareerLedger` net) → shuffle-up, with the background sim
   paused. A favorites box sits under standings, and beside the chip leaders on
   the post-bust run-out screen (`ResolvingFieldBanner`); the recap has a

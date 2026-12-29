@@ -222,6 +222,10 @@ class FieldBuilder {
   /// the side that is over is trimmed, and nothing is dropped if either pool is
   /// empty (there is nothing to balance against).
   ///
+  /// Every player in [favoriteIds] is in the field whether or not they are
+  /// selected, and is dropped last: a favorite loses a seat only when there are
+  /// more favorites than the mix or the field has room for.
+  ///
   /// Seat counts are exact, not dithered: a dither can put the first amateur at
   /// seat two of eight, which is 12.5% against a 10% cap.
   List<PlayerProfile> build({
@@ -230,12 +234,13 @@ class FieldBuilder {
     int buyIn = 0,
     bool allowsRebuys = false,
     double? amateurShare,
+    Set<String> favoriteIds = const {},
   }) {
     // Both halves of the buy-in effect: a tougher *mix* (fewer recreationals as
     // the price climbs), and every player sharpening up (`atStakes`).
     final pressure = buyIn > 0 ? stakesPressure(buyIn) : 0.0;
     final field = [
-      for (final id in selectedIds) byId(id),
+      for (final id in {...selectedIds, ...favoriteIds}) byId(id),
     ].whereType<PlayerProfile>().toList();
 
     final botsNeeded = entrants - 1;
@@ -253,19 +258,27 @@ class FieldBuilder {
     );
     final recIds = {for (final p in recreational) p.id};
     if (recreational.isNotEmpty && pros.isNotEmpty) {
-      _dropSurplus(field, (p) => recIds.contains(p.id), keep: wanted);
+      _dropSurplus(
+        field,
+        (p) => recIds.contains(p.id),
+        keep: wanted,
+        favoriteIds: favoriteIds,
+      );
       _dropSurplus(
         field,
         (p) => !recIds.contains(p.id),
         keep: botsNeeded - wanted,
+        favoriteIds: favoriteIds,
       );
     }
     // More picked than there are seats: the seats go to a random subset, not
     // to whoever happens to come first in the selection.
-    if (field.length > botsNeeded) {
-      field.shuffle(_rng);
-      field.removeRange(max(0, botsNeeded), field.length);
-    }
+    _dropSurplus(
+      field,
+      (_) => true,
+      keep: botsNeeded,
+      favoriteIds: favoriteIds,
+    );
     final used = <String>{humanName, for (final p in field) p.name};
     final selectedAmateurs = field.where((p) => recIds.contains(p.id)).length;
     final seatsToFill = max(0, botsNeeded - field.length);
@@ -293,16 +306,21 @@ class FieldBuilder {
   }
 
   /// Removes random members of [field] matching [inGroup] until at most [keep]
-  /// of them remain.
+  /// of them remain, taking [favoriteIds] only once no one else is left.
   void _dropSurplus(
     List<PlayerProfile> field,
     bool Function(PlayerProfile) inGroup, {
     required int keep,
+    required Set<String> favoriteIds,
   }) {
     final group = field.where(inGroup).toList();
     if (group.length <= max(0, keep)) return;
     group.shuffle(_rng);
-    final doomed = group.skip(max(0, keep)).toSet();
+    final ranked = [
+      ...group.where((p) => favoriteIds.contains(p.id)),
+      ...group.where((p) => !favoriteIds.contains(p.id)),
+    ];
+    final doomed = ranked.skip(max(0, keep)).toSet();
     field.removeWhere(doomed.contains);
   }
 
