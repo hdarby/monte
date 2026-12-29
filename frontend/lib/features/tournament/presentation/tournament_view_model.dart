@@ -120,6 +120,7 @@ class TournamentViewModel extends Notifier<TournamentUiState> {
     // A restored tournament never shows the shuffle-up-and-deal banner, so
     // only a fresh one holds the shot clock until [confirmReady] releases it.
     _controller.favoriteIds = args.favoriteIds;
+    _controller.pacingLog = ref.read(pacingLogProvider);
     if (isFresh) _controller.holdTurnClock();
 
     _subs.addAll([

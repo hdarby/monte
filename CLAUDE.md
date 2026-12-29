@@ -517,15 +517,28 @@ dart run tool/fidelity_sweep.dart [--hands=N --tables=N --seed=N --only=NAME --o
   can sit at hundreds of tables in one event — counting those inflated a
   template's "played" count into the hundreds after a single tournament.
   Only the personalities the owner actually picked get a career line.
-- **Background tournament simulation is capped at one round per human
-  hand, on purpose** — not a fully independent loop. An independent,
-  continuously-running loop (so the field kept moving in real time even
-  while the player was slow to act) caused catastrophic chip-conservation
-  failures under stress (a 120-runner field lost over 95% of its chips; a
-  smaller one crashed outright). One round per human hand is what keeps
-  background hands near the player's own pace and keeps the bust/rebalance
-  bookkeeping correct — don't decouple this again without a very good reason
-  and a stress test to back it up.
+- **Background tournament rounds are bounded by the human's hand count, never
+  free-running.** An independent loop once caused catastrophic
+  chip-conservation failures (a 120-runner field lost over 95% of its chips).
+  A round starts on each human hand, and another follows at once only while
+  the field's average is more than a hand behind the player.
+- **Large fields play background tables on worker isolates**
+  (`table_worker.dart`, from `parallelMinTables` tables up). A 10k round costs
+  ~16 s on one core and ~4.5 s on eight. Workers only compute: the controller
+  applies a result **only if its table still has the same seats and stacks**,
+  so a rebalance or chip race mid-batch can't create or destroy chips. Anything
+  a hand reads or writes must travel in `TableJob`/`TableResult`, and both
+  paths build brains with `buildSeatDecider`. `parallel_background_test` covers
+  pace and conservation. Never wait for a frame per table — it costs more than
+  the hand. The post-bust `_finishHeadless` uses the same workers.
+- **Pacing post-mortem.** Every round is logged (`PacingRound`, app support
+  `pacing_diagnostics.jsonl`); `PacingScreen` shows it when a tournament ends,
+  and `dart run tool/pacing_report.dart [--delete]` charts the same data.
+  Diagnostics are throwaway — delete once analysed.
+- **After a bust, a level holds the human's own average hands.** In minutes
+  mode each headless round moves the clock by their mean time per hand
+  (`_headlessClockStep`). `_finishHeadless` cancels the real-time ticker, which
+  would otherwise overwrite that clock with wall-clock time.
 - **`_humanHandActive`, not `_liveGame == null`, is "is a hand in
   progress."** `_liveGame` is only nulled once the human busts entirely;
   between ordinary hands it holds the *previous* hand's finished game.

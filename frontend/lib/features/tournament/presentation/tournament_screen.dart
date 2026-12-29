@@ -7,6 +7,7 @@ import 'package:monte/core/presentation/widgets/table_loading_view.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/table/presentation/table_screen.dart';
+import 'package:monte/features/tournament/presentation/pacing_screen.dart';
 import 'package:monte/features/tournament/domain/pre_tournament.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/features/tournament/presentation/favorites_controller.dart';
@@ -273,6 +274,18 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
   /// a review that does not exist.
   Future<void> _reviewThenLeave() async {
     final nav = Navigator.of(context);
+    // The pacing post-mortem first: how far to trust the rest of the field.
+    final rounds =
+        ref
+            .read(pacingLogProvider)
+            ?.roundsFor(ref.read(_vm.notifier).controller.tournamentId) ??
+        const [];
+    if (rounds.isNotEmpty) {
+      await nav.push(
+        MaterialPageRoute<void>(builder: (_) => PacingScreen(rounds: rounds)),
+      );
+      if (!mounted) return;
+    }
     try {
       final hands = await ref.read(evalHistoryStoreProvider).loadAll();
       // The sitting that just finished: the newest session id in the store.

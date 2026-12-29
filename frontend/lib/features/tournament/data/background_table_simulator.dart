@@ -1,69 +1,9 @@
 import 'dart:async';
+import 'dart:developer';
+import 'dart:io';
 import 'dart:isolate';
-import 'dart:math';
 
-import 'package:monte/core/domain/ai/player_profile.dart';
-import 'package:monte/core/domain/engine/actions.dart';
-import 'package:monte/core/domain/engine/deck.dart';
-import 'package:monte/core/domain/engine/game.dart';
-import 'package:monte/core/domain/engine/player.dart';
-
-/// Represents a single hand simulation result for a background table.
-class HandSimulationResult {
-  HandSimulationResult({
-    required this.tableId,
-    required this.busts,
-    required this.stacks,
-    required this.buttonIndex,
-    required this.seedUsed,
-  });
-
-  final int tableId;
-
-  /// Player id → starting stack for busted players
-  final Map<String, int> busts;
-
-  /// Updated chip stacks for all players at this table
-  final Map<String, int> stacks;
-
-  /// Next button position
-  final int buttonIndex;
-
-  /// The seed used (for debugging/verification)
-  final int seedUsed;
-}
-
-/// Input data for a background table simulation. This must be serializable
-/// across isolate boundaries.
-class TableSimulationJob {
-  TableSimulationJob({
-    required this.tableId,
-    required this.playerIds,
-    required this.stacks,
-    required this.currentButtonIndex,
-    required this.seed,
-    required this.handNumber,
-    required this.smallBlind,
-    required this.bigBlind,
-    required this.ante,
-    required this.chipUnit,
-    required this.profiles, // profile id -> profile data
-    required this.level,
-  });
-
-  final int tableId;
-  final List<String> playerIds;
-  final Map<String, int> stacks;
-  final int currentButtonIndex;
-  final int seed;
-  final int handNumber;
-  final int smallBlind;
-  final int bigBlind;
-  final int ante;
-  final int chipUnit;
-  final Map<String, PlayerProfile> profiles;
-  final int level;
-}
+import 'package:monte/features/tournament/data/table_worker.dart';
 
 /// Manages a pool of isolates for parallel background table simulation.
 ///
@@ -72,12 +12,25 @@ class TableSimulationJob {
 /// - Simulation paces itself based on the player's table speed
 /// - Supports pause/resume (especially for hand-for-hand)
 class BackgroundTableSimulator {
-  BackgroundTableSimulator({this._poolSize = 4});
+  BackgroundTableSimulator({int? poolSize})
+    : _poolSize = poolSize ?? _defaultPoolSize();
 
   final int _poolSize;
-  final List<SendPort> _sendPorts = [];
-  final List<ReceivePort> _receivePorts = [];
+  final List<_Worker> _workers = [];
   bool _initialized = false;
+  bool _disposed = false;
+
+  /// Leaves two cores for the UI and the human's own table.
+  static int _defaultPoolSize() {
+    try {
+      return (Platform.numberOfProcessors - 2).clamp(1, 8);
+    } catch (_) {
+      return 1; // no dart:io (web)
+    }
+  }
+
+  /// How many workers are running; zero means hands must be played in-thread.
+  int get workerCount => _workers.length;
 
   /// User-initiated pause (via UI button)
   bool _userPaused = false;
@@ -110,16 +63,20 @@ class BackgroundTableSimulator {
   /// Initialize the isolate pool
   Future<void> initialize() async {
     if (_initialized) return;
-
-    for (var i = 0; i < _poolSize; i++) {
-      final receivePort = ReceivePort();
-      await Isolate.spawn(_isolateEntryPoint, receivePort.sendPort);
-      final sendPort = await receivePort.first as SendPort;
-      _sendPorts.add(sendPort);
-      _receivePorts.add(receivePort);
-    }
-
     _initialized = true;
+    try {
+      for (var i = 0; i < _poolSize; i++) {
+        final worker = await _Worker.spawn();
+        if (_disposed) {
+          worker.close();
+          return;
+        }
+        _workers.add(worker);
+      }
+    } catch (e) {
+      // No isolates on this platform: tables are played in-thread instead.
+      log('background workers unavailable: $e');
+    }
   }
 
   /// User-initiated pause via UI button
@@ -214,140 +171,99 @@ class BackgroundTableSimulator {
   /// Get the current average hand duration estimate (milliseconds)
   double get averageHandDurationMs => _averageHandDurationMs;
 
-  /// Simulate a batch of hands from different tables in parallel
-  Future<List<HandSimulationResult>> simulateBatch(
-    List<TableSimulationJob> jobs,
-  ) async {
-    if (!_initialized) {
-      throw StateError(
-        'BackgroundTableSimulator not initialized. Call initialize() first.',
-      );
+  /// Plays [jobs] across the workers. Results come back in no particular
+  /// order. Returns null if the workers are unavailable or died, in which case
+  /// nothing was applied and the caller can play the hands itself.
+  Future<List<TableResult>?> play(List<TableJob> jobs) async {
+    if (_workers.isEmpty) return null;
+    // By table id, so a table tends to stay with the worker that has already
+    // built its seats' brains.
+    final chunks = [for (var i = 0; i < _workers.length; i++) <TableJob>[]];
+    for (final job in jobs) {
+      chunks[job.tableId % _workers.length].add(job);
     }
-
-    if (jobs.isEmpty) return [];
-
-    // Distribute jobs round-robin across isolates
-    final futures = <Future<HandSimulationResult>>[];
-    for (var i = 0; i < jobs.length; i++) {
-      final isolateIndex = i % _poolSize;
-      final receivePort = ReceivePort();
-
-      _sendPorts[isolateIndex].send((jobs[i], receivePort.sendPort));
-      futures.add(
-        receivePort.first.then((dynamic result) {
-          if (result is String) {
-            // Error message
-            throw Exception('Isolate error: $result');
-          }
-          return result as HandSimulationResult;
-        }),
-      );
-    }
-
-    return Future.wait(futures);
+    final replies = await Future.wait([
+      for (var i = 0; i < _workers.length; i++)
+        if (chunks[i].isNotEmpty) _workers[i].play(chunks[i]),
+    ]);
+    if (replies.any((r) => r == null)) return null;
+    return [for (final r in replies) ...r!];
   }
 
   /// Cleanup isolates
   void dispose() {
-    for (final port in _receivePorts) {
-      port.close();
+    _disposed = true;
+    for (final w in _workers) {
+      w.close();
     }
-    _sendPorts.clear();
-    _receivePorts.clear();
-    _initialized = false;
+    _workers.clear();
   }
 
   /// Static entry point for isolate
-  static void _isolateEntryPoint(SendPort parentSendPort) {
-    final receivePort = ReceivePort();
-    parentSendPort.send(receivePort.sendPort);
-
-    receivePort.listen((dynamic message) {
-      if (message is! List || message.length != 2) return;
-
-      final job = message[0] as TableSimulationJob;
-      final responsePort = message[1] as SendPort;
-
-      try {
-        final result = _playHandInIsolate(job);
-        responsePort.send(result);
-      } catch (e) {
-        responsePort.send('Error: $e');
-      }
+  static void _isolateEntryPoint(SendPort parent) {
+    final inbox = ReceivePort();
+    parent.send(inbox.sendPort);
+    final runner = TableHandRunner();
+    inbox.listen((dynamic message) {
+      final jobs = (message as List).cast<TableJob>();
+      parent.send([for (final job in jobs) _attempt(runner, job)]);
     });
   }
 
-  /// Simulate a single hand in an isolate. Pure function with no side effects.
-  static HandSimulationResult _playHandInIsolate(TableSimulationJob job) {
-    // Create engine players from the job data
-    final enginePlayers = <Player>[];
-    for (final playerId in job.playerIds) {
-      enginePlayers.add(
-        Player(id: playerId, name: playerId, stack: job.stacks[playerId] ?? 0),
-      );
+  static TableResult _attempt(TableHandRunner runner, TableJob job) {
+    try {
+      return runner.play(job);
+    } catch (e, stack) {
+      return TableResult(job: job, error: '$e\n$stack');
     }
+  }
+}
 
-    // Create and play the game
-    final game = PokerGame(
-      players: enginePlayers,
-      smallBlind: job.smallBlind,
-      bigBlind: job.bigBlind,
-      ante: job.ante,
-      chipUnit: job.chipUnit,
-      deck: Deck(random: Random(job.seed)),
-    )..buttonIndex = job.currentButtonIndex;
+/// The main isolate's end of one worker. One request is in flight at a time.
+class _Worker {
+  _Worker._(this._isolate, this._port);
 
-    game.startHand();
+  final Isolate _isolate;
+  final ReceivePort _port;
+  late final SendPort _send;
+  Completer<List<TableResult>?>? _pending;
 
-    if (!game.isHandOver) {
-      // Play through the hand using simple heuristic decisions
-      while (!game.isHandOver) {
-        final cur = game.currentPlayer;
-        if (cur == null) break;
-
-        // For background tables, use a lightweight decision policy
-        // This is a placeholder - in the real implementation, you'd use
-        // the appropriate policy from the profile
-        final action = _makeSimpleDecision(game, cur);
-        game.applyAction(action);
-      }
-    }
-
-    // Collect results
-    final stacks = <String, int>{};
-    final busts = <String, int>{};
-    final preBustStacks = <String, int>{};
-
-    for (final p in enginePlayers) {
-      stacks[p.id] = p.stack;
-      if (p.stack == 0 && job.stacks[p.id]! > 0) {
-        preBustStacks[p.id] = job.stacks[p.id]!;
-        busts[p.id] = preBustStacks[p.id]!;
-      }
-    }
-
-    return HandSimulationResult(
-      tableId: job.tableId,
-      busts: busts,
-      stacks: stacks,
-      buttonIndex: game.buttonIndex,
-      seedUsed: job.seed,
+  static Future<_Worker> spawn() async {
+    final port = ReceivePort();
+    // A null message is the isolate's exit notice.
+    final isolate = await Isolate.spawn(
+      BackgroundTableSimulator._isolateEntryPoint,
+      port.sendPort,
+      onExit: port.sendPort,
     );
+    final worker = _Worker._(isolate, port);
+    final ready = Completer<SendPort>();
+    port.listen((dynamic message) {
+      if (message is SendPort) {
+        ready.complete(message);
+      } else {
+        worker._complete((message as List?)?.cast<TableResult>());
+      }
+    });
+    worker._send = await ready.future;
+    return worker;
   }
 
-  /// Simple lightweight decision for background table players
-  static GameAction _makeSimpleDecision(PokerGame game, Player player) {
-    final toCall = game.callAmount(player);
+  Future<List<TableResult>?> play(List<TableJob> jobs) {
+    final pending = _pending = Completer<List<TableResult>?>();
+    _send.send(jobs);
+    return pending.future;
+  }
 
-    if (toCall == 0) {
-      return const GameAction.check();
-    }
+  void _complete(List<TableResult>? results) {
+    final pending = _pending;
+    _pending = null;
+    pending?.complete(results);
+  }
 
-    // Simple heuristic: fold if we need to put in more than 10% of our stack
-    if (toCall > player.stack * 0.1) {
-      return const GameAction.fold();
-    }
-
-    return const GameAction.call();
+  void close() {
+    _complete(null);
+    _port.close();
+    _isolate.kill(priority: Isolate.immediate);
   }
 }

@@ -30,6 +30,7 @@ import 'package:monte/features/table/presentation/table_screen.dart';
 import 'package:monte/features/table/presentation/table_view_model.dart';
 import 'package:monte/features/table/presentation/widgets/bust_out_dialog.dart';
 import 'package:monte/features/eval_history/data/file_eval_history_store.dart';
+import 'package:monte/features/tournament/data/file_pacing_log.dart';
 import 'package:monte/features/tournament/data/tournament_result_store.dart';
 import 'package:monte/features/eval_history/presentation/auto_tune_job.dart';
 import 'package:monte/features/eval_history/presentation/eval_history_provider.dart';
@@ -69,6 +70,7 @@ Future<void> main() async {
       tournamentSaveStoreProvider.overrideWithValue(
         FileTournamentSaveStore(dir),
       ),
+      pacingLogProvider.overrideWithValue(FilePacingLog(dir)),
     ],
   );
   // Seed the human's name from the last session so the UI can address them by

@@ -144,6 +144,9 @@ class MentalTable implements MentalReads {
   @override
   MentalState? stateFor(String seatId) => _byId[seatId];
 
+  /// Sets a seat's state, for one computed elsewhere (a background worker).
+  void put(String seatId, MentalState state) => _byId[seatId] = state;
+
   /// Folds one finished hand into every tracked seat's state. [profileOf]
   /// returns null for a seat with no personality, which is then left alone.
   void observe(

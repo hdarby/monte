@@ -30,7 +30,8 @@ class ChronicleRecorder {
     required this.profileForSeat,
   });
 
-  final TournamentChronicle chronicle;
+  /// Null in a background worker, which only builds digests.
+  final TournamentChronicle? chronicle;
   final bool enabled;
 
   /// Whether a seat is the human, a pro, or an amateur.
@@ -57,7 +58,7 @@ class ChronicleRecorder {
       final prof = profileForSeat(p.id);
       if (prof != null && !prof.generated) personalities.add(p.id);
     }
-    chronicle.beginLevel(
+    chronicle!.beginLevel(
       chips,
       names,
       kinds,
@@ -85,7 +86,33 @@ class ChronicleRecorder {
     List<FiredTrigger> firedTriggers = const [],
   }) {
     if (!enabled) return null;
+    final built = digest(
+      game,
+      pre: pre,
+      tableId: tableId,
+      busted: busted,
+      levelIndex: levelIndex,
+      humanTable: humanTable,
+      notables: notables,
+      actions: actions,
+      firedTriggers: firedTriggers,
+    );
+    chronicle!.record(built, avgStack: averageStack);
+    return built.replay;
+  }
 
+  /// The factual record of a completed hand, without recording it anywhere.
+  HandDigest digest(
+    PokerGame game, {
+    required Map<String, int> pre,
+    required int tableId,
+    required Set<String> busted,
+    required int levelIndex,
+    bool humanTable = false,
+    List<String> notables = const [],
+    List<ActionRecord> actions = const [],
+    List<FiredTrigger> firedTriggers = const [],
+  }) {
     final showdown = _showdown(game, pre);
     final winners = [
       for (final r in game.results)
@@ -107,31 +134,27 @@ class ChronicleRecorder {
     final preflop = _humanPreflopFacts(game, actions);
     final story = _story(game, actions);
 
-    chronicle.record(
-      HandDigest(
-        levelIndex: levelIndex,
-        tableId: tableId,
-        notables: notables,
-        pot: pot,
-        showdown: showdown,
-        winners: winners,
-        busted: busted.toList(),
-        humanTable: humanTable,
-        replay: replay,
-        vpipHuman: preflop.vpip,
-        rfiHuman: preflop.rfi,
-        stealChanceHuman: preflop.stealChance,
-        stealAttemptHuman: preflop.stealAttempt,
-        moves: [for (final t in firedTriggers) _move(story, t)],
-        participants: [
-          for (final p in game.players)
-            if (p.hole.isNotEmpty) p.id,
-        ],
-        feats: _feats(game, story, actions, showdown, winners),
-      ),
-      avgStack: averageStack,
+    return HandDigest(
+      levelIndex: levelIndex,
+      tableId: tableId,
+      notables: notables,
+      pot: pot,
+      showdown: showdown,
+      winners: winners,
+      busted: busted.toList(),
+      humanTable: humanTable,
+      replay: replay,
+      vpipHuman: preflop.vpip,
+      rfiHuman: preflop.rfi,
+      stealChanceHuman: preflop.stealChance,
+      stealAttemptHuman: preflop.stealAttempt,
+      moves: [for (final t in firedTriggers) _move(story, t)],
+      participants: [
+        for (final p in game.players)
+          if (p.hole.isNotEmpty) p.id,
+      ],
+      feats: _feats(game, story, actions, showdown, winners),
     );
-    return replay;
   }
 
   SpotStory _story(PokerGame game, List<ActionRecord> actions) {

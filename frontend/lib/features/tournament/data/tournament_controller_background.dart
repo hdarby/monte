@@ -13,15 +13,14 @@ extension TournamentControllerBackground on TournamentController {
   /// (together, worst-first, on the bubble so finish places are fair), then
   /// rebalance and advance the level clock.
   void step() {
-    final handForHand = seatManager.shouldGoHandForHand(state, tableSize);
-    state.status = handForHand
-        ? TournamentStatus.handForHand
-        : TournamentStatus.running;
-
+    final handForHand = _beginRound();
     final roundBusts = <String, int>{}; // id -> chips at start of hand
     for (final table in List.of(state.tables)) {
       if (table.size < 2) continue;
+      _stats.play.start();
       final busts = _playHand(table);
+      _stats.play.stop();
+      _stats.applied++;
       if (handForHand) {
         roundBusts.addAll(busts);
       } else {
@@ -33,6 +32,50 @@ extension TournamentControllerBackground on TournamentController {
         }
       }
     }
+    _endRound(handForHand, roundBusts);
+  }
+
+  /// [step] with the hands played on the worker isolates. Returns false, having
+  /// done nothing further, if the workers died.
+  Future<bool> _stepInParallel() async {
+    final handForHand = _beginRound();
+    final roundBusts = <String, int>{};
+    final ids = [
+      for (final t in state.tables)
+        if (t.size >= 2) t.id,
+    ];
+    final batchSize = _bgSimulator.workerCount * 16;
+    for (var start = 0; start < ids.length; start += batchSize) {
+      final byId = {for (final t in state.tables) t.id: t};
+      final field = TournamentController.fieldViewOf(state);
+      _stats.play.start();
+      final results = await _bgSimulator.play([
+        for (final id in ids.skip(start).take(batchSize))
+          if ((byId[id]?.size ?? 0) >= 2) _jobFor(byId[id]!, field),
+      ]);
+      _stats.play.stop();
+      if (_tourCtrl.isClosed) return true;
+      if (results == null) {
+        // Keep what earlier batches busted; the next round runs in-thread.
+        _recordBusts(roundBusts, removeFromTables: false);
+        return false;
+      }
+      _applyResults(results, bustsTogether: handForHand ? roundBusts : null);
+      if (!handForHand && _maybeFinish()) return true;
+    }
+    _endRound(handForHand, roundBusts);
+    return true;
+  }
+
+  bool _beginRound() {
+    final handForHand = seatManager.shouldGoHandForHand(state, tableSize);
+    state.status = handForHand
+        ? TournamentStatus.handForHand
+        : TournamentStatus.running;
+    return handForHand;
+  }
+
+  void _endRound(bool handForHand, Map<String, int> roundBusts) {
     if (handForHand) {
       _recordBusts(roundBusts, removeFromTables: false);
       if (_maybeFinish()) {
@@ -40,7 +83,6 @@ extension TournamentControllerBackground on TournamentController {
         return;
       }
     }
-
     _noteTableBreak(
       seatManager.rebalance(state, tableSize, protect: _protectedTables()),
     );
@@ -291,26 +333,18 @@ extension TournamentControllerBackground on TournamentController {
             )
             .playerIds
             .contains(id);
-    final base = deciderForProfile(
+    return buildSeatDecider(
       profile,
       random: Random(seed * 1000 + seatIndex),
+      icmRandom: Random(seed * 977 + seatIndex),
+      icmAware: _icmAware,
+      context: (g, p) => TournamentController.contextOf(state, p.stack, p.id),
       reads: reads,
       triggers: _triggerLog,
       mental: _mental,
-      tableCountProvider: () => state.tables.length,
-      equityTableCountProvider: () => atHumanTable ? 1 : state.tables.length,
+      tableCount: () => state.tables.length,
+      equityTableCount: () => atHumanTable ? 1 : state.tables.length,
     );
-    final disciplined = !isAmateurProfile(profile);
-    return _icmAware
-        ? IcmAdjustedDecider(
-            base,
-            (g, p) => TournamentController.contextOf(state, p.stack, p.id),
-            profile: profile,
-            triggers: _triggerLog,
-            icmDiscipline: disciplined,
-            random: Random(seed * 977 + seatIndex),
-          )
-        : base;
   }
 
   /// Seats a just-reactivated player at the table with room, opening a fresh
@@ -410,7 +444,7 @@ extension TournamentControllerBackground on TournamentController {
       case LevelClockMode.hands:
         state.handsThisLevel++;
       case LevelClockMode.minutes:
-        state.clockElapsed += const Duration(minutes: 2);
+        state.clockElapsed += _headlessClockStep;
     }
     if (state.maybeAdvanceLevel()) {
       _pickFeatureTable();
@@ -626,49 +660,39 @@ extension TournamentControllerBackground on TournamentController {
     final total = tables.length;
     if (total == 0) return false; // No background tables to simulate
 
-    final yieldEveryTable = _yieldToFrame != null;
+    if (_canPlayInParallel(tables)) {
+      return _simulateInParallel([for (final t in tables) t.id]);
+    }
 
-    // Fast path: no pacing, just simulate. Hand-for-hand is enforced at the
-    // tournament level (we don't advance rounds until all tables done). Pause
-    // (recap dialog on screen, or the user's manual pause button) is checked
-    // between tables, never mid-hand — a table always finishes whatever hand
-    // it's on before the loop honours a pause.
+    final live = _yieldToFrame != null;
+    // Waiting for a frame costs up to 16ms, more than a hand itself, so it is
+    // only done when enough work has piled up to make the UI notice.
+    final sinceYield = Stopwatch()..start();
+
+    // Pause (recap dialog on screen, or the user's manual pause button) is
+    // checked between tables, never mid-hand — a table always finishes
+    // whatever hand it's on before the loop honours a pause.
     for (var i = 0; i < tables.length; i++) {
       await _waitWhilePaused();
       if (_tableCtrl.isClosed) return true;
 
-      // Re-check size here, not just at the round-start snapshot above: a
-      // rebalance can empty a table's seats (via a yield inside
-      // _waitWhilePaused, or between this table's turn and an earlier one's
-      // in the same round) after it was captured but before its turn comes
-      // up — feeding an emptied table to _playHand divides by its (now zero)
-      // player count and crashes.
-      if (tables[i].playerIds.length < 2) continue;
+      // Re-check here, not just at the round-start snapshot above: a rebalance
+      // can empty a table, or move the human to it, after it was captured.
+      if (tables[i].playerIds.length < 2 || tables[i].id == _humanTableId) {
+        continue;
+      }
 
       final tableId = tables[i].id;
-      final playedSoFar = _bgTableHands[tableId] ?? 0;
-      // Keep this table within about 10% of the human's own hand count (see
-      // `_bgTableHands`) — a table that has pulled too far ahead sits this
-      // round out rather than playing another hand. Playing more than one
-      // hand per round isn't an option (see the one-round-per-human-hand
-      // note on `_endHumanHand` — that bound is load-bearing for chip
-      // conservation), so sitting out is the only lever available to slow a
-      // table down relative to the player's own pace. Not applied before the
-      // human has played a hand to compare against.
-      final tooFarAhead =
-          _humanHandsPlayed > 0 &&
-          playedSoFar >= (_humanHandsPlayed * 1.1).ceil();
+      final tooFarAhead = _tooFarAhead(tableId);
       if (!tooFarAhead) {
-        // Use fast heuristics for all background tables - maximum speed
-        _recordBusts(
-          _playHand(tables[i], isBackground: true),
-          removeFromTables: false,
-        );
-        _bgTableHands[tableId] = playedSoFar + 1;
+        _stats.play.start();
+        final busts = _playHand(tables[i], isBackground: true);
+        _stats.play.stop();
+        _stats.applied++;
+        _recordBusts(busts, removeFromTables: false);
+        _bgTableHands[tableId] = (_bgTableHands[tableId] ?? 0) + 1;
         // Reconcile after every table's hand, not just at round end — a poll
-        // landing mid-round (e.g. a test reading `state` between tables)
-        // could otherwise observe a still-drifted total for the length of
-        // the round.
+        // landing mid-round could otherwise observe a still-drifted total.
         _reconcileChipDrift();
 
         if (_maybeFinish()) {
@@ -678,25 +702,19 @@ extension TournamentControllerBackground on TournamentController {
         }
       }
 
-      // Yield to UI periodically so app stays responsive
-      if (yieldEveryTable ||
-          i % TournamentController._simYieldEvery == 0 ||
-          i == tables.length - 1) {
+      final yieldNow = live
+          ? sinceYield.elapsedMilliseconds >= 12
+          : i % TournamentController._simYieldEvery == 0;
+      if (yieldNow || i == tables.length - 1) {
         _emitSim(i + 1, total);
         await (_yieldToFrame?.call() ?? Future<void>.delayed(Duration.zero));
         if (_tableCtrl.isClosed) return true;
+        sinceYield.reset();
       }
-      // Left to themselves, background tables resolve a whole hand in
-      // milliseconds — no human is thinking about their action, no
-      // DecisionClock is ticking. Pace each background hand against the
-      // player's own measured hand duration (`_avgHumanHandMs`), split
-      // evenly across this round's tables so the whole round still lands in
-      // roughly one human-hand's worth of real time — unless this table has
-      // fallen more than 10% behind the human's own pace, in which case it
-      // skips the pacing delay entirely to catch back up. Live play only;
-      // headless/batch runs (`runToCompletion`, tests) still go at full
-      // speed, since there is no real-time frame to pace against anyway.
-      if (yieldEveryTable && !tooFarAhead) {
+      // Pace a small round against the player's own measured hand duration, so
+      // the field doesn't visibly race ahead of them — unless this table has
+      // fallen behind. Live play only.
+      if (live && !tooFarAhead) {
         final tooFarBehind =
             _humanHandsPlayed > 0 &&
             (_bgTableHands[tableId] ?? 0) <= (_humanHandsPlayed * 0.9).floor();
@@ -712,15 +730,237 @@ extension TournamentControllerBackground on TournamentController {
     return false;
   }
 
+  /// Keeps a table within about 10% of the human's own hand count (see
+  /// `_bgTableHands`): one that has pulled further ahead sits a round out.
+  bool _tooFarAhead(int tableId) =>
+      _humanHandsPlayed > 0 &&
+      (_bgTableHands[tableId] ?? 0) >= (_humanHandsPlayed * 1.1).ceil();
+
+  /// Whether the background field is, on average, more than a hand behind the
+  /// player — which calls for another round straight away.
+  bool get _fieldIsBehind {
+    final human = _humanTableId;
+    var tables = 0, hands = 0;
+    for (final t in state.tables) {
+      if (t.id == human || t.size < 2) continue;
+      tables++;
+      hands += _bgTableHands[t.id] ?? 0;
+    }
+    return tables > 0 && hands < tables * (_humanHandsPlayed - 1);
+  }
+
+  /// Workers can only rebuild a seat from its profile, so a field with any
+  /// hand-supplied decider is played in-thread.
+  bool _canPlayInParallel(List<TournamentTable> tables) =>
+      _bgSimulator.workerCount > 0 &&
+      tables.length >= parallelMinTables &&
+      tables.every((t) => t.playerIds.every(_profileBySeat.containsKey));
+
+  /// One round, spread across the workers in batches. A batch is built from the
+  /// state as it stands, and each result is applied only if its table is still
+  /// exactly as it was sent — the human's hand, a rebalance or a chip race can
+  /// all move on while the workers are busy, and a stale result would create or
+  /// destroy chips.
+  Future<bool> _simulateInParallel(List<int> tableIds) async {
+    final total = tableIds.length;
+    final batchSize = _bgSimulator.workerCount * 16;
+    for (var start = 0; start < total; start += batchSize) {
+      await _waitWhilePaused();
+      if (_tableCtrl.isClosed) return true;
+      // The human just busted: the finishing loop takes the field from here.
+      if (_resolvingHeadless) return false;
+
+      final human = _humanTableId;
+      final byId = {for (final t in state.tables) t.id: t};
+      final field = TournamentController.fieldViewOf(state);
+      final jobs = [
+        for (final id in tableIds.skip(start).take(batchSize))
+          if (id != human && (byId[id]?.size ?? 0) >= 2 && !_tooFarAhead(id))
+            _jobFor(byId[id]!, field),
+      ];
+      if (jobs.isNotEmpty) {
+        _stats.play.start();
+        final results = await _bgSimulator.play(jobs);
+        _stats.play.stop();
+        if (_tableCtrl.isClosed) return true;
+        // Workers died: nothing from this batch was applied.
+        if (results == null) return false;
+        _applyResults(results);
+        if (_maybeFinish()) {
+          _emitSim(total, total);
+          _publishTournament();
+          return true;
+        }
+      }
+      _emitSim(min(start + batchSize, total), total);
+    }
+    _emitSim(total, total);
+    return false;
+  }
+
+  TableJob _jobFor(TournamentTable table, FieldView field) {
+    _handCounter++;
+    final level = state.currentLevel;
+    final seatIds = table.playerIds;
+    return TableJob(
+      tableId: table.id,
+      seats: [for (final id in seatIds) _seatJob(id, seatIds)],
+      button: _button[table.id] ?? 0,
+      handNumber: _handCounter,
+      tournamentSeed: seed,
+      smallBlind: level.smallBlind,
+      bigBlind: level.bigBlind,
+      ante: level.ante,
+      chipUnit: _chipUnitFor(level),
+      gameType: _scheduleFor(table.id).current,
+      field: field,
+      tableCount: state.tables.length,
+      icmAware: _icmAware,
+      chronicle: _chronicling,
+      levelIndex: state.levelIndex,
+      averageStack: state.averageStack,
+      notables: [
+        for (final id in seatIds)
+          if (_profileBySeat[id]?.generated == false) _profileBySeat[id]!.name,
+      ],
+    );
+  }
+
+  SeatJob _seatJob(String id, List<String> tablemates) {
+    final reads = statsService?.readsFor(
+      (seat) => _identityBySeat[seat],
+      observerId: _identityBySeat[id],
+    );
+    return SeatJob(
+      id: id,
+      index: int.parse(id.substring(1)),
+      name: _enginePlayers[id]!.name,
+      stack: state.players[id]!.chips,
+      profile: _profileBySeat[id]!,
+      kind: _kindForSeat(id),
+      reentryAvailable: TournamentController.reentryAvailableTo(state, id),
+      mental: _mental.stateFor(id),
+      reads: reads == null
+          ? const {}
+          : {
+              for (final other in tablemates)
+                if (other != id) other: ?reads.forSeat(other),
+            },
+    );
+  }
+
+  /// Applies what the workers played. With [bustsTogether] (hand-for-hand) the
+  /// bustouts are added to it for the caller to record as one group.
+  void _applyResults(
+    List<TableResult> results, {
+    Map<String, int>? bustsTogether,
+  }) {
+    _stats.apply.start();
+    // Table order, not completion order, so bustouts place reproducibly.
+    results.sort((a, b) => a.job.handNumber.compareTo(b.job.handNumber));
+    final human = _humanTableId;
+    final byId = {for (final t in state.tables) t.id: t};
+    for (final r in results) {
+      final job = r.job;
+      final table = byId[job.tableId];
+      if (table == null || table.id == human || !_unchanged(table, job)) {
+        _stats.stale++;
+        continue;
+      }
+      if (r.error != null) {
+        // Never lose a table quietly: play it here, where a real fault throws.
+        developer.log(
+          'background worker failed at table ${table.id}: ${r.error}',
+        );
+        _stats.failed++;
+        final busts = _playHand(table);
+        if (bustsTogether != null) {
+          bustsTogether.addAll(busts);
+        } else {
+          _recordBusts(busts, removeFromTables: false);
+        }
+        _bgTableHands[table.id] = (_bgTableHands[table.id] ?? 0) + 1;
+        continue;
+      }
+      _updateNewToTableTracking(table);
+      _scheduleFor(table.id).recordHandDealt(r.dealt);
+      _button[table.id] = r.button;
+      final busts = <String, int>{};
+      for (final s in job.seats) {
+        final chips = r.stacks[s.id]!;
+        state.players[s.id]!.chips = chips;
+        if (chips == 0 && state.players[s.id]!.isActive) busts[s.id] = s.stack;
+      }
+      r.mental.forEach(_mental.put);
+      final digest = r.digest;
+      if (digest != null) {
+        chronicle.record(digest, avgStack: job.averageStack);
+      }
+      if (busts.isNotEmpty) table.playerIds.removeWhere(busts.containsKey);
+      if (bustsTogether != null) {
+        bustsTogether.addAll(busts);
+      } else {
+        _recordBusts(busts, removeFromTables: false);
+      }
+      _bgTableHands[table.id] = (_bgTableHands[table.id] ?? 0) + 1;
+      _parallelHandsApplied++;
+      _stats.applied++;
+    }
+    _reconcileChipDrift();
+    _stats.apply.stop();
+  }
+
+  bool _unchanged(TournamentTable table, TableJob job) {
+    if (table.playerIds.length != job.seats.length) return false;
+    for (var i = 0; i < job.seats.length; i++) {
+      final seat = job.seats[i];
+      if (table.playerIds[i] != seat.id ||
+          state.players[seat.id]!.chips != seat.stack) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Polls until nothing is asking background simulation to pause (recap
   /// dialog, hand-for-hand, the user's manual pause button, or an away-pause
   /// — see [_checkAwayPause], re-evaluated independently by
   /// [_startRealtimeTicker] every few seconds, so it clears itself the
   /// moment the player acts even while this is stuck waiting).
   Future<void> _waitWhilePaused() async {
+    if (!_bgSimulator.isPaused) return;
+    final stats = _stats..paused.start();
     while (_bgSimulator.isPaused && !_tableCtrl.isClosed) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    stats.paused.stop();
+  }
+
+  /// Writes the round that [_stats] has been timing to [pacingLog].
+  void _logRound(PacingMode mode) {
+    final stats = _stats;
+    pacingLog?.add(
+      PacingRound(
+        atMs: DateTime.now().millisecondsSinceEpoch,
+        tournamentId: tournamentId,
+        mode: mode,
+        level: state.currentLevel.level,
+        tables: state.tables.length,
+        playersLeft: state.playersRemaining,
+        workers: _bgSimulator.workerCount,
+        totalMs: stats.total.elapsedMilliseconds,
+        pausedMs: stats.paused.elapsedMilliseconds,
+        playMs: stats.play.elapsedMilliseconds,
+        applyMs: stats.apply.elapsedMilliseconds,
+        applied: stats.applied,
+        stale: stats.stale,
+        failed: stats.failed,
+        skipped: _roundsSkipped,
+        humanHands: _humanHandsPlayed,
+        backgroundHands: averageBackgroundHands,
+      ),
+    );
+    _roundsSkipped = 0;
   }
 
   void _emitSim(int done, int total) {
@@ -808,9 +1048,18 @@ extension TournamentControllerBackground on TournamentController {
   /// it should not actually fire for any real tournament.
   Future<void> _finishHeadless() async {
     _liveGame = null;
+    // From here the rounds move the level clock. Left running, the real-time
+    // ticker would overwrite it with wall-clock time.
+    _realtimeTicker?.cancel();
     if (!_tableCtrl.isClosed) _tableCtrl.add(TableSnapshot.empty);
     _resolvingHeadless = true;
     _publishTournament(); // shows the banner immediately, before the loop
+    // A background round may still be out with the workers; let it land first,
+    // since only one can be in flight.
+    while (_bgSimRunning) {
+      await _bgSimFuture;
+      if (_tourCtrl.isClosed) return;
+    }
     const handBudget = 4000000;
     // Refresh the chip-leaders sort only on a round that actually busted
     // someone — a round where nobody at any table busted can't have changed
@@ -821,7 +1070,15 @@ extension TournamentControllerBackground on TournamentController {
     var playersBefore = state.playersRemaining;
     while (state.status != TournamentStatus.finished &&
         _handCounter < handBudget) {
-      step();
+      _stats = _RoundStats();
+      final parallel = _canPlayInParallel(state.tables);
+      var mode = parallel ? PacingMode.finishParallel : PacingMode.finishSerial;
+      if (!parallel || !await _stepInParallel()) {
+        if (parallel) mode = PacingMode.finishSerial;
+        step();
+      }
+      if (_tourCtrl.isClosed) return;
+      _logRound(mode);
       final bustsThisRound = playersBefore != state.playersRemaining;
       playersBefore = state.playersRemaining;
       _publishTournament(refreshChipLeaders: bustsThisRound);

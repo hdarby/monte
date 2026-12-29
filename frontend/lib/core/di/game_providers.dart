@@ -9,6 +9,7 @@ import 'package:monte/features/reads/data/player_stats_store.dart';
 import 'package:monte/features/table/data/local_game_repository.dart';
 import 'package:monte/features/table/domain/game_repository.dart';
 import 'package:monte/features/tournament/data/tournament_save_store.dart';
+import 'package:monte/features/tournament/domain/pacing_log.dart';
 
 /// The persistent per-opponent reads model, or null (no accumulation) in tests
 /// and headless runs. `main` overrides it with a file-backed, loaded service.
@@ -21,6 +22,9 @@ final opponentStatsServiceProvider = Provider<OpponentStatsService?>(
 final tournamentSaveStoreProvider = Provider<TournamentSaveStore>(
   (ref) => const NoopTournamentSaveStore(),
 );
+
+/// Pacing diagnostics; `main` binds the file log, tests record nothing.
+final pacingLogProvider = Provider<PacingLog?>((ref) => null);
 
 /// The human player's chosen display name. `main` seeds it with the value
 /// persisted from the last session; changing it (a different player) is the

@@ -14,6 +14,7 @@ extension TournamentControllerLive on TournamentController {
     _loadWinDecorations();
     await _bgSimulator.initialize();
     _levelStartedAt = DateTime.now();
+    _startLevelIndex = state.levelIndex;
     _pickFeatureTable();
     _recorder.beginLevel(
       state.activePlayers,
@@ -535,6 +536,13 @@ extension TournamentControllerLive on TournamentController {
     // the *player's own* hand count in hands-mode, or real elapsed time in
     // minutes-mode — never by how many background tables have finished.
     _tickLevelRealtime(countHand: true);
+    if (state.structure.clockMode == LevelClockMode.minutes) {
+      var played = state.clockElapsed;
+      for (var i = _startLevelIndex; i < state.levelIndex; i++) {
+        played += Duration(minutes: state.structure.durationOf(i));
+      }
+      _humanClockPlayed = played;
+    }
     _publishTournament();
 
     // Start background table simulation without waiting — player table
@@ -543,57 +551,17 @@ extension TournamentControllerLive on TournamentController {
     // mutate `state.tables`/`state.players` concurrently — it simply catches
     // up on the next hand once the in-flight round finishes.
     //
-    // Deliberately bounded to exactly one round per human hand — an earlier
-    // version of this ran background simulation on a fully independent,
-    // continuously-looping timer (so the field would keep moving even while
-    // the player was slow to act) but that let background rounds run
-    // effectively unbounded relative to the player's own pace, and a large
-    // field's rebalance/bust bookkeeping did not hold up under that many
-    // back-to-back rounds — chip conservation failed catastrophically (a
-    // 120-runner field lost over 95% of its chips in testing). Tying it back
-    // to one round per human hand is what keeps background hands playing at
-    // a pace near the player's own table: it can never get more than one
-    // hand ahead. The tradeoff is that a player who steps away mid-hand
-    // doesn't get extra background progress in the meantime — handled
-    // instead by the lightweight real-time-only timer below, which only
-    // ticks the level clock and the away-pause, never touches `state.tables`.
-    if (!_bgSimRunning) {
-      _bgSimRunning = true;
-      _bgSimFuture = _simulateBackgroundTables(humanTableId);
-      _bgSimFuture!.then((finished) {
-        _bgSimRunning = false;
-        if (finished || _tableCtrl.isClosed) return;
-        // Every round can introduce drift, not just the rounds that happen to
-        // also rebalance — reconciling only on a rebalance/finish left a gap
-        // where a `check('during')`-style read could observe a still-off
-        // total in between. Reconcile after every round instead.
-        _reconcileChipDrift();
-        // Rebalance now that this round's busts are known. Guarded on
-        // `_humanHandActive` (no hand in progress at all) rather than
-        // `!_awaitingHuman`, since the latter is also false while bots are
-        // still acting mid-hand — letting a rebalance run then was a real
-        // source of chip drift. `_liveGame == null` was tried first and was
-        // wrong in the other direction: it's only ever null once the human
-        // has busted, so it silently blocked rebalancing (and therefore
-        // table breaking) for the rest of the tournament after hand one.
-        //
-        // In a large field this round can take longer than the human's own
-        // hand, so `_humanHandActive` is frequently already true again by the
-        // time it finishes — deferred to `_rebalancePending` rather than
-        // dropped; `_beginHumanHand` applies it at the next safe point
-        // (before the next hand starts) instead of it just never happening.
-        if (state.status == TournamentStatus.finished) return;
-        if (_humanHandActive) {
-          _rebalancePending = true;
-          return;
-        }
-        _noteTableBreak(
-          seatManager.rebalance(state, tableSize, protect: _protectedTables()),
-        );
-        _dropFeatureTableIfBroken();
-        _reconcileChipDrift();
-        _publishTournament();
-      });
+    // At most one round is ever in flight: two would mutate
+    // `state.tables`/`state.players` concurrently.
+    //
+    // Rounds are bounded by the player's own hand count, never free-running — an
+    // earlier version looped on a timer and lost most of the field's chips. A
+    // new round starts on each human hand, and another follows straight away
+    // only while the field is still behind the player.
+    if (_bgSimRunning) {
+      _roundsSkipped++;
+    } else {
+      _startBackgroundRound(humanTableId);
     }
 
     // Let the player see the showdown before the next hand deals in. This is
@@ -620,6 +588,63 @@ extension TournamentControllerLive on TournamentController {
     await _waitWhilePaused();
     if (_tableCtrl.isClosed) return;
     await _beginHumanHand();
+  }
+
+  void _startBackgroundRound(int humanTableId) {
+    _bgSimRunning = true;
+    final before = _handCounter;
+    _stats = _RoundStats();
+    final mode =
+        _canPlayInParallel([
+          for (final t in state.tables)
+            if (t.id != humanTableId && t.size >= 2) t,
+        ])
+        ? PacingMode.parallel
+        : PacingMode.serial;
+    _bgSimFuture = _simulateBackgroundTables(humanTableId);
+    _bgSimFuture!.then((finished) {
+      _bgSimRunning = false;
+      if (_tableCtrl.isClosed) return;
+      _logRound(mode);
+      // Once the human is out, the finishing loop owns the field.
+      if (finished || _resolvingHeadless) return;
+      // Every round can introduce drift, not just the rounds that happen to
+      // also rebalance — reconciling only on a rebalance/finish left a gap
+      // where a `check('during')`-style read could observe a still-off
+      // total in between. Reconcile after every round instead.
+      _reconcileChipDrift();
+      // Rebalance now that this round's busts are known. Guarded on
+      // `_humanHandActive` (no hand in progress at all) rather than
+      // `!_awaitingHuman`, since the latter is also false while bots are
+      // still acting mid-hand — letting a rebalance run then was a real
+      // source of chip drift. `_liveGame == null` was tried first and was
+      // wrong in the other direction: it's only ever null once the human
+      // has busted, so it silently blocked rebalancing (and therefore
+      // table breaking) for the rest of the tournament after hand one.
+      //
+      // In a large field this round can take longer than the human's own
+      // hand, so `_humanHandActive` is frequently already true again by the
+      // time it finishes — deferred to `_rebalancePending` rather than
+      // dropped; `_beginHumanHand` applies it at the next safe point
+      // (before the next hand starts) instead of it just never happening.
+      if (state.status == TournamentStatus.finished) return;
+      if (_humanHandActive) {
+        _rebalancePending = true;
+      } else {
+        _noteTableBreak(
+          seatManager.rebalance(state, tableSize, protect: _protectedTables()),
+        );
+        _dropFeatureTableIfBroken();
+        _reconcileChipDrift();
+        _publishTournament();
+      }
+      // Catch up on rounds that hands were dealt faster than. A round that
+      // played nothing ends the chain, so it can't spin.
+      final next = _humanTableId;
+      if (next != null && _handCounter > before && _fieldIsBehind) {
+        _startBackgroundRound(next);
+      }
+    });
   }
 
   /// Starts the lightweight real-time timer (from [startLive]): ticks the

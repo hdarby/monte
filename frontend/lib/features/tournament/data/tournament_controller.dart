@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math';
 
 import 'package:monte/core/util/format.dart';
 import 'package:monte/features/tournament/data/background_table_simulator.dart';
+import 'package:monte/features/tournament/data/seat_brain.dart';
+import 'package:monte/features/tournament/data/table_worker.dart';
 import 'package:monte/core/domain/ai/decider_factory.dart';
 import 'package:monte/core/domain/ai/icm_adjusted_decider.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
@@ -33,6 +36,7 @@ import 'package:monte/features/table/data/table_snapshot_projection.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/tournament/domain/chip_set.dart';
 import 'package:monte/features/tournament/domain/icm.dart';
+import 'package:monte/features/tournament/domain/pacing_log.dart';
 import 'package:monte/features/tournament/domain/payout_structure.dart';
 import 'package:monte/features/tournament/domain/seat_manager.dart';
 import 'package:monte/features/tournament/domain/pre_tournament.dart';
@@ -474,6 +478,69 @@ class TournamentController {
   /// Initialized when tournament starts.
   late final BackgroundTableSimulator _bgSimulator = BackgroundTableSimulator();
 
+  /// The level the sitting started on, and how much level clock had run when
+  /// the human finished their latest hand — with [humanHandsPlayed], their pace.
+  int _startLevelIndex = 0;
+  Duration _humanClockPlayed = Duration.zero;
+
+  /// Fewer hands than this is too small a sample to set a pace from.
+  static const int _paceSampleHands = 10;
+
+  /// How far the level clock moves for one round once the human is out, in
+  /// minutes mode: the time one of their own hands took on average, so a level
+  /// holds as many hands after the bust as it did while they were playing.
+  /// Before there is a sample, the structure's own hands per level; with no
+  /// human at all, a nominal two minutes.
+  Duration get _headlessClockStep {
+    if (humanId == null) return const Duration(minutes: 2);
+    if (_humanHandsPlayed >= _paceSampleHands &&
+        _humanClockPlayed > Duration.zero) {
+      // Rounded up, so a level never needs one hand more than the average.
+      return Duration(
+        microseconds: (_humanClockPlayed.inMicroseconds / _humanHandsPlayed)
+            .ceil(),
+      );
+    }
+    final level = state.structure.levelAt(state.levelIndex);
+    final minutes = state.structure.durationOf(state.levelIndex);
+    return Duration(
+      microseconds:
+          (minutes *
+                  Duration.microsecondsPerMinute /
+                  (level.durationHands ?? 12))
+              .ceil(),
+    );
+  }
+
+  /// Where per-round pacing diagnostics go; null records nothing. Set by the
+  /// view model, like [favoriteIds].
+  PacingLog? pacingLog;
+
+  /// Counters for the round in progress, and the human hands that found one
+  /// already running.
+  _RoundStats _stats = _RoundStats();
+  int _roundsSkipped = 0;
+
+  /// Background rounds with at least this many tables are spread across the
+  /// worker isolates; smaller ones are cheap enough to play in-thread.
+  int parallelMinTables = 24;
+
+  /// Background hands played on a worker and applied, for tests and debugging.
+  int get parallelHandsApplied => _parallelHandsApplied;
+  int _parallelHandsApplied = 0;
+
+  /// Hands the human's own table has completed.
+  int get humanHandsPlayed => _humanHandsPlayed;
+
+  /// Mean hands played so far at the background tables still running.
+  double get averageBackgroundHands {
+    final counts = [
+      for (final t in state.tables)
+        if (t.id != _humanTableId && t.size >= 2) _bgTableHands[t.id] ?? 0,
+    ];
+    return counts.isEmpty ? 0 : counts.reduce((a, b) => a + b) / counts.length;
+  }
+
   /// Tracks background table simulation so player table doesn't wait for it.
   Future<bool>? _bgSimFuture;
 
@@ -841,52 +908,39 @@ class TournamentController {
         identityOfSeat,
         observerId: identityBySeat[id],
       );
-      final base = profile != null
-          ? deciderForProfile(
-              profile,
-              random: Random(seed * 1000 + i),
-              reads: reads,
-              triggers: triggerLog,
-              mental: mental,
-              // Read live, not captured here: the cutover to the search
-              // evaluator activates the moment the field consolidates to the
-              // true final table (`tableCount <= 1`), including through
-              // `_finishHeadless`'s resolve-to-completion loop, which reuses
-              // these same constructed deciders every hand.
-              tableCountProvider: () => state.tables.length,
-              // Separate lever: the opponents seated at the human's own live
-              // table always reason at full resolution, regardless of how
-              // big the rest of the field still is — only seats currently
-              // off at a background table get the field-size-scaled count.
-              equityTableCountProvider: () =>
-                  isAtHumanTable(id) ? 1 : state.tables.length,
-            )
-          : (deciderBuilder?.call(id, i) ??
-                buildDecider(
-                  BotType.heuristic,
-                  random: Random(seed * 1000 + i),
-                ));
-      // ICM discipline (short-stack push/fold + bubble/ladder folding caution)
-      // is a *skill*: only competent players (pros, or the default heuristic)
-      // get it. A recreational player keeps misplaying short stacks and the
-      // bubble, which is exactly where a pro should out-earn them.
-      //
-      // Survival-pressure size damping and the garbage-call trim are not that
-      // skill, though — every seat is wrapped so both apply universally
-      // (`IcmAdjustedDecider`'s `icmDiscipline` flag gates only the ICM-math
-      // pieces), which is what tempers amateur pot-bloat without erasing their
-      // looseness.
-      final disciplined = profile == null || !isAmateurProfile(profile);
-      deciders[id] = icmAware
-          ? IcmAdjustedDecider(
-              base,
-              (g, p) => contextOf(state, p.stack, p.id),
-              profile: profile,
-              triggers: triggerLog,
-              icmDiscipline: disciplined,
-              random: Random(seed * 977 + i),
-            )
-          : base;
+      TournamentContext context(PokerGame g, Player p) =>
+          contextOf(state, p.stack, p.id);
+      if (profile != null) {
+        deciders[id] = buildSeatDecider(
+          profile,
+          random: Random(seed * 1000 + i),
+          icmRandom: Random(seed * 977 + i),
+          icmAware: icmAware,
+          context: context,
+          reads: reads,
+          triggers: triggerLog,
+          mental: mental,
+          // Read live, not captured here: the cutover to the search evaluator
+          // activates the moment the field consolidates to the true final table
+          // (`tableCount <= 1`), including through `_finishHeadless`.
+          tableCount: () => state.tables.length,
+          // The opponents seated at the human's own table always reason at full
+          // resolution; only background seats get the field-size-scaled count.
+          equityTableCount: () => isAtHumanTable(id) ? 1 : state.tables.length,
+        );
+      } else {
+        final base =
+            deciderBuilder?.call(id, i) ??
+            buildDecider(BotType.heuristic, random: Random(seed * 1000 + i));
+        deciders[id] = icmAware
+            ? IcmAdjustedDecider(
+                base,
+                context,
+                triggers: triggerLog,
+                random: Random(seed * 977 + i),
+              )
+            : base;
+      }
     }
     final seatManager = SeatManager(Random(seed ^ 0x5f3759df));
     // A restored tournament already has its seating; drawing again would
@@ -931,62 +985,36 @@ class TournamentController {
     TournamentState state,
     int stack,
     String playerId,
-  ) {
-    final bb = state.currentLevel.bigBlind;
-    final remaining = state.playersRemaining;
-    // ICM only differs from chip-neutral where the exact recursion runs (final
-    // table); above that the model is chip-proportional and the bubble factor is
-    // ~1.0. Skipping it there avoids an O(field) scan on *every* bot decision —
-    // the cost that made a full 8,000-runner simulation intractable.
-    var bubbleFactor = 1.0;
-    if (remaining > 1 && remaining <= Icm.exactLimit) {
-      final actives = state.activePlayers.toList();
-      final stacks = [for (final a in actives) a.chips];
-      final idx = actives.indexWhere((a) => a.id == playerId);
-      if (idx >= 0) {
-        bubbleFactor = Icm.bubbleFactor(stacks, state.payoutTable, idx);
-      }
-    }
-    final stackInBb = bb > 0 ? stack / bb : 100.0;
-    final player = state.players[playerId];
-    return TournamentContext(
-      stackInBb: stackInBb,
-      bubbleFactor: bubbleFactor,
-      playersLeft: state.playersRemaining,
+  ) => fieldViewOf(state).contextFor(
+    playerId,
+    stack,
+    reentryAvailable: reentryAvailableTo(state, playerId),
+  );
+
+  /// The whole-field facts behind a decision. Remaining stacks are only
+  /// gathered once exact ICM applies, which avoids an O(field) scan on every
+  /// bot decision in a large field.
+  static FieldView fieldViewOf(TournamentState state) {
+    final left = state.playersRemaining;
+    final exact = left > 1 && left <= Icm.exactLimit;
+    return FieldView(
+      bigBlind: state.currentLevel.bigBlind,
+      playersLeft: left,
       paidPlaces: state.paidPlaces,
       inMoney: state.inMoney,
-      ladderPressure: _ladderPressure(state, stackInBb),
-      reentryAvailable:
-          player != null &&
-          state.structure.allowsRebuys &&
-          player.rebuysUsed < state.structure.maxRebuys &&
-          state.currentLevel.level <= state.structure.reentryLevelCutoff,
+      stacksById: exact
+          ? {for (final a in state.activePlayers) a.id: a.chips}
+          : const {},
+      payouts: exact ? state.payoutTable : const [],
     );
   }
 
-  /// A stack-scaled survival premium in [0,1] for laddering, computed cheaply
-  /// (no full-field ICM): it ramps up approaching the money bubble and as the
-  /// field shrinks toward the final table, and is muted for comfortable stacks.
-  static double _ladderPressure(TournamentState state, double stackInBb) {
-    final left = state.playersRemaining;
-    final paid = state.paidPlaces;
-    if (left <= 1 || paid <= 0) return 0;
-
-    var zone = 0.0;
-    if (!state.inMoney) {
-      // Pre-money: ramps to 1 right at the bubble (within a ~20% / ≥10 window).
-      final toMoney = (left - paid).toDouble();
-      final window = (paid * 0.2).clamp(10.0, 1e9);
-      zone = (1 - toMoney / window).clamp(0.0, 1.0);
-    } else {
-      // In the money: mild premium that grows as the final table nears (steep
-      // pay jumps at the end), from ~0 at 3 tables out to ~0.6 heads-up.
-      zone = (1 - (left - 1) / 26).clamp(0.0, 1.0) * 0.6;
-    }
-    if (zone <= 0) return 0;
-    // Short/medium stacks ladder; deep stacks (~40BB+) accumulate, not ladder.
-    final vulnerability = (1 - stackInBb / 40).clamp(0.0, 1.0);
-    return zone * vulnerability;
+  static bool reentryAvailableTo(TournamentState state, String playerId) {
+    final player = state.players[playerId];
+    return player != null &&
+        state.structure.allowsRebuys &&
+        player.rebuysUsed < state.structure.maxRebuys &&
+        state.currentLevel.level <= state.structure.reentryLevelCutoff;
   }
 
   void dispose() {
@@ -997,4 +1025,15 @@ class TournamentController {
     _tourCtrl.close();
     _simCtrl.close();
   }
+}
+
+/// What the round in progress has cost so far (see [PacingRound]).
+class _RoundStats {
+  final Stopwatch total = Stopwatch()..start();
+  final Stopwatch paused = Stopwatch();
+  final Stopwatch play = Stopwatch();
+  final Stopwatch apply = Stopwatch();
+  int applied = 0;
+  int stale = 0;
+  int failed = 0;
 }
