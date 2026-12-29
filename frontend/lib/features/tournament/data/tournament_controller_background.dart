@@ -279,7 +279,6 @@ extension TournamentControllerBackground on TournamentController {
     if (!state.structure.allowsRebuys) return;
     final p = state.players[id];
     if (p == null || p.isActive) return;
-    if (p.rebuysUsed >= state.structure.maxRebuys) return;
     if (state.currentLevel.level > state.structure.reentryLevelCutoff) return;
     final profile = _profileBySeat[id];
     if (profile == null) return;

@@ -250,7 +250,7 @@ class WinDecorations {
       final isBracelet =
           r.structureName == 'WSOP Main Event' ||
           r.structureName == 'WSOP Super High Roller';
-      final isRing = r.structureName == 'WSOP Circuit';
+      final isRing = r.structureName.startsWith('WSOP Circuit');
       final isCrown = r.buyIn >= FieldBuilder.superHighRollerBuyIn;
       if (!isBracelet && !isRing && !isCrown) continue;
       for (final f in r.finishes) {

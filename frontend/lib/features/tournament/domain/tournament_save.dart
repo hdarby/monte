@@ -146,7 +146,6 @@ class TournamentSave {
       levels: base.levels,
       clockMode: mode,
       startingStack: startingStack,
-      maxRebuys: base.maxRebuys,
       reentryLevelCutoff: base.reentryLevelCutoff,
     );
     // withLevelMinutes both switches the mode and stamps every level with

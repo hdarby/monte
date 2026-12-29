@@ -77,7 +77,6 @@ class TournamentStructure {
     required this.levels,
     required this.clockMode,
     required this.startingStack,
-    this.maxRebuys = 0,
     this.reentryLevelCutoff = 0,
     this.gameFormat = GameFormat.holdem,
   }) : assert(levels.length > 0);
@@ -94,14 +93,11 @@ class TournamentStructure {
   /// table as the field shrinks — decides how long its orbit runs.
   final GameFormat gameFormat;
 
-  /// How many rebuys/re-entries a single entrant may take (0 = freezeout).
-  final int maxRebuys;
-
-  /// Rebuys/re-entries are only allowed while the current level number is `<=`
-  /// this cutoff (0 = no rebuy period). Ignored when [maxRebuys] is 0.
+  /// Rebuys/re-entries are allowed, as many as a player likes, while the
+  /// current level number is `<=` this cutoff (0 = freezeout).
   final int reentryLevelCutoff;
 
-  bool get allowsRebuys => maxRebuys > 0 && reentryLevelCutoff > 0;
+  bool get allowsRebuys => reentryLevelCutoff > 0;
 
   /// Growth applied to blinds/ante for every level past the structure's last
   /// defined one (see [levelAt]) — chosen independently of whatever ratio the
@@ -189,7 +185,6 @@ class TournamentStructure {
     levels: [for (final l in levels) l.copyWith(durationMinutes: minutes)],
     clockMode: LevelClockMode.minutes,
     startingStack: startingStack,
-    maxRebuys: maxRebuys,
     reentryLevelCutoff: reentryLevelCutoff,
     gameFormat: gameFormat,
   );
@@ -202,12 +197,14 @@ class TournamentStructure {
     levels: levels,
     clockMode: clockMode,
     startingStack: startingStack,
-    maxRebuys: maxRebuys,
     reentryLevelCutoff: reentryLevelCutoff,
     gameFormat: format,
   );
 
   // ---- Presets -------------------------------------------------------------
+
+  /// Events that allow re-entry allow it through this level.
+  static const reentryLevels = 5;
 
   /// A geometric-ish blind ramp shared by the presets: SB doubles-ish each level
   /// with a matching BB, antes kicking in from level 3. [minutes]/[hands] set
@@ -264,8 +261,7 @@ class TournamentStructure {
     levels: _ramp(minutes: 12, hands: 12),
     clockMode: clockMode,
     startingStack: startingStack,
-    maxRebuys: 2,
-    reentryLevelCutoff: 5,
+    reentryLevelCutoff: reentryLevels,
   );
 
   /// Deep-stack structure: long levels, lots of play.
@@ -277,8 +273,7 @@ class TournamentStructure {
     levels: _ramp(minutes: 20, hands: 20),
     clockMode: clockMode,
     startingStack: startingStack,
-    maxRebuys: 2,
-    reentryLevelCutoff: 5,
+    reentryLevelCutoff: reentryLevels,
   );
 
   /// The real WSOP Main Event structure: a 60k starting stack and a long, slow
@@ -343,58 +338,117 @@ class TournamentStructure {
     );
   }
 
-  /// The WSOP Circuit ring-event structure: a 25k starting stack and a brisker
-  /// ladder than the Main Event (40-minute / ~18-hand levels), antes from level
-  /// 4. Sized for the ~1,000-runner circuit fields.
+  /// The WSOP Circuit ring-event ladder, antes from level 4. Every circuit
+  /// event plays it; they differ in stack, level length and re-entry. A title
+  /// with a name starting `WSOP Circuit` awards a ring.
+  static const _circuitRungs = <List<int>>[
+    [100, 100, 0],
+    [100, 200, 0],
+    [200, 300, 0],
+    [200, 400, 400],
+    [300, 500, 500],
+    [300, 600, 600],
+    [400, 800, 800],
+    [500, 1000, 1000],
+    [600, 1200, 1200],
+    [800, 1600, 1600],
+    [1000, 2000, 2000],
+    [1500, 3000, 3000],
+    [2000, 4000, 4000],
+    [3000, 5000, 5000],
+    [3000, 6000, 6000],
+    [4000, 8000, 8000],
+    [5000, 10000, 10000],
+    [6000, 12000, 12000],
+    [8000, 16000, 16000],
+    [10000, 20000, 20000],
+    [15000, 30000, 30000],
+    [20000, 40000, 40000],
+    [30000, 60000, 60000],
+    [40000, 80000, 80000],
+    [50000, 100000, 100000],
+  ];
+  static TournamentStructure _circuitEvent(
+    String name, {
+    required LevelClockMode clockMode,
+    required int startingStack,
+    required int minutes,
+    required int hands,
+    bool reentry = true,
+  }) => TournamentStructure(
+    name: name,
+    levels: [
+      for (var i = 0; i < _circuitRungs.length; i++)
+        BlindLevel(
+          level: i + 1,
+          smallBlind: _circuitRungs[i][0],
+          bigBlind: _circuitRungs[i][1],
+          ante: _circuitRungs[i][2],
+          durationMinutes: minutes,
+          durationHands: hands,
+        ),
+    ],
+    clockMode: clockMode,
+    startingStack: startingStack,
+    reentryLevelCutoff: reentry ? reentryLevels : 0,
+  );
+
+  /// The circuit's flagship: 25k and 40-minute / ~18-hand levels, sized for
+  /// the ~1,000-runner fields.
   factory TournamentStructure.wsopCircuit({
     LevelClockMode clockMode = LevelClockMode.hands,
-  }) {
-    const rungs = <List<int>>[
-      [100, 100, 0],
-      [100, 200, 0],
-      [200, 300, 0],
-      [200, 400, 400],
-      [300, 500, 500],
-      [300, 600, 600],
-      [400, 800, 800],
-      [500, 1000, 1000],
-      [600, 1200, 1200],
-      [800, 1600, 1600],
-      [1000, 2000, 2000],
-      [1500, 3000, 3000],
-      [2000, 4000, 4000],
-      [3000, 5000, 5000],
-      [3000, 6000, 6000],
-      [4000, 8000, 8000],
-      [5000, 10000, 10000],
-      [6000, 12000, 12000],
-      [8000, 16000, 16000],
-      [10000, 20000, 20000],
-      [15000, 30000, 30000],
-      [20000, 40000, 40000],
-      [30000, 60000, 60000],
-      [40000, 80000, 80000],
-      [50000, 100000, 100000],
-    ];
-    return TournamentStructure(
-      name: 'WSOP Circuit',
-      levels: [
-        for (var i = 0; i < rungs.length; i++)
-          BlindLevel(
-            level: i + 1,
-            smallBlind: rungs[i][0],
-            bigBlind: rungs[i][1],
-            ante: rungs[i][2],
-            durationMinutes: 40,
-            durationHands: 18,
-          ),
-      ],
-      clockMode: clockMode,
-      startingStack: 25000,
-      maxRebuys: 2,
-      reentryLevelCutoff: 5,
-    );
-  }
+  }) => _circuitEvent(
+    'WSOP Circuit',
+    clockMode: clockMode,
+    startingStack: 25000,
+    minutes: 40,
+    hands: 18,
+  );
+
+  /// The opening event: a shorter stack and quicker levels.
+  factory TournamentStructure.circuitOpener({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _circuitEvent(
+    'WSOP Circuit Opener',
+    clockMode: clockMode,
+    startingStack: 20000,
+    minutes: 30,
+    hands: 15,
+  );
+
+  /// The Seniors event, a freezeout.
+  factory TournamentStructure.circuitSeniors({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _circuitEvent(
+    'WSOP Circuit Seniors',
+    clockMode: clockMode,
+    startingStack: 25000,
+    minutes: 30,
+    hands: 15,
+    reentry: false,
+  );
+
+  /// The Monster Stack: deep for its price.
+  factory TournamentStructure.circuitMonsterStack({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _circuitEvent(
+    'WSOP Circuit Monster Stack',
+    clockMode: clockMode,
+    startingStack: 40000,
+    minutes: 40,
+    hands: 18,
+  );
+
+  /// The Mini Main: the flagship's shape at a fraction of the price.
+  factory TournamentStructure.circuitMiniMain({
+    LevelClockMode clockMode = LevelClockMode.hands,
+  }) => _circuitEvent(
+    'WSOP Circuit Mini Main',
+    clockMode: clockMode,
+    startingStack: 30000,
+    minutes: 40,
+    hands: 18,
+  );
 
   /// The WSOP Super High Roller structure: a 100k stack (100 big blinds — a far
   /// shallower start than the Main Event's 300) and hour-long levels, which is
@@ -450,12 +504,30 @@ class TournamentStructure {
     );
   }
 
+  /// Every id [presetByName] knows.
+  static const presetIds = [
+    'turbo',
+    'standard',
+    'deep',
+    'circuit',
+    'circuitopener',
+    'circuitseniors',
+    'circuitmonster',
+    'circuitmini',
+    'wsop',
+    'superhighroller',
+  ];
+
   /// The built-in presets by id (lowercase name).
   static TournamentStructure? presetByName(String name) => switch (name) {
     'turbo' => TournamentStructure.turbo(),
     'standard' => TournamentStructure.standard(),
     'deep' => TournamentStructure.deep(),
     'circuit' => TournamentStructure.wsopCircuit(),
+    'circuitopener' => TournamentStructure.circuitOpener(),
+    'circuitseniors' => TournamentStructure.circuitSeniors(),
+    'circuitmonster' => TournamentStructure.circuitMonsterStack(),
+    'circuitmini' => TournamentStructure.circuitMiniMain(),
     'wsop' => TournamentStructure.wsopMainEvent(),
     'superhighroller' => TournamentStructure.wsopSuperHighRoller(),
     _ => null,

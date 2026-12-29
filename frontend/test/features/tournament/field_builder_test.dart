@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/util/format.dart';
+import 'package:monte/features/tournament/domain/tournament_structure.dart';
 import 'package:monte/features/tournament/domain/field_builder.dart';
 import 'package:monte/features/tournament/domain/tournament_preset.dart';
 
@@ -503,6 +504,33 @@ void main() {
   });
 
   group('TournamentPreset', () {
+    test('saves can name every preset, so none loads as another', () {
+      final ids = {
+        for (final id in TournamentStructure.presetIds)
+          TournamentStructure.presetByName(id)!.name,
+      };
+      for (final p in TournamentPreset.values) {
+        expect(ids, contains(p.structure.name));
+      }
+    });
+
+    test('re-entry runs through level five wherever it is allowed', () {
+      for (final p in TournamentPreset.values) {
+        final s = p.structure;
+        if (s.allowsRebuys) expect(s.reentryLevelCutoff, 5, reason: p.name);
+      }
+      expect(TournamentPreset.circuitSeniors.structure.allowsRebuys, isFalse);
+    });
+
+    test('the smaller circuit events cost 300 or 400, all lobby prices', () {
+      for (final p in TournamentPreset.values) {
+        if (p.buyIn == null) continue;
+        expect(p.buyIn, anyOf(300, 400));
+        expect(FieldBuilder.lobbyBuyIns, contains(p.buyIn));
+        expect(p.structure.name, startsWith('WSOP Circuit'));
+      }
+    });
+
     test('every preset builds a hand-clocked structure with levels', () {
       for (final p in TournamentPreset.values) {
         final s = p.structure;

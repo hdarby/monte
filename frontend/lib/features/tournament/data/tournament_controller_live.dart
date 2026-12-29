@@ -177,7 +177,6 @@ extension TournamentControllerLive on TournamentController {
     final p = state.players[id];
     if (p == null || p.isActive) return false;
     return state.structure.allowsRebuys &&
-        p.rebuysUsed < state.structure.maxRebuys &&
         state.currentLevel.level <= state.structure.reentryLevelCutoff;
   }
 

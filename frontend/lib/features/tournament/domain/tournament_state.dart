@@ -187,7 +187,6 @@ class TournamentState {
     if (p == null) return false;
     if (!structure.allowsRebuys) return false;
     if (currentLevel.level > structure.reentryLevelCutoff) return false;
-    if (p.rebuysUsed >= structure.maxRebuys) return false;
     if (!p.isActive) _activeCount++;
     p.chips = chips;
     p.rebuysUsed++;

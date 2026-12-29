@@ -108,7 +108,6 @@ void main() {
         levels: structure.levels,
         clockMode: structure.clockMode,
         startingStack: structure.startingStack,
-        maxRebuys: 1,
         reentryLevelCutoff: 3,
       );
       final s = _state(n: 4, structure: rebuyStructure);
@@ -122,14 +121,20 @@ void main() {
       expect(s.prizePool, poolBefore + s.buyIn);
       expect(s.playersRemaining, 4);
 
-      // A second rebuy exceeds the cap.
+      // There is no limit on the number of entries...
+      for (var i = 0; i < 6; i++) {
+        s.recordBustouts(['p3']);
+        expect(s.rebuy('p3', chips: 1000), isTrue);
+      }
+      // ...only on when they can be made.
       s.recordBustouts(['p3']);
+      s.levelIndex = 3; // level 4, past the cutoff
       expect(s.rebuy('p3', chips: 1000), isFalse);
     });
 
     test('freezeouts refuse rebuys', () {
-      // `standard()` now allows rebuys (maxRebuys: 2) — `turbo()` doesn't set
-      // maxRebuys at all, so it defaults to 0 and is a genuine freezeout.
+      // `standard()` allows rebuys; `turbo()` sets no cutoff, so it is a
+      // genuine freezeout.
       final s = _state(n: 4, structure: TournamentStructure.turbo());
       s.recordBustouts(['p3']);
       expect(s.rebuy('p3', chips: 1000), isFalse);

@@ -10,10 +10,44 @@ enum TournamentPreset {
   standard('Standard'),
   deep('Deep'),
   circuit('WSOP Circuit'),
+  circuitOpener('Circuit Opener', buyIn: 300),
+  circuitSeniors('Circuit Seniors', buyIn: 400),
+  circuitMonsterStack('Circuit Monster Stack', buyIn: 400),
+  circuitMiniMain('Circuit Mini Main', buyIn: 400),
   wsopMain('WSOP Main'),
   superHighRoller('WSOP Super High Roller');
 
-  const TournamentPreset(this.label);
+  const TournamentPreset(this.label, {this.buyIn});
+
+  /// Field sizes the lobby offers.
+  static const lobbyFieldSizes = [
+    6,
+    9,
+    18,
+    27,
+    64,
+    100,
+    150,
+    180,
+    500,
+    1000,
+    8000,
+    10000,
+  ];
+
+  /// Real minutes per level the lobby offers. The chosen value replaces every
+  /// preset's own level length.
+  ///
+  /// Capped at 20: the real Main Event deals ~50 hands across a 120-minute
+  /// level, and this app's own pace plays hands much faster than a live
+  /// dealer — the longer options let far more hands pile up in one level
+  /// than a real tournament ever would.
+  static const lobbyLevelMinutes = [3, 5, 8, 10, 15, 20];
+  static const defaultLevelMinutes = 15;
+
+  /// The event's own price, which picking it selects; null leaves the lobby's
+  /// buy-in as it was.
+  final int? buyIn;
 
   /// Human-readable name for the lobby chip.
   final String label;
@@ -33,6 +67,11 @@ enum TournamentPreset {
     TournamentPreset.circuit => TournamentStructure.wsopCircuit(
       clockMode: LevelClockMode.hands,
     ),
+    TournamentPreset.circuitOpener => TournamentStructure.circuitOpener(),
+    TournamentPreset.circuitSeniors => TournamentStructure.circuitSeniors(),
+    TournamentPreset.circuitMonsterStack =>
+      TournamentStructure.circuitMonsterStack(),
+    TournamentPreset.circuitMiniMain => TournamentStructure.circuitMiniMain(),
     TournamentPreset.wsopMain => TournamentStructure.wsopMainEvent(
       clockMode: LevelClockMode.hands,
     ),

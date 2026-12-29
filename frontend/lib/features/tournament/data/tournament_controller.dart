@@ -281,7 +281,7 @@ class TournamentController {
 
   /// Which preset a structure came from, by matching its name.
   static String _presetNameFor(TournamentStructure s) {
-    for (final key in const ['turbo', 'standard', 'deep', 'circuit', 'wsop']) {
+    for (final key in TournamentStructure.presetIds) {
       if (TournamentStructure.presetByName(key)?.name == s.name) return key;
     }
     return 'standard';
@@ -1013,7 +1013,6 @@ class TournamentController {
     final player = state.players[playerId];
     return player != null &&
         state.structure.allowsRebuys &&
-        player.rebuysUsed < state.structure.maxRebuys &&
         state.currentLevel.level <= state.structure.reentryLevelCutoff;
   }
 

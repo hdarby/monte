@@ -33,20 +33,6 @@ class LobbyScreen extends ConsumerStatefulWidget {
 }
 
 class _LobbyScreenState extends ConsumerState<LobbyScreen> {
-  static const _fieldSizes = [
-    6,
-    9,
-    18,
-    27,
-    64,
-    100,
-    150,
-    180,
-    500,
-    1000,
-    8000,
-    10000,
-  ];
   // 1,700 is the current WSOP Circuit Main Event buy-in.
   static const _buyIns = FieldBuilder.lobbyBuyIns;
 
@@ -59,14 +45,6 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   /// and still the right default for a large event. The rest are the formats
   /// real tournaments are actually dealt at.
   static const _tableSizes = [0, 2, 6, 9, 10];
-
-  /// Real minutes per level — replaces picking a preset's baked-in hand count.
-  /// The blind ramp still comes from the structure preset; only pacing does.
-  /// Capped at 20: the real Main Event deals ~50 hands across a 120-minute
-  /// level, and this app's own pace plays hands much faster than a live
-  /// dealer — the longer options let far more hands pile up in one level
-  /// than a real tournament ever would.
-  static const _levelMinutesOptions = [3, 5, 8, 10, 15, 20];
 
   late final FieldBuilder _builder = FieldBuilder(humanName: widget.humanName);
 
@@ -83,7 +61,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   int _buyIn = 100;
   int? _amateurPct; // null = Auto (scaled to the buy-in)
   int _tableSizeChoice = 0; // 0 = auto
-  int _levelMinutes = 15;
+  int _levelMinutes = TournamentPreset.defaultLevelMinutes;
   GameFormat _gameFormat = GameFormat.holdem;
 
   /// Profile ids the owner explicitly added. Defaults to everyone — the usual
@@ -109,7 +87,9 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
         _preset,
       );
       _fieldSize = prefs.getInt(_kFieldSize) ?? _fieldSize;
-      if (!_fieldSizes.contains(_fieldSize)) _fieldSize = 9;
+      if (!TournamentPreset.lobbyFieldSizes.contains(_fieldSize)) {
+        _fieldSize = 9;
+      }
       _buyIn = prefs.getInt(_kBuyIn) ?? _buyIn;
       if (!_buyIns.contains(_buyIn)) _buyIn = 100;
       final savedPct = prefs.getInt(_kAmateurPct);
@@ -117,7 +97,9 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       _tableSizeChoice = prefs.getInt(_kTableSizeChoice) ?? _tableSizeChoice;
       if (!_tableSizes.contains(_tableSizeChoice)) _tableSizeChoice = 0;
       _levelMinutes = prefs.getInt(_kLevelMinutes) ?? _levelMinutes;
-      if (!_levelMinutesOptions.contains(_levelMinutes)) _levelMinutes = 15;
+      if (!TournamentPreset.lobbyLevelMinutes.contains(_levelMinutes)) {
+        _levelMinutes = TournamentPreset.defaultLevelMinutes;
+      }
       _gameFormat = _enumByName(
         GameFormat.values,
         prefs.getString(_kGameFormat),
@@ -328,14 +310,17 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               selected: _preset,
               labelOf: (p) => p.label,
               onSelect: (v) {
-                setState(() => _preset = v);
+                setState(() {
+                  _preset = v;
+                  _buyIn = v.buyIn ?? _buyIn;
+                });
                 _persistChoices();
               },
             ),
             const SizedBox(height: 12),
             LobbyChoiceRow<int>(
               title: 'Field size',
-              options: _fieldSizes,
+              options: TournamentPreset.lobbyFieldSizes,
               selected: _fieldSize,
               labelOf: formatChips,
               onSelect: (v) {
@@ -389,7 +374,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
             const SizedBox(height: 12),
             LobbyChoiceRow<int>(
               title: 'Level length',
-              options: _levelMinutesOptions,
+              options: TournamentPreset.lobbyLevelMinutes,
               selected: _levelMinutes,
               labelOf: (m) => '$m min',
               onSelect: (v) {

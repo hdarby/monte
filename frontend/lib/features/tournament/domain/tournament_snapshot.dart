@@ -407,7 +407,6 @@ class TournamentSnapshot {
           you != null &&
           !you.isActive &&
           state.structure.allowsRebuys &&
-          you.rebuysUsed < state.structure.maxRebuys &&
           state.currentLevel.level <= state.structure.reentryLevelCutoff,
       smallestChip: smallestChip,
       colorUp: colorUpDisplay,

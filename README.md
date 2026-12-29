@@ -34,7 +34,7 @@ slider.
 
 - **Style** — poker-native frequency targets (VPIP / PFR / 3-bet). A closed-loop
   calibrator turns them into real preflop ranges, so a profile actually *hits its
-  stats*. 154 calibrated pros and 30 recreational players ship built-in, and
+  stats*. A large cast of pros and recreational players ships built-in, and
   `tool/create_player.dart` adds your own.
 - **Skill** — two brains. An **ISMCTS** search (the "Monte" in Monte Carlo) with
   progressive bias, and a faster range-aware policy that the named personalities
@@ -56,8 +56,12 @@ slider.
   they happen.
 
 Full design + phased roadmap: [`docs/personality-model.md`](docs/personality-model.md).
-The **Analytics** screen simulates any number of hands (with progress) and reports
-VPIP/PFR/AF/win-rate per bot, so you can verify which settings actually win.
+
+## Tournaments
+
+Single- and multi-table events up to 10,000 runners, from turbos to the WSOP
+Main Event, including a set of $300–$400 circuit ring events. Every event, its
+blind ladder and its rules: [`docs/tournaments.md`](docs/tournaments.md).
 
 ## Quick start (client-only)
 
@@ -94,7 +98,7 @@ it can't be committed as a binary here.
 | Tilt: stateful, per-player, three distinct styles | ✅ done |
 | Table UI (felt, seats, board, action bar, hand log) | ✅ done |
 | Settings (2–10 players, $/BB toggle, all-bots), persisted | ✅ done |
-| Hand-history recording + analytics (VPIP/PFR/AF) | ✅ done |
+| Hand-history recording + post-session review | ✅ done |
 | Client-only single-player game | ✅ playable |
 | MVVM + Clean Architecture (feature-first, Riverpod) | ✅ done |
 | Real-time tournament level clock (lobby-configurable length) | ✅ done |
@@ -126,7 +130,8 @@ monte/
 │           │                                         a real-time level clock, chronicle/
 │           │                                         recaps, career tracking
 │           ├── settings/{domain,data,presentation}   persisted GameSettings
-│           ├── analytics/{domain,presentation}       VPIP/PFR/AF, simulated at scale
+│           ├── analytics/domain                      VPIP/PFR/AF maths
+│           ├── landing/presentation                  home screen
 │           ├── coach/{domain,presentation}           in-hand advice: equity, range read,
 │           │                                         per-action EV + recommendation
 │           ├── history/presentation                  hand log

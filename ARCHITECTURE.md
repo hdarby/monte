@@ -22,6 +22,8 @@ monte/
 │       ├── table/         playing a cash-game hand
 │       ├── tournament/    playing an MTT
 │       ├── coach/         in-hand advice
+│       ├── landing/       home screen
+│       ├── analytics/     stat maths only (no screen)
 │       ├── eval_history/  permanent full-info tuning record
 │       ├── history/       hand log
 │       ├── reads/         persistent per-opponent stats
@@ -63,6 +65,13 @@ can reuse it as the rules authority in phase 2.
 | `player.dart` | `Player` — a seat's stack, hole cards, in-hand state. |
 | `decision_policy.dart` | **`DecisionPolicy`** — `decide(game, player) → GameAction`. The one interface every brain implements. |
 | `bot.dart` | The simple heuristic bot (the default brain). |
+| `game_type.dart`, `game_format_schedule.dart` | The variants (Hold'em, Omaha, mixed) and betting limits, and which one the next hand deals. |
+| `omaha_equity.dart`, `allin_equity.dart` | Monte-Carlo Omaha equity; exact head-to-head equity when both hands are known (replays). |
+| `chip_breakdown.dart` | A stack as columns of chips by denomination. |
+
+Also in `core/domain/`: `decision_clock.dart` (the shot clock on a human turn)
+and `game/game_variant_settings.dart` (bomb pots, straddles, 7-2 bounty,
+stand-up).
 
 ### `core/domain/ai/` — the bot brains
 
@@ -126,6 +135,24 @@ This is the "Monte" in Monte Carlo. Also pure Dart.
   threshold as the coin-flip it actually is, instead of a hard cutoff. Only
   perturbs genuine near-ties — nothing outside the margin is affected.
 
+**More on the cast and on reading a hand:**
+- `famous_amateurs.dart`, `player_kind.dart` — well-known recreational players,
+  and the human / pro / recreational distinction.
+- `player_factory.dart`, `player_source.dart` — build a profile from creator
+  inputs and emit `custom_players.dart` (behind `tool/create_player.dart`).
+- `bot_spec.dart` — one bot seat's behaviour model, as the New Game setup
+  produces it.
+- `baked_stakes_calibration.dart` — **generated** by
+  `tool/bake_stakes_calibration.dart`; never edit by hand.
+- `villain_range.dart`, `barrel_read.dart` — what an opponent can hold given how
+  they played this hand, including a sustained multi-street bluff.
+- `amateur_quirks.dart`, `draw_read.dart` — the particular ways each amateur
+  plays badly.
+- `postflop_search_evaluator.dart` — search-backed replacement for the heuristic
+  postflop evaluator at a true final table.
+- `seven_deuce_aware_decider.dart` — makes 7-2 worth a little more while the
+  bounty is on.
+
 **Stack depth, SPR and position** — the shared readers. Each of these existed
 as duplicated logic inside three separate policies before, and every copy
 carried the same bug, so they live in one place now:
@@ -153,9 +180,8 @@ carried the same bug, so they live in one place now:
 
 **Signature moves** — the per-player character layer:
 - `characteristic_catalog.dart` — the named moves a profile can carry, each with
-  a 0–1 proficiency. Eleven now: the original four plus `Slow_Play_Trap`,
-  `Sticky_Showdown`, `Float_And_Take_Away`, `Bubble_Predator`, `Limp_Reraise`,
-  `Underbluff_Exploit`.
+  a 0–1 proficiency, such as `Slow_Play_Trap`, `Float_And_Take_Away` or
+  `Bubble_Predator`. The file is the list.
 - `trigger_context.dart` — the shared predicate vocabulary moves are written
   against. Conditions are reusable; actions are code, because a line change is
   not a multiplier.
@@ -215,6 +241,12 @@ without importing presentation.
 - `widgets/adaptive_player_name.dart` — a name that renders in full when it fits
   and abbreviates to "F. Last" when it doesn't.
 - `bot_lineup_editor.dart` — the shared per-seat brain/style picker.
+- `new_game_dialog.dart` — lineup and variant choice for a new cash game.
+- `player_kind_color.dart` — the one pro / recreational / human colour code.
+- `widgets/` also holds the chip stack and legend, `career_icon.dart` and
+  `table_loading_view.dart`.
+
+`core/theme/app_theme.dart` holds the colours.
 
 ### `core/di/game_providers.dart`
 
@@ -238,7 +270,11 @@ binds `GameRepository` to `LocalGameRepository` today; pointing it at
 | data | `table_snapshot_projection.dart` | `PokerGame` → `TableSnapshot`. |
 | presentation | `table_view_model.dart` | The ViewModel. |
 | presentation | `table_screen.dart` | The felt. Reused as-is by the tournament. |
-| presentation | `widgets/` | Seats, board, action bar, dialogs. |
+| presentation | `widgets/` | Seats, board, action bar, felt, dealer and stand-up buttons; dialogs for bust-outs, changing a player, opponent ranges and reads; the variants screen. |
+
+`local_game_repository.dart` is split by concern into `_bots` (the bot-turn
+loop and pacing), `_recording` (hand, eval and coach records), `_snapshot`
+(publishing state) and `_variants` (the stand-up side game).
 
 ### `features/tournament/` — playing an MTT
 
@@ -250,7 +286,10 @@ the rest.
 | File | Role |
 |---|---|
 | `tournament_structure.dart` | Blind ladders + `LevelClockMode`. `withLevelMinutes(minutes)` overrides every level's length to a fixed real-minute duration and switches to `LevelClockMode.minutes` — the lobby's "Level length" setting, applied on top of whichever preset's blind ramp was picked; replaces the old baked-in hand-count-per-level. |
-| `tournament_preset.dart` | The lobby's structure choices as an enum carrying its own label and structure. |
+| `tournament_preset.dart` | The lobby's events as an enum carrying label, structure and fixed buy-in (if any), plus the field sizes and level lengths on offer. All events: [docs/tournaments.md](docs/tournaments.md). |
+| `tournament_result.dart` | Finished events, career rows and title decorations (rings, bracelets, crowns). |
+| `pre_tournament.dart`, `favorites_repository.dart` | Who is at the opening table, and the starred personalities. |
+| `pacing_log.dart`, `pacing_chart.dart` | Per-round pacing diagnostics and the charts built from them. |
 | `tournament_state.dart` | Live tournament state: players, tables, level. |
 | `tournament_snapshot.dart` | Flat snapshot for the UI, incl. `StandingRow`, `SimProgress`, `ColorUpDisplay`, `clockElapsed`/`timeRemainingInLevel`. Stack-in-BB and vs-average maths live here as getters, not in widgets. |
 | `field_builder.dart` | Composes the bot field from selections + auto-fill. Seedable and reproducible. `_recWeight` damps extremely loose recreational profiles (e.g. a 75%-VPIP "any two cards" caricature) so a big field doesn't over-sample them — steepened once already after they still turned up too often in practice. Pools sort by **last name** (`compareByLastName`, `core/util/format.dart`) at list-build time, not by hand-ordering the catalog files (a losing battle as more personalities get added). |
@@ -286,6 +325,13 @@ the rest.
   last led, a genuine multi-level comeback from crippled. Kept apart from
   `tournament_chronicle.dart`'s own same-level storylines (a table bully, a
   within-level comeback), which only ever compare a level's start to its end.
+- `spot_story.dart` — the situation behind a highlight: preflop line, board,
+  bet size, and any hand that was shown.
+- `recap_color.dart` — colour from the live field: who is steaming, who has gone
+  quiet, the pay ladder.
+- `hand_narrator_context.dart`, `_summary.dart`, `_signature_moves.dart` — parts
+  of the narrator: phrasing voice and stack depth, the closing take, and naming
+  the moves that fired.
 - `tournament_chronicle.dart` — the orchestrator. Owns `beginLevel`/`record`/
   `buildRecap`, the single-level generators (intro, bubble, eliminations,
   risers, fallers, bounty, "your level"), and delegates grammar and cross-level
@@ -338,6 +384,16 @@ the rest.
   pot sizes from the engine. Returns the replay **un-narrated**; the chronicle
   narrates only the level's biggest pot, since narration enumerates outs and
   would be wasted on every hand at every table.
+- `tournament_controller_live.dart`, `_background.dart`, `_standings.dart` — the
+  controller's live-hand driving, field simulation and level clock, and
+  standings/reads, split out as extensions.
+- `background_table_simulator.dart`, `table_worker.dart` — background tables on
+  a pool of worker isolates.
+- `seat_brain.dart` — the one recipe for a seat's brain, shared by the
+  controller and the workers.
+- `tournament_result_store.dart`, `shared_prefs_favorites_repository.dart`,
+  `file_pacing_log.dart` — persistence for finished events, favorites and pacing
+  diagnostics (`tool/pacing_report.dart` charts the last).
 
 **presentation:**
 - `tournament_view_model.dart` — **owns the controller lifecycle** and projects
@@ -356,6 +412,13 @@ the rest.
   `feature_hand_view.dart`, `results_overlay.dart`, `color_up_dialog.dart`,
   `sim_pause_button.dart` (also `LevelClockBadge`, the ticking countdown next
   to the pause button), `detail_dialog.dart`, `lobby_widgets.dart`.
+  Also `pre_tournament_briefing.dart`, `table_seating_reveal.dart` and
+  `shuffle_up_banner.dart` (the opening), `reentry_dialog.dart`,
+  `resolving_field_banner.dart`, `previous_hand_dialog.dart`,
+  `stack_history_dialog.dart`, `saved_tournaments_dialog.dart` and
+  `chrome_button.dart`.
+- `favorites_controller.dart`, `pacing_screen.dart` — starred personalities, and
+  the pacing post-mortem shown when a tournament ends.
 
 ### `features/coach/` — in-hand advice
 
@@ -389,10 +452,13 @@ seat), captured at the same `_finalizeHand` seam via
   and its persisted output.
 - `data/file_eval_history_store.dart`
 - `presentation/eval_history_provider.dart`, `presentation/auto_tune_job.dart`
+- `domain/session_report.dart`, `session_verdict.dart`, `session_markdown.dart`,
+  `fidelity_report.dart` and `presentation/session_review_screen.dart` — the
+  post-session review.
 
 > Never route an `EvalHand` to a `DecisionPolicy` or `OpponentModel` — that
-> leaks folded cards. Analytics → "Wipe tuning history" clears the file *and*
-> in-session reads.
+> leaks folded cards. There is no button that clears this file: the auto-tune
+> job wipes it after consuming it.
 
 ### Saving a tournament
 
@@ -413,7 +479,8 @@ seat), captured at the same `_finalizeHand` seam via
   (`OpponentStatsService`, `PlayerStatsBook`).
 - `history/` — the hand log screen + ViewModel.
 - `settings/` — `GameSettings`, `PlayPace`, the repository interface, the
-  SharedPreferences implementation, and `SettingsController`.
+  SharedPreferences implementation, `SettingsController` and `SettingsScreen`.
+- `landing/presentation/landing_screen.dart` — the home screen.
 
 ---
 
@@ -446,7 +513,7 @@ seat), captured at the same `_finalizeHand` seam via
 | change what Bart says about a hand | `features/tournament/domain/chronicle/hand_narrator.dart` |
 | change how a board is classified | `core/domain/engine/board_texture.dart` |
 | change how the recap *looks* | `features/tournament/presentation/widgets/recap_dialog.dart` |
-| change blind structures | `features/tournament/domain/tournament_structure.dart` (+ `tournament_preset.dart` to expose it) |
+| change blind structures | `features/tournament/domain/tournament_structure.dart` (+ `presetIds` there and `tournament_preset.dart` to expose it), then `dart run tool/tournaments_doc.dart` |
 | change who's in the field | `features/tournament/domain/field_builder.dart` |
 | add a lobby option | `features/tournament/presentation/lobby_screen.dart` |
 | change career stats | `features/tournament/domain/tournament_result.dart` (`CareerRow`) + `features/tournament/presentation/career_screen.dart` |
@@ -471,13 +538,11 @@ seat), captured at the same `_finalizeHand` seam via
   Existing imports keep working; new code should import the specific file.
 - **Big files that are fine.** `name_pool.dart` (2.4k), `famous_pros.dart`,
   `home_game_profiles.dart` are pure data — size isn't a smell there.
-- **Big files that got split.** `chronicle/tournament_chronicle.dart` grew past
-  ~950 lines adding cross-level leaderboard storylines and the play-style
-  breakdown; `player_meta.dart`, `chronicle_grammar.dart` and
-  `leaderboard_storylines.dart` were pulled out (see above), landing the
-  orchestrator back under 800. `tournament_controller.dart` (1.5k) is the next
-  candidate — it hasn't been split yet, so treat any further growth there as a
-  reason to look for a seam, not to keep appending.
+- **Big files that got split.** `chronicle/tournament_chronicle.dart` had
+  `player_meta.dart`, `chronicle_grammar.dart` and `leaderboard_storylines.dart`
+  pulled out of it, and `tournament_controller.dart` its `_live`, `_background`
+  and `_standings` extensions. Several are still around 1,000 lines, so treat
+  further growth there as a reason to look for a seam.
 - **Widget naming.** Public widgets live in `widgets/` and are named for what
   they show (`StandingsPanel`, `MetricBars`). Widgets private to one file keep
   the `_Underscore` prefix.
@@ -495,7 +560,7 @@ tool/test.sh new         # only recent-feature tests
 tool/test.sh old|all|list
 ```
 
-**Scope the run to what you changed.** The full suite is ~4 minutes, dominated
+**Scope the run to what you changed.** The full suite takes several minutes, dominated
 by simulation gates (`amateur_strength_test`, `profile_calibration_test`,
 `deep_stack_discipline_test`, `postflop_discipline_test`). Recap/narrator edits
 only need `test/features/tournament/hand_narrator_test.dart` and friends.

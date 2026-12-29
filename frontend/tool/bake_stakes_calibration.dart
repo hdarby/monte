@@ -18,6 +18,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:monte/core/domain/ai/baked_stakes_calibration.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
 import 'package:monte/core/domain/ai/player_profiles.dart';
 import 'package:monte/core/domain/ai/profile_calibrator.dart';
@@ -40,7 +41,13 @@ Future<void> main() async {
       if (isAmateurProfile(p)) continue; // AmateurPolicy never calibrates
       final staked = p.atStakes(level);
       final key = ProfileCalibrator.cacheKey(staked, _playerCount);
-      if (ProfileCalibrator.isCached(staked)) continue;
+      // Skip only what the calibrator's own table covers. The file is rewritten
+      // whole, so skipping a key that is cached *because it was baked last
+      // time* would drop it.
+      if (ProfileCalibrator.isCached(staked) &&
+          !bakedStakesCalibration.containsKey(key)) {
+        continue;
+      }
       work.putIfAbsent(key, () => staked);
     }
   }
