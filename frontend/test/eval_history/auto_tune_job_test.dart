@@ -55,6 +55,9 @@ List<EvalHand> _sample(
 
 /// In-memory store the job can read/consume.
 class _FakeStore implements EvalHistoryStore {
+  @override
+  Future<List<EvalHand>> loadHumanHands() async => const [];
+
   _FakeStore(this._hands);
   List<EvalHand> _hands;
   bool wiped = false;

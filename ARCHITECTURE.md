@@ -290,7 +290,7 @@ the rest.
 | `tournament_result.dart` | Finished events, career rows and title decorations (rings, bracelets, crowns). |
 | `player_search.dart` | What the lobby's player search matches. |
 | `pre_tournament.dart`, `favorites_repository.dart` | Who is at the opening table, and the starred personalities. |
-| `pacing_log.dart`, `pacing_chart.dart` | Per-round pacing diagnostics and the charts built from them. |
+| `pacing_log.dart`, `pacing_chart.dart` | Per-round pacing diagnostics and the findings `tool/pacing_report.dart` draws from them. |
 | `tournament_state.dart` | Live tournament state: players, tables, level. |
 | `tournament_snapshot.dart` | Flat snapshot for the UI, incl. `StandingRow`, `SimProgress`, `ColorUpDisplay`, `clockElapsed`/`timeRemainingInLevel`. Stack-in-BB and vs-average maths live here as getters, not in widgets. |
 | `field_builder.dart` | Composes the bot field from selections + auto-fill. Seedable and reproducible. `_recWeight` damps extremely loose recreational profiles (e.g. a 75%-VPIP "any two cards" caricature) so a big field doesn't over-sample them — steepened once already after they still turned up too often in practice. Pools sort by **last name** (`compareByLastName`, `core/util/format.dart`) at list-build time, not by hand-ordering the catalog files (a losing battle as more personalities get added). |
@@ -406,8 +406,7 @@ the rest.
   — before this there was no way to see career stats without first finishing a
   tournament and tapping through the session review to its last page.
 - `career_screen.dart` — career winnings for the player and every named
-  personality, built from the same `CareerRow.from(...)` aggregation
-  `SessionMarkdown`'s career table uses, so the two never disagree.
+  personality, built from the `CareerRow.from(...)` aggregation.
 - `widgets/` — `tournament_hud.dart` (the stat bar), `hud_detail_dialogs.dart`
   (the popup behind each stat), `standings_panel.dart`, `recap_dialog.dart`,
   `feature_hand_view.dart`, `results_overlay.dart`, `color_up_dialog.dart`,
@@ -418,8 +417,7 @@ the rest.
   `resolving_field_banner.dart`, `previous_hand_dialog.dart`,
   `stack_history_dialog.dart`, `saved_tournaments_dialog.dart` and
   `chrome_button.dart`.
-- `favorites_controller.dart`, `pacing_screen.dart` — starred personalities, and
-  the pacing post-mortem shown when a tournament ends.
+- `favorites_controller.dart` — starred personalities.
 
 ### `features/coach/` — in-hand advice
 
@@ -453,9 +451,10 @@ seat), captured at the same `_finalizeHand` seam via
   and its persisted output.
 - `data/file_eval_history_store.dart`
 - `presentation/eval_history_provider.dart`, `presentation/auto_tune_job.dart`
-- `domain/session_report.dart`, `session_verdict.dart`, `session_markdown.dart`,
-  `fidelity_report.dart` and `presentation/session_review_screen.dart` — the
-  post-session review.
+- `domain/play_report.dart`, `human_profile.dart`, `session_report.dart` and
+  `presentation/session_review_screen.dart` — the report shown when a
+  tournament ends.
+- `domain/fidelity_report.dart` — whether the named bots play their set style.
 
 > Never route an `EvalHand` to a `DecisionPolicy` or `OpponentModel` — that
 > leaks folded cards. There is no button that clears this file: the auto-tune

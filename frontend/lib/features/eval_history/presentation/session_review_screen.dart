@@ -7,14 +7,20 @@ import 'package:flutter/services.dart';
 /// tables, bold, italics, bullets — rather than pulling in a dependency for it.
 /// The raw text stays one tap away via Copy, so it can go anywhere.
 class SessionReviewScreen extends StatelessWidget {
-  const SessionReviewScreen({super.key, required this.markdown});
+  const SessionReviewScreen({
+    super.key,
+    required this.markdown,
+    this.title = 'Session review',
+  });
+
+  final String title;
 
   final String markdown;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Session review'),
+      title: Text(title),
       actions: [
         IconButton(
           tooltip: 'Copy markdown',

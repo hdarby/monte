@@ -155,18 +155,13 @@ class TournamentController {
 
   /// Identifies this tournament — stable across every save/restore of the
   /// same sitting (a restored controller is given the save's own id rather
-  /// than generating a new one), unlike [_sessionId] which is meant to be
-  /// unique per *controller instance*. This is what [_recordCareer] and
-  /// [restore] use to refuse crediting or replaying the same event twice.
+  /// than generating a new one). [_recordCareer] and [restore] use it to refuse
+  /// crediting or replaying the same event twice, and hand records carry it so
+  /// a resumed event is still reviewed as one.
   final String tournamentId;
 
   /// What each seat paid to enter, for ROI.
   final int buyIn;
-
-  /// Identifies this sitting, so a review can separate one tournament from the
-  /// next.
-  final String _sessionId =
-      'T${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
 
   /// Seat id (`e0`, `e3`, …) → the stable identity its stats accumulate under:
   /// `'human'` for the human, else the personality's `profile.id`.

@@ -509,6 +509,14 @@ dart run tool/fidelity_sweep.dart [--hands=N --tables=N --seed=N --only=NAME --o
   tuning record (all cards, positions, model per seat), captured at the same
   `_finalizeHand` seam via `TableConfig.onEvalHandRecorded` and written only to the
   on-disk JSONL store. Never route an `EvalHand` to a `DecisionPolicy`/`OpponentModel`.
+- **Your own play report** (`PlayReport`) is the one screen shown when a
+  tournament ends: result and luck, the last goal and the next, leaks with
+  fixes, your numbers (before / this event / all, VPIP and PFR standardised to
+  9-handed), the pros and amateurs at your tables measured the same way, results
+  by position and stack depth, costliest hands and the bust-out.
+  `dart run tool/human_profile.dart` prints it. It describes only and is never
+  seated as a bot. `wipe()` copies the human's hands to `human_hands.jsonl`
+  first.
 - **Three records, cleared separately.** Settings → **Clear all opponent reads**
   deletes the persisted `opponent_stats.json` (`OpponentStatsService.wipe()`);
   Settings → **Clear career results** deletes finished tournaments. The
@@ -547,10 +555,10 @@ dart run tool/fidelity_sweep.dart [--hands=N --tables=N --seed=N --only=NAME --o
   paths build brains with `buildSeatDecider`. `parallel_background_test` covers
   pace and conservation. Never wait for a frame per table — it costs more than
   the hand. The post-bust `_finishHeadless` uses the same workers.
-- **Pacing post-mortem.** Every round is logged (`PacingRound`, app support
-  `pacing_diagnostics.jsonl`); `PacingScreen` shows it when a tournament ends,
-  and `dart run tool/pacing_report.dart [--delete]` charts the same data.
-  Diagnostics are throwaway — delete once analysed.
+- **Pacing log.** Every round is logged (`PacingRound`, app support
+  `pacing_diagnostics.jsonl`); `dart run tool/pacing_report.dart [--delete]`
+  charts it. No screen shows it. Diagnostics are throwaway — delete once
+  analysed.
 - **After a bust, a level holds the human's own average hands.** In minutes
   mode each headless round moves the clock by their mean time per hand
   (`_headlessClockStep`). `_finishHeadless` cancels the real-time ticker, which

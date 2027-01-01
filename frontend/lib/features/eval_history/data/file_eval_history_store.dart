@@ -20,7 +20,11 @@ abstract class EvalHistoryStore {
   Future<int> count();
 
   /// Erases the entire tuning history — the reset for a clean tuning sample.
+  /// Hands the human played are kept aside first, for `tool/human_profile.dart`.
   Future<void> wipe();
+
+  /// Every hand the human has played, including those kept through a [wipe].
+  Future<List<EvalHand>> loadHumanHands();
 }
 
 /// File-backed [EvalHistoryStore] writing one JSON object per line
@@ -90,9 +94,50 @@ class FileEvalHistoryStore implements EvalHistoryStore {
   Future<void> wipe() async {
     await _sink?.close();
     _sink = null;
-    if (_file.existsSync()) await _file.delete();
+    if (_file.existsSync()) {
+      await _keepHumanHands();
+      await _file.delete();
+    }
     _count = 0;
     _sinceFlush = 0;
+  }
+
+  static const _humanFileName = 'human_hands.jsonl';
+
+  File get _humanFile => File('${dir.path}/$_humanFileName');
+
+  @override
+  Future<List<EvalHand>> loadHumanHands() async {
+    await flush();
+    final hands = <String, EvalHand>{};
+    for (final file in [_humanFile, _file]) {
+      if (!file.existsSync()) continue;
+      for (final line in await file.readAsLines()) {
+        if (!line.contains('"modelId":"human"')) continue;
+        try {
+          final h = EvalHand.fromJson(jsonDecode(line) as Map<String, dynamic>);
+          hands['${h.sessionId}:${h.handNumber}:${h.timestampMs}'] = h;
+        } on FormatException {
+          continue; // a half-written last line
+        }
+      }
+    }
+    return hands.values.toList()
+      ..sort((a, b) => (a.timestampMs ?? 0).compareTo(b.timestampMs ?? 0));
+  }
+
+  /// Appends the human's hands to a file nothing wipes. It feeds a report on
+  /// how they play, never a bot.
+  Future<void> _keepHumanHands() async {
+    final mine = [
+      for (final line in await _file.readAsLines())
+        if (line.contains('"modelId":"human"')) line,
+    ];
+    if (mine.isEmpty) return;
+    await _humanFile.writeAsString(
+      '${mine.join('\n')}\n',
+      mode: FileMode.append,
+    );
   }
 }
 
@@ -116,4 +161,7 @@ class NoopEvalHistoryStore implements EvalHistoryStore {
 
   @override
   Future<void> wipe() async {}
+
+  @override
+  Future<List<EvalHand>> loadHumanHands() async => const [];
 }

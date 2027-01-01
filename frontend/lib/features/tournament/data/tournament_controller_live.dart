@@ -302,7 +302,7 @@ extension TournamentControllerLive on TournamentController {
             handRank: r.handValue?.rank.label,
           ),
       ],
-      sessionId: _sessionId,
+      sessionId: tournamentId,
       timestampMs: DateTime.now().millisecondsSinceEpoch,
       ante: level.ante,
       playersRemaining: state.players.values.where((p) => p.isActive).length,

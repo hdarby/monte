@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:monte/core/domain/ai/home_game_profiles.dart';
+import 'package:monte/core/domain/ai/player_profiles.dart';
+import 'package:monte/features/eval_history/domain/play_report.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monte/core/domain/ai/player_profile.dart';
@@ -7,7 +10,6 @@ import 'package:monte/core/presentation/widgets/table_loading_view.dart';
 import 'package:monte/core/theme/app_theme.dart';
 import 'package:monte/features/table/domain/table_snapshot.dart';
 import 'package:monte/features/table/presentation/table_screen.dart';
-import 'package:monte/features/tournament/presentation/pacing_screen.dart';
 import 'package:monte/features/tournament/domain/pre_tournament.dart';
 import 'package:monte/features/tournament/domain/tournament_snapshot.dart';
 import 'package:monte/features/tournament/presentation/favorites_controller.dart';
@@ -31,10 +33,6 @@ import 'package:monte/features/tournament/presentation/widgets/reentry_dialog.da
 import 'package:monte/features/tournament/presentation/widgets/stack_history_dialog.dart';
 import 'package:monte/features/tournament/presentation/widgets/standings_panel.dart';
 import 'package:monte/features/tournament/presentation/widgets/tournament_hud.dart';
-import 'package:monte/features/eval_history/domain/eval_hand.dart';
-import 'package:monte/features/eval_history/domain/session_markdown.dart';
-import 'package:monte/features/eval_history/domain/session_report.dart';
-import 'package:monte/features/tournament/domain/tournament_result.dart';
 import 'package:monte/features/eval_history/presentation/eval_history_provider.dart';
 import 'package:monte/features/eval_history/presentation/session_review_screen.dart';
 
@@ -267,80 +265,37 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
   /// same session prompts again.
   bool _reentryPromptShown = false;
 
-  /// Shows the session review, then returns to the lobby.
+  /// Shows how the player did, then returns to the lobby.
   ///
   /// On the way out rather than on demand: the moment a tournament ends is the
   /// only one where the player is certain to look, and a review nobody opens is
   /// a review that does not exist.
   Future<void> _reviewThenLeave() async {
     final nav = Navigator.of(context);
-    // The pacing post-mortem first: how far to trust the rest of the field.
-    final rounds =
-        ref
-            .read(pacingLogProvider)
-            ?.roundsFor(ref.read(_vm.notifier).controller.tournamentId) ??
-        const [];
-    if (rounds.isNotEmpty) {
-      await nav.push(
-        MaterialPageRoute<void>(builder: (_) => PacingScreen(rounds: rounds)),
-      );
-      if (!mounted) return;
-    }
     try {
-      final hands = await ref.read(evalHistoryStoreProvider).loadAll();
-      // The sitting that just finished: the newest session id in the store.
-      final latest = hands
-          .where((h) => h.sessionId != null)
-          .fold<EvalHand?>(
-            null,
-            (best, h) =>
-                best == null || (h.timestampMs ?? 0) > (best.timestampMs ?? 0)
-                ? h
-                : best,
-          );
-      final mine = hands
-          .where((h) => h.sessionId == latest?.sessionId)
-          .toList();
-      final seat = mine
-          .expand((h) => h.players)
-          .where((p) => p.modelId == 'human')
-          .firstOrNull
-          ?.id;
-      if (mine.isNotEmpty && seat != null) {
-        final report = SessionReport.of(mine, seat);
-        final worst = [
-          for (final h in mine)
-            for (final d in h.decisions)
-              if (d.playerId == seat) (d, h),
-        ]..sort((a, b) => b.$1.evLost.compareTo(a.$1.evLost));
-        // Page two: the career, across every event ever finished — including
-        // the stretches played out headless after the human busted.
-        final career = CareerRow.from(
-          await ref.read(tournamentResultStoreProvider).loadAll(),
-        );
-        // This event's own finish — separate from the career aggregate above,
-        // and previously shown nowhere but the results overlay the player
-        // taps past to reach this screen.
+      final controller = ref.read(_vm.notifier).controller;
+      final mine = await ref.read(evalHistoryStoreProvider).loadHumanHands();
+      if (mine.any((h) => h.sessionId == controller.tournamentId) && mounted) {
         final tour = ref.read(_vm).tour;
         final you = tour?.finalResults?.where((f) => f.isHuman).firstOrNull;
-        final md = SessionMarkdown.of(
-          report,
-          worst: worst.take(5).toList(),
-          bands: SessionReport.byTableSize(mine, seat),
-          career: career,
-          place: you?.place,
-          entrants: tour?.entrants,
-        );
-        if (mounted) {
-          await nav.push(
-            MaterialPageRoute<void>(
-              builder: (_) => SessionReviewScreen(markdown: md),
+        await nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => SessionReviewScreen(
+              title: 'How you played',
+              markdown: PlayReport.markdown(
+                mine,
+                eventId: controller.tournamentId,
+                amateurIds: {for (final p in homeGameProfiles) p.id},
+                proIds: {for (final p in builtInProfiles) p.id},
+                place: you?.place,
+                entrants: tour?.entrants,
+              ),
             ),
-          );
-        }
+          ),
+        );
       }
     } catch (_) {
-      // A review must never trap the player in a finished tournament.
+      // A report must never trap the player in a finished tournament.
     }
     // Same reasoning as `_confirmLeave`: don't trust the debounced save to
     // have fired before the player closes the app right after finishing.

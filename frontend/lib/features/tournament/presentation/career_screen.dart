@@ -63,8 +63,7 @@ class _CareerTable extends StatefulWidget {
 
 class _CareerTableState extends State<_CareerTable> {
   /// Null until the player taps a header — the default ordering (you first,
-  /// then the field by ROI) mirrors `SessionMarkdown`'s career table and
-  /// stays until the player asks for something else.
+  /// then the field by ROI) stays until the player asks for something else.
   int? _sortColumn;
   bool _sortAscending = false;
 
